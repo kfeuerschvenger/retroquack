@@ -40,7 +40,7 @@ body {
   }
 
   .hint {
-    @apply absolute bottom-6 left-1/2 w-max max-w-[90vw] px-4 py-2 text-center text-xl;
+    @apply absolute bottom-24 left-1/2 w-max max-w-[90vw] px-4 py-2 text-center text-xl;
     translate: -50% 0;
     background: #ffe98f;
     font-family: var(--font-hand);
@@ -150,5 +150,223 @@ body {
 
   .folder-close:hover {
     background: #fff09a;
+  }
+
+  .emote-bar {
+    @apply absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1 p-1;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  .emote-button {
+    @apply relative grid h-14 w-13 cursor-pointer place-items-center;
+  }
+
+  .emote-button:hover {
+    background: #fff09a;
+  }
+
+  .emote-button:active img {
+    translate: 0 -4px;
+  }
+
+  .emote-button img {
+    image-rendering: pixelated;
+  }
+
+  .emote-button kbd {
+    @apply absolute right-0 bottom-0 px-1 text-xs;
+    background: #fff09a;
+  }
+
+  .connection {
+    @apply absolute top-4 left-1/2 -translate-x-1/2 px-4 py-2 font-semibold;
+    background: #ffe98f;
+    border: 2px solid var(--ink);
+  }
+
+  /* The same wall and floor as the office, so that entering feels like opening a door. */
+  .entry {
+    @apply fixed inset-0 grid overflow-y-auto p-6;
+    background:
+      url('/assets/office/wall.png') 0 0 / 64px 192px repeat-x,
+      url('/assets/office/floor-1.png') 0 0 / 64px 64px;
+    image-rendering: pixelated;
+  }
+
+  .entry-card,
+  .wardrobe-card {
+    background: var(--paper);
+    border: 2px solid var(--ink);
+  }
+
+  .entry-card {
+    @apply m-auto w-full max-w-245 p-6;
+    box-shadow: 0 6px 0 var(--ink), 0 18px 40px rgb(39 25 32 / 0.45);
+  }
+
+  .wardrobe-card {
+    @apply overflow-y-auto p-6;
+    max-height: calc(100vh - 110px);
+    box-shadow: 0 18px 40px rgb(39 25 32 / 0.45);
+  }
+
+  .duck-portrait {
+    @apply size-16 shrink-0;
+    background: url('/assets/office/duck.png') 0 -128px / 512px 256px no-repeat;
+    image-rendering: pixelated;
+  }
+
+  .editor {
+    @apply grid gap-6 md:grid-cols-[256px_1fr];
+  }
+
+  .preview-stage {
+    @apply relative grid place-items-center overflow-hidden;
+    background: url('/assets/office/floor-1.png') 0 0 / 128px 128px;
+    border: 2px solid var(--ink);
+    image-rendering: pixelated;
+  }
+
+  .preview-turn {
+    @apply absolute right-1 bottom-1 cursor-pointer px-2 py-0.5 text-sm font-semibold;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+  }
+
+  .move-button {
+    @apply cursor-pointer py-1 text-sm;
+    border-bottom: 3px solid transparent;
+  }
+
+  .move-button[aria-pressed='true'] {
+    @apply font-semibold;
+    border-color: #9c2a35;
+  }
+
+  .dice-button,
+  .main-button {
+    @apply flex cursor-pointer items-center justify-center gap-2 px-4 py-2 font-semibold;
+    border: 2px solid var(--ink);
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  .dice-button {
+    background: #ffe98f;
+  }
+
+  .main-button {
+    @apply text-lg text-white;
+    background: #2c5e3a;
+  }
+
+  .main-button:hover {
+    background: #1c3b2a;
+  }
+
+  .dice-button:active,
+  .main-button:active {
+    translate: 0 3px;
+    box-shadow: none;
+  }
+
+  .dice-button:hover,
+  .preview-turn:hover,
+  .move-button:hover,
+  .lock-button:hover,
+  .editor-tab:hover {
+    background: #fff09a;
+  }
+
+  .field span {
+    @apply mb-1 block text-sm font-semibold;
+  }
+
+  .field input {
+    @apply w-full bg-white px-3 py-2 text-lg;
+    border: 2px solid var(--ink);
+  }
+
+  .problem {
+    @apply px-3 py-2 text-sm font-semibold;
+    color: #7d1f2b;
+    background: #fbdcd5;
+  }
+
+  .editor-tabs {
+    @apply grid h-full max-h-160 min-h-120 min-w-0 grid-cols-[150px_1fr] grid-rows-[minmax(0,1fr)];
+    border: 2px solid var(--ink);
+  }
+
+  .editor-list {
+    @apply flex flex-col overflow-y-auto;
+    background: #e6bd84;
+    border-right: 2px solid var(--ink);
+  }
+
+  .editor-tab {
+    @apply min-h-9 flex-1 cursor-pointer px-3 text-left;
+  }
+
+  .editor-tab[data-state='active'] {
+    @apply font-semibold;
+    background: var(--paper);
+  }
+
+  .editor-tab:focus-visible {
+    outline-offset: -4px;
+  }
+
+  .editor-panel {
+    @apply flex min-h-0 flex-col gap-3 overflow-y-auto p-4;
+  }
+
+  .pieces {
+    @apply grid gap-2;
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  }
+
+  .choice {
+    @apply relative grid cursor-pointer place-items-center bg-white p-0.5;
+    border: 2px solid #cdd6e2;
+  }
+
+  .choice:hover {
+    border-color: var(--ink);
+  }
+
+  .choice:has(:checked) {
+    border-color: var(--ink);
+    background: #fff09a;
+  }
+
+  .swatch {
+    @apply relative size-8 cursor-pointer;
+    border: 2px solid var(--ink);
+  }
+
+  .swatch:has(:checked) {
+    box-shadow: inset 0 0 0 3px var(--paper), 0 0 0 2px var(--ink);
+  }
+
+  .choice:has(:focus-visible),
+  .swatch:has(:focus-visible) {
+    outline: 3px solid #4a86cc;
+    outline-offset: 2px;
+  }
+
+  .no-piece {
+    @apply size-18;
+    background: linear-gradient(to top right, transparent calc(50% - 1.5px), #9c2a35 calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px));
+  }
+
+  .lock-button {
+    @apply grid size-9 cursor-pointer place-items-center;
+    color: #717d95;
+  }
+
+  .lock-button[aria-pressed='true'] {
+    color: #9c2a35;
   }
 }

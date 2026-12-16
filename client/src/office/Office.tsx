@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import { useEffect, useRef } from 'react';
 import type { OfficeBridge } from '../bridge/officeBridge.ts';
+import type { OfficeSession } from '../net/session.ts';
 import { OfficeScene } from './OfficeScene.ts';
 
 /**
  * Mounts the Phaser game. The canvas is sized in device pixels and scaled back with CSS, because a browser zoom or a display scale of 125% would otherwise stretch some pixels more than others.
  */
-export function Office({ bridge, label }: { bridge: OfficeBridge; label: string }) {
+export function Office({ bridge, session, label }: { bridge: OfficeBridge; session: OfficeSession; label: string }) {
   const host = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -21,7 +22,7 @@ export function Office({ bridge, label }: { bridge: OfficeBridge; label: string 
       banner: false,
       audio: { noAudio: true },
       scale: { mode: Phaser.Scale.NONE, ...size(), zoom: 1 / ratio() },
-      scene: new OfficeScene(bridge, window.matchMedia('(prefers-reduced-motion: reduce)').matches),
+      scene: new OfficeScene(bridge, session, window.matchMedia('(prefers-reduced-motion: reduce)').matches),
     });
     const observer = new ResizeObserver(() => {
       const { width, height } = size();
@@ -34,7 +35,7 @@ export function Office({ bridge, label }: { bridge: OfficeBridge; label: string 
       observer.disconnect();
       game.destroy(true);
     };
-  }, [bridge]);
+  }, [bridge, session]);
 
   return <div ref={host} role="img" aria-label={label} className="absolute inset-0 overflow-hidden" />;
 }
