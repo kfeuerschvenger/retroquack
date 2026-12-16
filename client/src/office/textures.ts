@@ -1,9 +1,11 @@
 import type Phaser from 'phaser';
 import { drawOrder, type LayerManifest } from './characters.ts';
 
-const GLOW_REACH = 4;
-const GLOW_ALPHA = [230, 150, 80, 35];
-const GLOW_COLOUR = [255, 226, 122];
+const GLOW_REACH = 9;
+/** Opacity by distance from the sprite: a solid bright edge, then a wide halo. */
+const GLOW_ALPHA = [255, 255, 200, 160, 124, 92, 62, 36, 16];
+const GLOW_EDGE = [255, 250, 205];
+const GLOW_HALO = [255, 205, 60];
 
 /** Draws the layers of a character into one texture, so the office moves a single sprite. */
 export function composeCharacter(scene: Phaser.Scene, key: string, layers: readonly string[], manifest: LayerManifest): void {
@@ -56,8 +58,8 @@ function glowOf(source: ImageData): ImageData {
           nearest = Math.min(nearest, Math.hypot(dx, dy));
         }
       }
-      const alpha = GLOW_ALPHA[Math.max(0, Math.ceil(nearest) - 1)] ?? 0;
-      result.data.set([...GLOW_COLOUR, alpha], (y * width + x) * 4);
+      const step = Math.max(0, Math.ceil(nearest) - 1);
+      result.data.set([...(step < 2 ? GLOW_EDGE : GLOW_HALO), GLOW_ALPHA[step] ?? 0], (y * width + x) * 4);
     }
   }
   return result;

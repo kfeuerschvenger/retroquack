@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { CabinetHighlight, OfficeBridge, ScreenRect } from '../bridge/officeBridge.ts';
 import { DIRECTIONS, facing, frameIndex, OUTFITS, type CharacterId, type Direction, type LayerManifest } from './characters.ts';
 import { Duck } from './Duck.ts';
-import { CABINET, CABINET_SPOT, CHAIR, DUCK_START, FLOOR_BOUNDS, KNIGHT_SPOT, OBSTACLES, PLAYER_START, PROPS, RUG, TILE, WALL_HEIGHT, WALL_PROPS, WORLD } from './layout.ts';
+import { CABINET, CABINET_SPOT, CHAIR, DAYLIGHT, DUCK_START, FLOOR_BOUNDS, KNIGHT_SPOT, OBSTACLES, PLAYER_START, PROPS, RUG, TILE, WALL_HEIGHT, WALL_PROPS, WORLD } from './layout.ts';
 import { Floor, type Point } from './path.ts';
 import { composeCharacter, createGlow, daylightTexture, shadowTexture } from './textures.ts';
 
@@ -14,11 +14,12 @@ const SHADOW_DEPTH = 1;
 const OFFICE_SPRITES = [
   'floor-1', 'floor-2', 'floor-3', 'floor-4', 'wall', 'window', 'board', 'desk', 'computer', 'mug', 'papers',
   'chair-seat', 'chair-back', 'plant', 'cabinet-closed', 'cabinet-open', 'rug', 'clock', 'poster', 'bin', 'cooler',
+  'sofa', 'low-table', 'bookshelf', 'coffee-counter', 'meeting-table', 'arrow',
 ];
 
 type Keys = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
 
-/** The corner of the office: the room, the characters, the duck and the filing cabinet. */
+/** The office: the room, the characters, the duck and the filing cabinet. */
 export class OfficeScene extends Phaser.Scene {
   private readonly bridge: OfficeBridge;
   private readonly reducedMotion: boolean;
@@ -27,6 +28,7 @@ export class OfficeScene extends Phaser.Scene {
   private playerShadow!: Phaser.GameObjects.Image;
   private cabinet!: Phaser.GameObjects.Image;
   private cabinetGlow!: Phaser.GameObjects.Image;
+  private cabinetArrow!: Phaser.GameObjects.Image;
   private marker!: Phaser.GameObjects.Image;
   private duck!: Duck;
   private keys!: Keys;
@@ -138,6 +140,7 @@ export class OfficeScene extends Phaser.Scene {
       .image(CABINET.x, CABINET.y - this.cabinet.height / 2, 'cabinet-glow', 0)
       .setDepth(CABINET.y - 0.5)
       .setAlpha(0);
+    this.cabinetArrow = this.add.image(CABINET.x, 0, 'arrow').setOrigin(0.5, 1).setDepth(940);
     this.cabinet.setInteractive({ useHandCursor: true });
     this.cabinet.on('pointerover', () => (this.cabinetHovered = true));
     this.cabinet.on('pointerout', () => (this.cabinetHovered = false));
@@ -148,15 +151,20 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private buildAtmosphere(): void {
-    this.add.image(84, WALL_HEIGHT, daylightTexture(this, 230, 208)).setOrigin(0).setDepth(SHADOW_DEPTH).setBlendMode(Phaser.BlendModes.ADD);
+    const daylight = daylightTexture(this, 230, 208);
+    for (const x of DAYLIGHT) this.add.image(x, WALL_HEIGHT, daylight).setOrigin(0).setDepth(SHADOW_DEPTH).setBlendMode(Phaser.BlendModes.ADD);
     if (this.reducedMotion) return;
     const dust = this.textures.createCanvas('dust', 1, 1)!;
     dust.context.fillStyle = '#fff6d8';
     dust.context.fillRect(0, 0, 1, 1);
     dust.refresh();
+    for (const x of DAYLIGHT) this.addDust(x);
+  }
+
+  private addDust(left: number): void {
     this.add
-      .particles(0, 0, 'dust', {
-        x: { min: 100, max: 260 },
+      .particles(left, 0, 'dust', {
+        x: { min: 16, max: 176 },
         y: { min: 100, max: 280 },
         lifespan: { min: 4000, max: 7000 },
         speedX: { min: 1, max: 6 },
@@ -190,6 +198,8 @@ export class OfficeScene extends Phaser.Scene {
     });
 
     this.scale.on(Phaser.Scale.Events.RESIZE, this.fitCamera, this);
+    // The camera settles while rendering, so reading it earlier would leave the label one frame behind.
+    this.events.on(Phaser.Scenes.Events.RENDER, () => this.bridge.update({ cabinet: this.cabinetOnScreen() }));
     this.unsubscribe = [
       this.bridge.on('openCabinet', () => {
         this.cabinetUsed = true;
@@ -259,11 +269,14 @@ export class OfficeScene extends Phaser.Scene {
       if (this.cabinetFocused || this.isNearCabinet()) highlight = 'key';
       else if (this.cabinetHovered) highlight = 'pointer';
     }
-    // Until its first use the cabinet pulses softly, so that nobody has to guess that it can be opened.
-    const pulse = this.reducedMotion ? 0.35 : 0.3 + 0.2 * Math.sin(this.time.now / 500);
+    // Until its first use the cabinet pulses under a bouncing arrow, so that nobody has to guess that it can be opened.
+    const wave = this.reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.time.now / 260);
+    const pulse = 0.45 + 0.55 * wave;
+    const bounce = Math.round(wave * 6);
+    this.cabinetArrow.setVisible(!this.cabinetUsed && !highlight).setY(CABINET.y - this.cabinet.height - 8 - bounce);
     const target = highlight ? 1 : this.cabinetUsed ? 0 : pulse;
     this.cabinetGlow.setAlpha(Phaser.Math.Linear(this.cabinetGlow.alpha, target, 0.2));
-    this.bridge.update({ cabinetHighlight: highlight, cabinet: this.cabinetOnScreen() });
+    this.bridge.update({ cabinetHighlight: highlight });
   }
 
   /** The cabinet's rectangle in CSS pixels, which is where the folder comes from. */
@@ -280,19 +293,14 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   /**
-   * Picks the largest whole zoom that shows the room, so every sprite pixel covers the same number of screen pixels. A window smaller than the room follows the player instead.
+   * Fills the window with the office. The zoom is the smallest whole number that leaves no empty border, so every sprite pixel covers the same number of screen pixels, and the camera follows the player over the rest.
    */
   private fitCamera(): void {
     const camera = this.cameras.main;
     const { width, height } = this.scale;
-    const zoom = Math.max(1, Math.floor(Math.min(width / WORLD.width, height / WORLD.height)));
-    camera.setSize(width, height).setZoom(zoom);
-    if (width >= WORLD.width && height >= WORLD.height) {
-      camera.stopFollow();
-      camera.removeBounds();
-      camera.centerOn(WORLD.width / 2, WORLD.height / 2);
-    } else {
-      camera.setBounds(0, 0, WORLD.width, WORLD.height).startFollow(this.player, true);
-    }
+    const zoom = Math.max(1, Math.ceil(Math.max(width / WORLD.width, height / WORLD.height)));
+    camera.setSize(width, height).setZoom(zoom).setBounds(0, 0, WORLD.width, WORLD.height);
+    camera.startFollow(this.player, true, this.reducedMotion ? 1 : 0.12, this.reducedMotion ? 1 : 0.12);
+    camera.centerOn(this.player.x, this.player.y);
   }
 }
