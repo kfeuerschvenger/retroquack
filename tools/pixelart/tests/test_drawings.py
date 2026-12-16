@@ -1,0 +1,39 @@
+"""Checks that hold for every drawn sprite."""
+
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from build import drawings  # noqa: E402
+from canvas import PALETTE, Canvas  # noqa: E402
+
+SPRITES = drawings()
+
+
+@pytest.mark.parametrize("name", SPRITES)
+def test_uses_only_palette_colours_and_full_opacity(name):
+    for _, (red, green, blue, alpha) in SPRITES[name].getcolors(1 << 20):
+        assert alpha in (0, 255)
+        assert alpha == 0 or f"{red:02x}{green:02x}{blue:02x}" in PALETTE
+
+
+@pytest.mark.parametrize("name", [name for name in SPRITES if name.startswith(("floor", "wall"))])
+def test_tiles_have_no_holes(name):
+    assert SPRITES[name].getchannel("A").getextrema() == (255, 255)
+
+
+def test_open_and_closed_cabinet_share_a_size():
+    assert SPRITES["cabinet-open"].size == SPRITES["cabinet-closed"].size
+
+
+def test_drawing_twice_gives_the_same_result():
+    again = drawings()
+    assert all(again[name].tobytes() == image.tobytes() for name, image in SPRITES.items())
+
+
+def test_canvas_rejects_a_colour_outside_the_palette():
+    with pytest.raises(ValueError, match="palette"):
+        Canvas(1, 1).px(0, 0, "123456")
