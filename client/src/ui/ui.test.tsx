@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OfficeBridge } from '../bridge/officeBridge.ts';
@@ -6,6 +6,15 @@ import { ArchiveFolder } from './ArchiveFolder.tsx';
 import { es } from './es.ts';
 import { folderOrigin } from './folderMotion.ts';
 
+// The test browser has no layout, so regions keep their default of three notes per page.
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
 afterEach(cleanup);
 
 const cabinet = { x: 1000, y: 100, width: 100, height: 200 };
@@ -26,6 +35,29 @@ describe('ArchiveFolder', () => {
     expect(screen.getByRole('dialog').textContent).toContain('¿Cómo deberíamos actuar?');
     await userEvent.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('opens the latest retro and switches to another with its tab', async () => {
+    render(<ArchiveFolder open cabinet={cabinet} onClose={() => {}} onFiled={() => {}} />);
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Sprint 41');
+    await userEvent.click(screen.getByRole('tab', { name: 'Sprint 39' }));
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Sprint 39');
+  });
+
+  it('turns the pages of a region and stops at both ends', async () => {
+    render(<ArchiveFolder open cabinet={cabinet} onClose={() => {}} onFiled={() => {}} />);
+    const region = within(screen.getByRole('region', { name: es.regions.well.title }));
+    const next = region.getByRole('button', { name: es.folder.nextNotes(es.regions.well.title) });
+    expect(region.getByText('1 de 3')).toBeTruthy();
+    for (let click = 0; click < 4; click += 1) await userEvent.click(next);
+    expect(region.getByText('3 de 3')).toBeTruthy();
+    expect(region.getByText('La documentación está al día')).toBeTruthy();
+    expect(next.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('shows no arrows when every note fits', () => {
+    render(<ArchiveFolder open cabinet={cabinet} onClose={() => {}} onFiled={() => {}} />);
+    expect(within(screen.getByRole('region', { name: es.regions.actions.title })).queryByRole('button')).toBeNull();
   });
 
   it('gives the focus back to where it was', async () => {
