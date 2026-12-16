@@ -1,4 +1,4 @@
-# Character art credits
+﻿# Character art credits
 
 The character sprites in this folder come from the Liberated Pixel Cup collection. They were recoloured and repacked by `tools/pixelart/lpc_import.py`. Each one keeps the licences listed here, which are separate from the licence of the code.
 
