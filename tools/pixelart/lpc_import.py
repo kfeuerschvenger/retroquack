@@ -1,10 +1,12 @@
-"""Import the chosen LPC character layers, recoloured and packed into one sheet per layer.
+"""Import the LPC character pieces of the catalogue, packed into one sheet per layer.
 
 Each output sheet is 576x1280: nine columns of 64 px frames and twenty rows, four directions (up, left, down, right) for each animation of ANIMATIONS in order. Unused cells stay transparent. Files are read from one pinned commit of the LPC generator and kept in a local cache, so a second run needs no network and gives identical files.
 
-The script also writes manifest.json, which the game reads, and CREDITS.txt, which the credits page links to, taken from the CREDITS.csv of the project. A layer with no credit entry, or with a missing animation, stops the import.
+Sheets keep their source colours. The game changes them in the browser, so one sheet serves every colour. The script checks that each sheet is really painted in the palette it declares.
 
-usage: python -I tools/pixelart/lpc_import.py [--out <folder>] [--cache <folder>]
+It also writes shared/src/catalogue.json, which the game and the server read, and CREDITS.txt, which the credits page links to, taken from the CREDITS.csv of the project. A piece with no credit entry, with a missing animation or with the wrong palette stops the import.
+
+usage: python -I tools/pixelart/lpc_import.py [--out <folder>] [--catalogue <file>] [--cache <folder>]
 """
 
 from __future__ import annotations
@@ -24,8 +26,9 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
-LAYERS_FILE = HERE / "lpc_layers.json"
+PIECES_FILE = HERE / "lpc_catalogue.json"
 DEFAULT_OUT = REPO / "client" / "public" / "assets" / "lpc"
+DEFAULT_CATALOGUE = REPO / "shared" / "src" / "catalogue.json"
 DEFAULT_CACHE = HERE / ".cache"
 
 FRAME = 64
@@ -34,8 +37,11 @@ DIRECTIONS = 4
 # Frames per animation, in the row order of the packed sheet.
 ANIMATIONS = {"idle": 2, "walk": 9, "run": 8, "sit": 3, "emote": 3}
 COLOUR_TOLERANCE = 1
+MATERIALS = ("body", "hair", "cloth", "metal", "eye")
 # Share of the visible pixels that must belong to the source palette. A head also has eye colours, so it stays below 1.
 MIN_COVERAGE = 0.9
+# The same share for pieces marked as partial, which keep some details in a fixed colour, such as horns or buckles.
+MIN_PARTIAL_COVERAGE = 0.65
 
 Rgb = tuple[int, int, int]
 
@@ -61,23 +67,6 @@ def coverage(image: Image.Image, palette: list[str]) -> float:
         if any(all(abs(a - b) <= COLOUR_TOLERANCE for a, b in zip(rgb, colour)) for colour in colours):
             matching += count
     return matching / visible if visible else 1.0
-
-
-def recolour(image: Image.Image, source: list[str], target: list[str]) -> Image.Image:
-    """Replaces each source colour with the target colour at the same position, and leaves other colours alone."""
-    pairs = [(parse_hex(a), parse_hex(b)) for a, b in zip(source, target, strict=True)]
-    result = image.copy()
-    pixels = result.load()
-    for y in range(result.height):
-        for x in range(result.width):
-            red, green, blue, alpha = pixels[x, y]
-            if alpha == 0:
-                continue
-            for old, new in pairs:
-                if all(abs(a - b) <= COLOUR_TOLERANCE for a, b in zip((red, green, blue), old)):
-                    pixels[x, y] = (*new, alpha)
-                    break
-    return result
 
 
 def pack(sheets: dict[str, Image.Image]) -> Image.Image:
@@ -131,67 +120,123 @@ def credit_lines(used: list[str], entries: dict[str, dict[str, str]]) -> list[st
     lines = [
         "# Character art credits",
         "",
-        "The character sprites in this folder come from the Liberated Pixel Cup collection. They were recoloured and repacked by `tools/pixelart/lpc_import.py`. Each one keeps the licences listed here, which are separate from the licence of the code.",
+        "The character sprites in this folder come from the Liberated Pixel Cup collection. They were repacked by `tools/pixelart/lpc_import.py`. Each one keeps the licences listed here, which are separate from the licence of the code.",
     ]
+    uncredited = [path for path in sorted(used) if not all(entries.get(path, {}).get(key) for key in ("authors", "licenses"))]
+    if uncredited:
+        raise ImportProblem("\n".join(f"{path} has no credit entry" for path in uncredited))
     for path in sorted(used):
-        entry = entries.get(path)
-        if not entry or not entry["authors"] or not entry["licenses"]:
-            raise ImportProblem(f"{path} has no credit entry")
+        entry = entries[path]
         lines += ["", f"## {path}", "", f"- Authors: {entry['authors']}", f"- Licences: {entry['licenses']}"]
         lines += [f"- Source: <{url.strip()}>" for url in entry["urls"].split(",") if url.strip()]
     return lines
 
 
-def import_layers(config: dict, source: Source, out: Path) -> None:
-    """Writes every sheet, the manifest and the credits."""
+def read_sheets(source: Source, folder: str, variant: str | None) -> dict[str, Image.Image]:
+    """Reads the animations of a layer, in a ready-made colour when the piece names one."""
+    paths = {name: f"{folder}/{name}/{variant}.png" if variant else f"{folder}/{name}.png" for name in ANIMATIONS}
+    return {name: Image.open(io.BytesIO(source.read(f"spritesheets/{path}"))).convert("RGBA") for name, path in paths.items()}
+
+
+def check_palette(sheets: dict[str, Image.Image], colours: list[str], minimum: float) -> None:
+    """Fails when an animation is drawn in other colours, which would make clothes change colour while walking."""
+    for animation, image in sheets.items():
+        share = coverage(image, colours)
+        if share < minimum:
+            raise ImportProblem(f"{animation} has {share:.0%} of its pixels in the declared palette")
+
+
+class Importer:
+    """Writes the sheets and collects what the catalogue and the credits need."""
+
+    def __init__(self, config: dict, source: Source, out: Path) -> None:
+        self.source = source
+        self.out = out
+        self.bodies: dict[str, dict[str, str]] = config["bodies"]
+        self.palettes = {name: json.loads(source.read(f"palette_definitions/{name}/{name}_ulpc.json")) for name in MATERIALS}
+        self.used: set[str] = set()
+        self.files: set[str] = set()
+
+    def add(self, name: str, piece: dict) -> dict:
+        """Imports a piece and returns its catalogue entry."""
+        entry: dict = {"layers": [self._add_layer(name, index, layer, piece) for index, layer in enumerate(piece["layers"])]}
+        if "dye" in piece:
+            material, original = piece["dye"].split(":")
+            entry["dye"] = {"material": material, "from": original}
+        if piece.get("eyes"):
+            entry["eyes"] = True
+        return entry
+
+    def _add_layer(self, name: str, index: int, layer: dict, piece: dict) -> dict:
+        stem = name if index == 0 else f"{name}-{index + 1}"
+        folders = {body: layer["source"].format(**parts) for body, parts in self.bodies.items()}
+        shared = len(set(folders.values())) == 1
+        files = {}
+        for body, folder in folders.items():
+            files[body] = f"{stem}.png" if shared else f"{stem}-{body}.png"
+            if files[body] in self.files:
+                continue
+            sheets = read_sheets(self.source, folder, piece.get("variant"))
+            if "dye" in piece:
+                material, original = piece["dye"].split(":")
+                minimum = MIN_PARTIAL_COVERAGE if piece.get("partial") else MIN_COVERAGE
+                check_palette(sheets, self.palettes[material][original], minimum)
+            pack(sheets).save(self.out / files[body], optimize=True)
+            self.files.add(files[body])
+            self.used.update(f"{folder}/{animation}.png" for animation in ANIMATIONS)
+        return {"files": files, "z": layer["z"]}
+
+
+def import_catalogue(config: dict, source: Source, out: Path, catalogue_file: Path) -> None:
+    """Writes every sheet, the catalogue and the credits, and reports every faulty piece at once."""
     entries = read_credits(source)
     out.mkdir(parents=True, exist_ok=True)
-    used: list[str] = []
-    manifest = {
+    importer = Importer(config, source, out)
+    problems = []
+
+    def attempt(name: str, piece: dict) -> dict | None:
+        try:
+            return importer.add(name, piece)
+        except ImportProblem as problem:
+            problems.append(f"{name}: {problem}")
+            return None
+
+    body = attempt("body", config["body"])
+    pieces = {
+        category: {name: attempt(f"{category}-{name}", piece) for name, piece in group.items()}
+        for category, group in config["pieces"].items()
+    }
+    if problems:
+        raise ImportProblem("\n".join(problems))
+    credits_text = "\n".join(credit_lines(sorted(importer.used), entries)) + "\n"
+    for stale in out.glob("*.png"):
+        if stale.name not in importer.files:
+            stale.unlink()
+            print(f"removed {stale.name}")
+    catalogue = {
         "frame": FRAME,
         "columns": COLUMNS,
         "animations": ANIMATIONS,
-        "layers": {name: {"file": f"{name}.png", "z": layer["z"]} for name, layer in config["layers"].items()},
+        "palettes": importer.palettes,
+        "body": body,
+        "pieces": pieces,
     }
-    for name, layer in config["layers"].items():
-        sheets = {}
-        for animation in ANIMATIONS:
-            folder = f"{layer['source']}/{animation}"
-            used.append(f"{folder}.png")
-            path = f"{folder}/{layer['variant']}.png" if "variant" in layer else f"{folder}.png"
-            sheets[animation] = Image.open(io.BytesIO(source.read(f"spritesheets/{path}"))).convert("RGBA")
-        if "recolor" in layer:
-            rule = layer["recolor"]
-            material = rule["material"]
-            palettes = json.loads(source.read(f"palette_definitions/{material}/{material}_ulpc.json"))
-            original = palettes[rule["from"]]
-            for animation, image in sheets.items():
-                # Some layers are drawn in different colours per animation, which would make clothes change colour.
-                if coverage(image, original) < MIN_COVERAGE:
-                    raise ImportProblem(f"{name}: {animation} is not painted in the {material} palette {rule['from']}")
-                sheets[animation] = recolour(image, original, palettes[rule["to"]])
-        sheet = pack(sheets)
-        sheet.save(out / f"{name}.png", optimize=True)
-        print(f"{name}.png")
-    for stale in out.glob("*.png"):
-        if stale.stem not in config["layers"]:
-            stale.unlink()
-            print(f"removed {stale.name}")
-    (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+    catalogue_file.write_text(json.dumps(catalogue, indent=1) + "\n", encoding="utf-8", newline="\n")
     # The byte order mark makes browsers show accented names correctly when the server sends no charset.
-    credits_text = "\n".join(credit_lines(sorted(set(used)), entries)) + "\n"
     (out / "CREDITS.txt").write_text(credits_text, encoding="utf-8-sig", newline="\n")
+    print(f"{len(importer.files)} sheets")
 
 
 def main() -> int:
     """Runs the import and reports a problem without a traceback."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    parser.add_argument("--catalogue", type=Path, default=DEFAULT_CATALOGUE)
     parser.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     options = parser.parse_args()
-    config = json.loads(LAYERS_FILE.read_text(encoding="utf-8"))
+    config = json.loads(PIECES_FILE.read_text(encoding="utf-8"))
     try:
-        import_layers(config, Source(config["repository"], config["commit"], options.cache), options.out)
+        import_catalogue(config, Source(config["repository"], config["commit"], options.cache), options.out, options.catalogue)
     except ImportProblem as problem:
         print(f"error: {problem}", file=sys.stderr)
         return 1

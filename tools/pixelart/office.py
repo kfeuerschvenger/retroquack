@@ -482,6 +482,64 @@ def arrow() -> Image.Image:
     return c.image()
 
 
+def wardrobe(opened: bool) -> Image.Image:
+    """The wardrobe, 48x94. The open one shows clothes on their hangers."""
+    c = Canvas(48, 94)
+    c.rect(3, 6, 42, 82, PURPLE[0])
+    c.rect(1, 2, 46, 5, PURPLE[1])
+    c.rect(1, 2, 46, 1, PURPLE[2])
+    c.rect(3, 86, 42, 3, PURPLE[0])
+    for x in (5, 37):
+        c.rect(x, 89, 6, 3, WOOD[0])
+    if opened:
+        c.rect(5, 9, 38, 76, INK)
+        c.rect(5, 14, 38, 2, METAL[3])
+        for n, (ramp, length) in enumerate(((TEAL[2:5], 36), (ORANGE, 44), (METAL[1:4], 40), (RED[1:4], 34), (YELLOW[1:4], 42))):
+            x = 7 + n * 7
+            c.rect(x + 2, 12, 2, 5, METAL[4])
+            c.rect(x, 18, 6, length, ramp[1])
+            c.rect(x + 1, 17, 4, 1, ramp[2])
+            c.rect(x, 18, 1, length, ramp[2])
+            c.rect(x + 5, 19, 1, length - 1, ramp[0])
+        for x, ramp in ((8, RED), (26, BLUE)):
+            c.rect(x, 77, 6, 5, ramp[2])
+            c.rect(x + 7, 77, 6, 5, ramp[2])
+            c.rect(x, 81, 13, 1, WHITE)
+    else:
+        for x in (5, 24):
+            c.panel(x, 9, 19, 76, [PURPLE[0], PURPLE[1], PURPLE[2]])
+            c.panel(x + 3, 13, 13, 30, [PURPLE[2], PURPLE[1], PURPLE[0]])
+            c.panel(x + 3, 48, 13, 32, [PURPLE[2], PURPLE[1], PURPLE[0]])
+        c.rect(21, 42, 2, 8, YELLOW[3])
+        c.rect(25, 42, 2, 8, YELLOW[3])
+        c.pattern(30, 20, ["..y..", "yyyyy", ".yyy.", ".y.y."], {"y": YELLOW[3]})
+    c.outline()
+    return c.image()
+
+
+EMOTES = {
+    "heart": [".rr..rr.", "rwrrrrrr", "rrrrrrrr", "rrrrrrrr", ".rrrrrr.", "..rrrr..", "...rr..."],
+    "laugh": ["..yyyy..", ".yyyyyy.", "ykyyykyy", "kykykyky", "yyyyyyyy", "ykkkkkky", ".ykrrky.", "..yyyy.."],
+    "surprise": ["...oo...", "...oo...", "...oo...", "...oo...", "...oo...", "........", "...oo...", "...oo..."],
+    "question": ["..bbbb..", ".bb..bb.", ".....bb.", "....bb..", "...bb...", "........", "...bb...", "...bb..."],
+    "idea": ["..yyyy..", ".ywyyyy.", ".yyyyyy.", ".yyyyyy.", "..yyyy..", "..mmmm..", "..mmmm..", "...mm..."],
+    "wave": [".s.s.s..", ".s.s.s..", ".s.s.s.s", ".sssss.s", ".sssssss", ".ssssss.", "..ssss..", "..ssss.."],
+}
+
+
+def emote(name: str) -> Image.Image:
+    """A speech bubble with a small icon, 20x21."""
+    c = Canvas(20, 21)
+    c.rect(2, 1, 16, 14, WHITE)
+    c.rect(1, 2, 18, 12, WHITE)
+    c.rect(8, 15, 4, 2, WHITE)
+    c.rect(9, 17, 2, 2, WHITE)
+    colours = {"r": RED[2], "w": WHITE, "y": YELLOW[2], "k": INK, "o": ORANGE[1], "b": BLUE[1], "m": METAL[2], "s": WOOD[3]}
+    c.pattern(6, 4, EMOTES[name], colours)
+    c.outline()
+    return c.image()
+
+
 SPRITES = {
     "floor-1": lambda: floor(0),
     "floor-2": lambda: floor(1),
@@ -510,4 +568,7 @@ SPRITES = {
     "coffee-counter": coffee_counter,
     "meeting-table": meeting_table,
     "arrow": arrow,
+    "wardrobe-closed": lambda: wardrobe(False),
+    "wardrobe-open": lambda: wardrobe(True),
+    **{f"emote-{name}": lambda name=name: emote(name) for name in EMOTES},
 }

@@ -31,10 +31,10 @@ def drawings() -> dict[str, Image.Image]:
 def contact_sheet(sprites: dict[str, Image.Image]) -> Image.Image:
     """Lays the sprites out in rows beside an LPC body, at twice their size."""
     images = list(sprites.values())
-    body = ASSETS / "lpc" / "body-female-light.png"
+    body = ASSETS / "lpc" / "body-slim.png"
     if body.is_file():
         images.append(Image.open(body).convert("RGBA").crop((0, 128, 64, 192)))
-    sheet = Image.new("RGBA", (560, 1200), BACKDROP)
+    sheet = Image.new("RGBA", (560, 1400), BACKDROP)
     x = y = 4
     row = 0
     for image in images:
