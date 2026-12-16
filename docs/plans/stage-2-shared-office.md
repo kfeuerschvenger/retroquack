@@ -65,6 +65,7 @@ Done when the script runs against a local server and prints its report.
 
 - Build one ARM64 image that serves the client and the room.
 - Join the Docker network of the existing reverse proxy, and check that it accepts WebSocket upgrades.
+- Set `TEAM_KEY_HASH`, and set `CLIENT_IP_HEADER` to the header where the proxy writes the address of the client. The limit of failed keys depends on it, so the proxy must overwrite that header or append to it.
 - Run the load test against the public address.
 
 Done when 25 simulated people move smoothly through the proxy. This task needs Kevin's access to the Raspberry Pi.

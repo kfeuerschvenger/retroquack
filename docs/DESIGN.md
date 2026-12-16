@@ -2,7 +2,7 @@
 
 RetroQuack is a virtual pixel art office where a development team holds its sprint retrospective. People create a character, walk around, fill a shared board with anonymous notes, vote, agree on actions, and occasionally release a duck.
 
-Status: approved. No code exists yet. The first stage is planned in [stage 1](plans/stage-1-visual-proof.md).
+Status: approved. [Stage 1](plans/stage-1-visual-proof.md) is finished, and [stage 2](plans/stage-2-shared-office.md) is in progress.
 
 ## Goals
 
