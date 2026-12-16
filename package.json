@@ -1,0 +1,31 @@
+{
+  "name": "retroquack",
+  "description": "A virtual pixel art office for sprint retrospectives, ducks included.",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "author": "Kevin Feuerschvenger (https://feuerschvenger.com/)",
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "workspaces": [
+    "client"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace client",
+    "build": "npm run build --workspace client",
+    "typecheck": "npm run typecheck --workspace client",
+    "test": "npm run test --workspace client",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.76.0"
+  }
+}
