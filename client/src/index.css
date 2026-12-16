@@ -1,0 +1,110 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-hand: 'Patrick Hand', cursive;
+  --font-pixel: 'Pixelify Sans Variable', monospace;
+}
+
+:root {
+  --ink: #271920;
+  --paper: #fdf8ee;
+  --manila: #f0c878;
+}
+
+body {
+  background: #163540;
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+/* A window takes the focus when it opens, and a ring around all of it would mean nothing. */
+:focus-visible:not([role='dialog']) {
+  outline: 3px solid #4a86cc;
+  outline-offset: 2px;
+}
+
+@layer components {
+  .object-label {
+    @apply absolute flex -translate-x-1/2 -translate-y-full cursor-pointer items-center gap-2 px-3 py-1.5 text-sm whitespace-nowrap transition-opacity duration-150;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  .object-label kbd {
+    @apply px-1.5 text-xs;
+    border: 1px solid var(--ink);
+    background: #fff09a;
+  }
+
+  .hint {
+    @apply absolute bottom-6 left-1/2 w-max max-w-[90vw] px-4 py-2 text-center text-xl;
+    translate: -50% 0;
+    background: #ffe98f;
+    font-family: var(--font-hand);
+    box-shadow: 2px 3px 0 rgb(39 25 32 / 0.35);
+  }
+
+  .credits {
+    @apply absolute right-3 bottom-2 px-1 text-sm underline;
+    color: var(--paper);
+    text-shadow: 0 1px 2px var(--ink), 0 0 4px var(--ink);
+  }
+
+  .folder-tab {
+    @apply absolute -top-9 left-8 px-6 pt-1 text-lg;
+    height: 40px;
+    font-family: var(--font-pixel);
+    background: var(--manila);
+    border: 2px solid var(--ink);
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+  }
+
+  .folder-back,
+  .folder-cover {
+    background: linear-gradient(160deg, var(--manila), #e6bd84);
+    border: 2px solid var(--ink);
+  }
+
+  .folder-back {
+    @apply p-3;
+    box-shadow: 0 18px 40px rgb(39 25 32 / 0.45);
+  }
+
+  .folder-cover {
+    @apply pointer-events-none absolute inset-0;
+    transform-origin: left center;
+  }
+
+  .sheet {
+    @apply overflow-y-auto p-6;
+    max-height: calc(100vh - 150px);
+    background: var(--paper);
+  }
+
+  .stamp {
+    @apply absolute top-1 right-1 rotate-6 px-3 py-1 text-xl uppercase;
+    font-family: var(--font-pixel);
+    color: #9c2a35;
+    border: 3px solid currentColor;
+  }
+
+  .note {
+    @apply w-33 p-3 text-lg leading-snug;
+    font-family: var(--font-hand);
+    box-shadow: 2px 3px 0 rgb(39 25 32 / 0.18);
+  }
+
+  .folder-close {
+    @apply absolute -top-10 right-4 cursor-pointer px-4 py-1 text-sm font-semibold;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+  }
+
+  .folder-close:hover {
+    background: #fff09a;
+  }
+}
