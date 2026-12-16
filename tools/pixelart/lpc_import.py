@@ -2,7 +2,7 @@
 
 Each output sheet is 576x1280: nine columns of 64 px frames and twenty rows, four directions (up, left, down, right) for each animation of ANIMATIONS in order. Unused cells stay transparent. Files are read from one pinned commit of the LPC generator and kept in a local cache, so a second run needs no network and gives identical files.
 
-The script also writes manifest.json, which the game reads, and CREDITS.md, taken from the CREDITS.csv of the project. A layer with no credit entry, or with a missing animation, stops the import.
+The script also writes manifest.json, which the game reads, and CREDITS.txt, which the credits page links to, taken from the CREDITS.csv of the project. A layer with no credit entry, or with a missing animation, stops the import.
 
 usage: python -I tools/pixelart/lpc_import.py [--out <folder>] [--cache <folder>]
 """
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import http.client
 import io
 import json
 import sys
@@ -108,8 +109,13 @@ class Source:
                 content = response.read()
         except urllib.error.HTTPError as error:
             raise ImportProblem(f"{path}: HTTP {error.code}") from error
+        except (OSError, http.client.HTTPException) as error:
+            raise ImportProblem(f"{path}: {error}") from error
         local.parent.mkdir(parents=True, exist_ok=True)
-        local.write_bytes(content)
+        # Written aside and then renamed, so that an interrupted run never leaves half a file that looks complete.
+        partial = local.with_name(local.name + ".part")
+        partial.write_bytes(content)
+        partial.replace(local)
         return content
 
 
@@ -172,8 +178,9 @@ def import_layers(config: dict, source: Source, out: Path) -> None:
             stale.unlink()
             print(f"removed {stale.name}")
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+    # The byte order mark makes browsers show accented names correctly when the server sends no charset.
     credits_text = "\n".join(credit_lines(sorted(set(used)), entries)) + "\n"
-    (out / "CREDITS.md").write_text(credits_text, encoding="utf-8", newline="\n")
+    (out / "CREDITS.txt").write_text(credits_text, encoding="utf-8-sig", newline="\n")
 
 
 def main() -> int:
