@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OfficeBridge } from '../bridge/officeBridge.ts';
 import { ArchiveFolder } from './ArchiveFolder.tsx';
+import { EmoteBar } from './EmoteBar.tsx';
 import { es } from './es.ts';
-import { folderOrigin } from './folderMotion.ts';
+import { flightOrigin } from './windowMotion.ts';
 
 // The test browser has no layout, so regions keep their default of three notes per page.
 vi.stubGlobal(
@@ -19,9 +20,9 @@ afterEach(cleanup);
 
 const cabinet = { x: 1000, y: 100, width: 100, height: 200 };
 
-describe('folderOrigin', () => {
+describe('flightOrigin', () => {
   it('points from the centre of the window to the top drawer', () => {
-    const origin = folderOrigin(cabinet, { width: 1200, height: 800 }, 1000);
+    const origin = flightOrigin(cabinet, { width: 1200, height: 800 }, 1000);
     expect(origin.x).toBe(450);
     expect(origin.y).toBeCloseTo(-252);
     expect(origin.scale).toBeCloseTo(0.07);
@@ -94,22 +95,35 @@ describe('ArchiveFolder', () => {
 });
 
 describe('OfficeBridge', () => {
-  it('notifies only when a value changes', () => {
+  it('notifies only when something is different', () => {
     const bridge = new OfficeBridge();
     const listener = vi.fn();
     bridge.subscribe(listener);
-    bridge.update({ cabinet });
-    bridge.update({ cabinet: { ...cabinet } });
+    bridge.update({ objects: { cabinet } });
+    bridge.update({ objects: { cabinet: { ...cabinet } } });
     expect(listener).toHaveBeenCalledOnce();
   });
 
-  it('stops calling a listener that unsubscribed', () => {
+  it('stops sending messages after unsubscribing', () => {
     const bridge = new OfficeBridge();
     const listener = vi.fn();
-    const stop = bridge.on('openCabinet', listener);
-    bridge.emit('openCabinet');
+    const stop = bridge.on('open', listener);
+    bridge.emit('open', 'wardrobe');
     stop();
-    bridge.emit('openCabinet');
-    expect(listener).toHaveBeenCalledOnce();
+    bridge.emit('open', 'wardrobe');
+    expect(listener.mock.calls).toEqual([['wardrobe']]);
+  });
+});
+
+describe('EmoteBar', () => {
+  it('reacts to clicks and number keys, except while a window is open', async () => {
+    const bridge = new OfficeBridge();
+    const onEmote = vi.fn();
+    render(<EmoteBar bridge={bridge} onEmote={onEmote} />);
+    await userEvent.click(screen.getByRole('button', { name: es.emotes.heart }));
+    await userEvent.keyboard('19');
+    bridge.lockInput(true);
+    await userEvent.keyboard('3');
+    expect(onEmote.mock.calls).toEqual([['heart'], ['wave']]);
   });
 });

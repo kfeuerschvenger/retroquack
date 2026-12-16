@@ -1,41 +1,39 @@
+import { DIRECTIONS, facing, type Direction, type DuckEvent, type Point } from '@retroquack/shared';
 import type Phaser from 'phaser';
 import { es } from '../ui/es.ts';
-import { DIRECTIONS, facing, type Direction } from './characters.ts';
-import { FLOOR_BOUNDS } from './layout.ts';
-import type { Floor, Point } from './path.ts';
 import { createGlow, shadowTexture } from './textures.ts';
+import { Track } from './Track.ts';
 
-const WALK_SPEED = 62;
-const DASH_SPEED = 170;
+/** The speed at which the walking animation looks natural, in pixels per second. */
+const STROLL_SPEED = 62;
 const SPIN: readonly Direction[] = ['left', 'up', 'right', 'down'];
 const HOP_SECONDS = 0.6;
+const ACT_SECONDS = 0.9;
 const COLUMNS = 8;
 const FRAME = 32;
 const FEET = 30 / 32;
 const STEPS = { idle: [0, 0, 0, 1], walk: [2, 3, 4, 5], quack: [6, 7, 6, 0] };
 const RATES = { idle: 4, walk: 8, quack: 8 };
 
-/** A restless duck. It wanders, dashes across the office, hops and spins, and it runs away after being clicked. */
+/** Draws the shared duck. The server decides where it goes and what it does. */
 export class Duck {
   private readonly scene: Phaser.Scene;
-  private readonly floor: Floor;
   private readonly sprite: Phaser.GameObjects.Sprite;
   private readonly glow: Phaser.GameObjects.Image;
   private readonly shadow: Phaser.GameObjects.Image;
+  private readonly track: Track;
   private direction: Direction = 'down';
-  private path: Point[] = [];
-  private rest = 0.5;
-  private speed = WALK_SPEED;
+  private position: Point;
   /** Seconds left of the current hop, which lifts the sprite off its shadow. */
   private hop = 0;
-  private startled = false;
-  private position: Point;
+  /** Seconds left of a quack or a spin, which the idle animation must not interrupt. */
+  private busy = 0;
   private hovered = false;
 
-  constructor(scene: Phaser.Scene, floor: Floor, at: Point) {
+  constructor(scene: Phaser.Scene, at: Point, onPoke: () => void) {
     this.scene = scene;
-    this.floor = floor;
-    this.position = { ...at };
+    this.position = { x: at.x, y: at.y };
+    this.track = new Track(at);
     for (const name of ['idle', 'walk', 'quack'] as const) {
       DIRECTIONS.forEach((direction, row) => {
         scene.anims.create({
@@ -54,16 +52,33 @@ export class Duck {
     this.sprite.on('pointerout', () => (this.hovered = false));
     this.sprite.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, event: Phaser.Types.Input.EventData) => {
       event.stopPropagation();
-      this.quack();
-      this.startled = true;
-      this.rest = 0.7;
+      onPoke();
     });
   }
 
-  update(seconds: number): void {
+  moveTo(target: Point, time: number): void {
+    this.track.push(target, time);
+  }
+
+  act({ action }: DuckEvent): void {
+    if (action === 'quack') this.quack();
+    else this.spin();
+  }
+
+  update(time: number, seconds: number): void {
     const { sprite } = this;
-    if (this.path.length > 0) this.walk(this.speed * seconds);
-    else if ((this.rest -= seconds) <= 0) this.decide();
+    const next = this.track.at(time);
+    const dx = next.x - this.position.x;
+    const dy = next.y - this.position.y;
+    const speed = Math.hypot(dx, dy) / seconds;
+    this.position = { x: next.x, y: next.y };
+    this.busy -= seconds;
+    if (this.busy <= 0) {
+      const walking = speed > 1;
+      if (walking) this.direction = facing(dx, dy, this.direction);
+      sprite.anims.timeScale = walking ? Math.max(0.6, Math.min(3, speed / STROLL_SPEED)) : 1;
+      sprite.play(`duck:${walking ? 'walk' : 'idle'}:${this.direction}`, true);
+    }
     this.hop = Math.max(0, this.hop - seconds);
     const { x, y } = this.position;
     const height = Math.round(Math.abs(Math.sin((this.hop / HOP_SECONDS) * Math.PI * 2)) * 12);
@@ -76,13 +91,12 @@ export class Duck {
       .setAlpha(this.hovered ? 1 : 0);
   }
 
-  /** Stops, hops twice, opens the beak and says its line. */
+  /** Hops twice, opens the beak and says its line. */
   private quack(): void {
-    this.path = [];
-    this.rest = 0.9;
+    this.busy = HOP_SECONDS;
     this.hop = HOP_SECONDS;
     this.sprite.anims.timeScale = 1;
-    this.sprite.play(`duck:quack:${this.direction}`).chain(`duck:idle:${this.direction}`);
+    this.sprite.play(`duck:quack:${this.direction}`);
     const text = this.scene.add
       .text(this.sprite.x, this.sprite.y - 30, es.duck.quack, {
         fontFamily: '"Pixelify Sans Variable", monospace',
@@ -98,59 +112,14 @@ export class Duck {
     this.scene.tweens.add({ targets: text, alpha: 0, delay: 750, duration: 350 });
   }
 
-  private decide(): void {
-    const mood = Math.random();
-    if (this.startled || mood < 0.35) this.go(DASH_SPEED, 140, 320);
-    else if (mood < 0.75) this.go(WALK_SPEED, 50, 170);
-    else if (mood < 0.88) this.quack();
-    else this.spin();
-    this.startled = false;
-  }
-
-  private go(speed: number, nearest: number, furthest: number): void {
-    const { left, top, right, bottom } = FLOOR_BOUNDS;
-    const angle = Math.random() * Math.PI * 2;
-    const distance = nearest + Math.random() * (furthest - nearest);
-    const target = {
-      x: Math.min(right, Math.max(left, this.position.x + Math.cos(angle) * distance)),
-      y: Math.min(bottom, Math.max(top, this.position.y + Math.sin(angle) * distance)),
-    };
-    this.speed = speed;
-    this.path = this.floor.findPath(this.position, target);
-    this.rest = 0.2;
-  }
-
-  /** Turns around on the spot, one direction per call of the timer. */
+  /** Turns around on the spot, one direction at a time. */
   private spin(): void {
-    this.rest = 1;
+    this.busy = ACT_SECONDS;
     SPIN.forEach((direction, index) =>
       this.scene.time.delayedCall(index * 110, () => {
-        if (this.path.length > 0) return;
         this.direction = direction;
         this.sprite.play(`duck:idle:${direction}`);
       }),
     );
-  }
-
-  private walk(step: number): void {
-    const { sprite, position } = this;
-    const target = this.path[0];
-    const dx = target.x - position.x;
-    const dy = target.y - position.y;
-    const distance = Math.hypot(dx, dy);
-    this.direction = facing(dx, dy, this.direction);
-    if (distance > step) {
-      this.position = { x: position.x + (dx / distance) * step, y: position.y + (dy / distance) * step };
-      sprite.play(`duck:walk:${this.direction}`, true);
-      sprite.anims.timeScale = this.speed / WALK_SPEED;
-      return;
-    }
-    this.position = { x: target.x, y: target.y };
-    this.path.shift();
-    if (this.path.length === 0) {
-      this.rest = 0.15 + Math.random() * 0.9;
-      sprite.anims.timeScale = 1;
-      sprite.play(`duck:idle:${this.direction}`);
-    }
   }
 }

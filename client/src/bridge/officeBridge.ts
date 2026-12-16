@@ -6,26 +6,33 @@ export interface ScreenRect {
   height: number;
 }
 
-/** How the cabinet can be opened right now: with the Enter key, only with the pointer, or not highlighted at all. */
-export type CabinetHighlight = 'key' | 'pointer' | null;
+/** The objects of the office that open a window. */
+export const OBJECT_IDS = ['cabinet', 'wardrobe'] as const;
+export type ObjectId = (typeof OBJECT_IDS)[number];
+
+/** The object that can be used right now, with the Enter key or only with the pointer. */
+export interface Highlight {
+  id: ObjectId;
+  by: 'key' | 'pointer';
+}
 
 /** What the interface needs to know about the office. */
 export interface OfficeState {
-  /** Where the filing cabinet is on screen, or null until the office is ready. */
-  cabinet: ScreenRect | null;
-  cabinetHighlight: CabinetHighlight;
+  /** Where each object is on screen. It is empty until the office is ready. */
+  objects: Partial<Record<ObjectId, ScreenRect>>;
+  highlight: Highlight | null;
   /** Whether the player has moved at least once. */
   hasMoved: boolean;
 }
 
 /** Messages that happen once, with their payload. */
 interface OfficeEvents {
-  /** Someone asked to open the cabinet, from the office or from the interface. */
-  openCabinet: void;
-  /** The folder is back in the cabinet, so the drawer can close. */
-  folderFiled: void;
-  /** The keyboard focus entered or left the cabinet button. */
-  cabinetFocus: boolean;
+  /** Someone asked to open an object, from the office or from the interface. */
+  open: ObjectId;
+  /** The window of an object is back inside it, so the object can close. */
+  filed: ObjectId;
+  /** The keyboard focus entered the button of an object, or left it. */
+  focusObject: ObjectId | null;
 }
 
 type Listener<T> = (payload: T) => void;
@@ -36,7 +43,7 @@ type Listener<T> = (payload: T) => void;
 export class OfficeBridge {
   /** While true, the office ignores movement and clicks because a window is open. */
   private locked = false;
-  private state: OfficeState = { cabinet: null, cabinetHighlight: null, hasMoved: false };
+  private state: OfficeState = { objects: {}, highlight: null, hasMoved: false };
   private readonly stateListeners = new Set<() => void>();
   private readonly eventListeners = new Map<keyof OfficeEvents, Set<Listener<never>>>();
 
@@ -70,8 +77,8 @@ export class OfficeBridge {
     return () => listeners.delete(listener);
   }
 
-  emit<K extends keyof OfficeEvents>(event: K, ...[payload]: OfficeEvents[K] extends void ? [] : [OfficeEvents[K]]): void {
-    this.eventListeners.get(event)?.forEach((listener) => (listener as Listener<OfficeEvents[K]>)(payload as OfficeEvents[K]));
+  emit<K extends keyof OfficeEvents>(event: K, payload: OfficeEvents[K]): void {
+    this.eventListeners.get(event)?.forEach((listener) => (listener as Listener<OfficeEvents[K]>)(payload));
   }
 }
 

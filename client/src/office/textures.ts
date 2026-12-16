@@ -1,5 +1,5 @@
+import { CATALOGUE } from '@retroquack/shared';
 import type Phaser from 'phaser';
-import { drawOrder, type LayerManifest } from './characters.ts';
 
 const GLOW_REACH = 9;
 /** Opacity by distance from the sprite: a solid bright edge, then a wide halo. */
@@ -7,16 +7,11 @@ const GLOW_ALPHA = [255, 255, 200, 160, 124, 92, 62, 36, 16];
 const GLOW_EDGE = [255, 250, 205];
 const GLOW_HALO = [255, 205, 60];
 
-/** Draws the layers of a character into one texture, so the office moves a single sprite. */
-export function composeCharacter(scene: Phaser.Scene, key: string, layers: readonly string[], manifest: LayerManifest): void {
-  const { frame, columns, animations } = manifest;
-  const rows = Object.keys(animations).length * 4;
-  const texture = createTexture(scene, key, columns * frame, rows * frame);
-  for (const layer of drawOrder(layers, manifest)) {
-    texture.context.drawImage(scene.textures.get(`layer:${layer}`).getSourceImage() as HTMLImageElement, 0, 0);
-  }
-  addFrames(texture, columns, rows, frame, frame);
-  texture.refresh();
+/** Turns a drawn character into a texture with numbered frames. */
+export function addSheet(scene: Phaser.Scene, key: string, canvas: HTMLCanvasElement): void {
+  const texture = scene.textures.addCanvas(key, canvas);
+  if (!texture) throw new Error(`The texture ${key} already exists`);
+  addFrames(texture, canvas.width / CATALOGUE.frame, canvas.height / CATALOGUE.frame, CATALOGUE.frame, CATALOGUE.frame);
 }
 
 /**

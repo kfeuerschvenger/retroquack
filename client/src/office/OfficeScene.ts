@@ -1,74 +1,92 @@
+import {
+  CABINET, CABINET_SPOT, CHAIR, DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, PROPS, RUG, TILE, WALK_SPEED, WALL_HEIGHT, WALL_PROPS, WARDROBE, WARDROBE_SPOT, WORLD,
+  type Point,
+} from '@retroquack/shared';
 import Phaser from 'phaser';
-import type { CabinetHighlight, OfficeBridge, ScreenRect } from '../bridge/officeBridge.ts';
-import { DIRECTIONS, facing, frameIndex, OUTFITS, type CharacterId, type Direction, type LayerManifest } from './characters.ts';
+import type { Highlight, ObjectId, OfficeBridge, ScreenRect } from '../bridge/officeBridge.ts';
+import type { OfficeSession } from '../net/session.ts';
+import { Avatar } from './Avatar.ts';
 import { Duck } from './Duck.ts';
-import { CABINET, CABINET_SPOT, CHAIR, DAYLIGHT, DUCK_START, FLOOR_BOUNDS, KNIGHT_SPOT, OBSTACLES, PLAYER_START, PROPS, RUG, TILE, WALL_HEIGHT, WALL_PROPS, WORLD } from './layout.ts';
-import { Floor, type Point } from './path.ts';
-import { composeCharacter, createGlow, daylightTexture, shadowTexture } from './textures.ts';
+import { Furniture } from './Furniture.ts';
+import { daylightTexture, shadowTexture } from './textures.ts';
+import { Track } from './Track.ts';
 
-const WALK_SPEED = 112;
-const REACH = 58;
-/** The row of a character frame where the feet touch the floor. */
-const FEET = 61 / 64;
 const SHADOW_DEPTH = 1;
 const OFFICE_SPRITES = [
   'floor-1', 'floor-2', 'floor-3', 'floor-4', 'wall', 'window', 'board', 'desk', 'computer', 'mug', 'papers',
-  'chair-seat', 'chair-back', 'plant', 'cabinet-closed', 'cabinet-open', 'rug', 'clock', 'poster', 'bin', 'cooler',
-  'sofa', 'low-table', 'bookshelf', 'coffee-counter', 'meeting-table', 'arrow',
+  'chair-seat', 'chair-back', 'plant', 'cabinet-closed', 'cabinet-open', 'wardrobe-closed', 'wardrobe-open', 'rug', 'clock',
+  'poster', 'bin', 'cooler', 'sofa', 'low-table', 'bookshelf', 'coffee-counter', 'meeting-table', 'arrow',
+  ...EMOTES.map((emote) => `emote-${emote}`),
 ];
 
 type Keys = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
 
-/** The office: the room, the characters, the duck and the filing cabinet. */
+/** Someone else in the office, with the positions that arrived for them. */
+interface Colleague {
+  avatar: Avatar;
+  track: Track;
+}
+
+/** The office: the room, the people in it, the duck and the objects that open windows. */
 export class OfficeScene extends Phaser.Scene {
   private readonly bridge: OfficeBridge;
+  private readonly session: OfficeSession;
   private readonly reducedMotion: boolean;
   private readonly floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
-  private player!: Phaser.GameObjects.Sprite;
-  private playerShadow!: Phaser.GameObjects.Image;
-  private cabinet!: Phaser.GameObjects.Image;
-  private cabinetGlow!: Phaser.GameObjects.Image;
-  private cabinetArrow!: Phaser.GameObjects.Image;
+  private readonly colleagues = new Map<string, Colleague>();
+  private me!: Avatar;
+  private furniture: Furniture[] = [];
   private marker!: Phaser.GameObjects.Image;
   private duck!: Duck;
   private keys!: Keys;
-  private direction: Direction = 'down';
   private path: Point[] = [];
-  private cabinetHovered = false;
-  private cabinetFocused = false;
-  private cabinetUsed = false;
+  private lastSent: Point = { x: 0, y: 0 };
+  private lastSentAt = 0;
+  private focused: ObjectId | null = null;
   private unsubscribe: (() => void)[] = [];
 
-  constructor(bridge: OfficeBridge, reducedMotion: boolean) {
+  constructor(bridge: OfficeBridge, session: OfficeSession, reducedMotion: boolean) {
     super('office');
     this.bridge = bridge;
+    this.session = session;
     this.reducedMotion = reducedMotion;
   }
 
   preload(): void {
     this.load.setPath('assets/');
-    this.load.json('layers', 'lpc/manifest.json');
-    for (const name of new Set(Object.values(OUTFITS).flat())) this.load.image(`layer:${name}`, `lpc/${name}.png`);
     for (const name of OFFICE_SPRITES) this.load.image(name, `office/${name}.png`);
     this.load.spritesheet('duck', 'office/duck.png', { frameWidth: 32, frameHeight: 32 });
   }
 
   create(): void {
     this.buildRoom();
-    this.buildCharacters();
-    this.buildCabinet();
-    this.duck = new Duck(this, this.floor, DUCK_START);
+    const { id, state } = this.session;
+    const { x, y } = state.people.get(id)!;
+    this.me = new Avatar(this, id, { x, y }, true);
+    this.lastSent = { x, y };
+    this.duck = new Duck(this, state.duck, () => this.session.pokeDuck());
     this.buildAtmosphere();
     this.listen();
+    this.syncState();
     this.fitCamera();
   }
 
   update(_time: number, delta: number): void {
     // A tab in the background can report a huge step, which would carry a character through a wall.
-    const seconds = Math.min(delta, 50) / 1000;
-    this.movePlayer(seconds);
-    this.duck.update(seconds);
-    this.updateCabinet();
+    const seconds = Math.min(Math.max(delta, 1), 50) / 1000;
+    const now = performance.now();
+    this.moveMe(seconds);
+    this.reportMove(now);
+    for (const { avatar, track } of this.colleagues.values()) {
+      const target = track.at(now);
+      const dx = target.x - avatar.x;
+      const dy = target.y - avatar.y;
+      avatar.direction = facing(dx, dy, avatar.direction);
+      avatar.place(target);
+      avatar.animate(Math.hypot(dx, dy) > 0.01, seconds);
+    }
+    this.duck.update(now, seconds);
+    this.updateFurniture();
   }
 
   private buildRoom(): void {
@@ -85,69 +103,20 @@ export class OfficeScene extends Phaser.Scene {
       if (prop.shadow) this.addShadow(prop, prop.shadow);
       this.add.image(prop.x, prop.y, prop.sprite).setOrigin(0.5, 1).setDepth(prop.y + (prop.lift ?? 0));
     }
-  }
-
-  private buildCharacters(): void {
-    const manifest = this.cache.json.get('layers') as LayerManifest;
-    for (const [id, layers] of Object.entries(OUTFITS)) {
-      composeCharacter(this, id, layers, manifest);
-      this.createAnimations(id as CharacterId, manifest);
-    }
-    this.playerShadow = this.addShadow(PLAYER_START, 28);
-    this.player = this.addCharacter('player', PLAYER_START);
-    this.player.play('player:idle:down');
-
-    this.addShadow(KNIGHT_SPOT, 30);
-    const knight = this.addCharacter('knight', KNIGHT_SPOT);
-    knight.play('knight:idle:down');
-    this.time.addEvent({ delay: 4200, loop: true, callback: () => knight.play('knight:emote:down').chain('knight:idle:down') });
-
+    const opener = (id: ObjectId) => () => {
+      if (!this.bridge.inputLocked) this.bridge.emit('open', id);
+    };
+    this.furniture = [
+      new Furniture(this, { id: 'cabinet', at: CABINET, spot: CABINET_SPOT, onUse: opener('cabinet') }),
+      new Furniture(this, { id: 'wardrobe', at: WARDROBE, spot: WARDROBE_SPOT, onUse: opener('wardrobe') }),
+    ];
     this.addShadow(CHAIR, 32);
     this.add.image(CHAIR.x, CHAIR.y, 'chair-seat').setOrigin(0.5, 1).setDepth(CHAIR.y - 2);
-    const wizard = this.addCharacter('wizard', { x: CHAIR.x, y: CHAIR.y - 9 });
-    wizard.setFrame(frameIndex(manifest, 'sit', 'up', 2)).setDepth(CHAIR.y - 1);
     this.add.image(CHAIR.x, CHAIR.y - 9, 'chair-back').setOrigin(0.5, 1).setDepth(CHAIR.y);
   }
 
-  private createAnimations(id: CharacterId, manifest: LayerManifest): void {
-    const steps = { idle: [0, 0, 0, 1], walk: [1, 2, 3, 4, 5, 6, 7, 8], emote: [0, 1, 2, 2, 1, 2, 2, 2, 0] };
-    const rates = { idle: 3, walk: 11, emote: 5 };
-    for (const name of ['idle', 'walk', 'emote'] as const) {
-      for (const direction of DIRECTIONS) {
-        this.anims.create({
-          key: `${id}:${name}:${direction}`,
-          frames: steps[name].map((step) => ({ key: id, frame: frameIndex(manifest, name, direction, step) })),
-          frameRate: rates[name],
-          repeat: name === 'emote' ? 0 : -1,
-        });
-      }
-    }
-  }
-
-  private addCharacter(id: CharacterId, at: Point): Phaser.GameObjects.Sprite {
-    return this.add.sprite(at.x, at.y, id, 0).setOrigin(0.5, FEET).setDepth(at.y);
-  }
-
-  private addShadow(at: Point, width: number): Phaser.GameObjects.Image {
-    return this.add.image(at.x, at.y - 1, shadowTexture(this, width)).setDepth(SHADOW_DEPTH);
-  }
-
-  private buildCabinet(): void {
-    this.addShadow(CABINET, 46);
-    this.cabinet = this.add.image(CABINET.x, CABINET.y, 'cabinet-closed').setOrigin(0.5, 1).setDepth(CABINET.y);
-    createGlow(this, 'cabinet-glow', 'cabinet-closed', this.cabinet.width, this.cabinet.height);
-    this.cabinetGlow = this.add
-      .image(CABINET.x, CABINET.y - this.cabinet.height / 2, 'cabinet-glow', 0)
-      .setDepth(CABINET.y - 0.5)
-      .setAlpha(0);
-    this.cabinetArrow = this.add.image(CABINET.x, 0, 'arrow').setOrigin(0.5, 1).setDepth(940);
-    this.cabinet.setInteractive({ useHandCursor: true });
-    this.cabinet.on('pointerover', () => (this.cabinetHovered = true));
-    this.cabinet.on('pointerout', () => (this.cabinetHovered = false));
-    this.cabinet.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, event: Phaser.Types.Input.EventData) => {
-      event.stopPropagation();
-      if (!this.bridge.inputLocked) this.bridge.emit('openCabinet');
-    });
+  private addShadow(at: Point, width: number): void {
+    this.add.image(at.x, at.y - 1, shadowTexture(this, width)).setDepth(SHADOW_DEPTH);
   }
 
   private buildAtmosphere(): void {
@@ -186,28 +155,41 @@ export class OfficeScene extends Phaser.Scene {
     const use = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       // A focused control handles its own Enter key, and answering here as well would reopen a window that it has just closed.
-      if (event.target !== document.body || this.bridge.inputLocked || !this.isNearCabinet()) return;
-      this.bridge.emit('openCabinet');
+      if (event.target !== document.body || this.bridge.inputLocked) return;
+      const near = this.nearFurniture();
+      if (near) this.bridge.emit('open', near.id);
     };
     keyboard.on('keydown-ENTER', use);
     keyboard.on('keydown-E', use);
 
     this.marker = this.add.image(0, 0, shadowTexture(this, 18)).setTint(0xfff09a).setTintMode(Phaser.TintModes.FILL).setDepth(2).setAlpha(0);
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (!this.bridge.inputLocked) this.walkTo({ x: pointer.worldX, y: pointer.worldY });
+      if (this.canMove()) this.walkTo({ x: pointer.worldX, y: pointer.worldY });
     });
 
     this.scale.on(Phaser.Scale.Events.RESIZE, this.fitCamera, this);
-    // The camera settles while rendering, so reading it earlier would leave the label one frame behind.
-    this.events.on(Phaser.Scenes.Events.RENDER, () => this.bridge.update({ cabinet: this.cabinetOnScreen() }));
+    // The camera settles while rendering, so reading it earlier would leave the labels one frame behind.
+    this.events.on(Phaser.Scenes.Events.RENDER, () => {
+      const objects: Partial<Record<ObjectId, ScreenRect>> = {};
+      for (const item of this.furniture) objects[item.id] = item.onScreen(this);
+      this.bridge.update({ objects });
+    });
+    const find = (id: ObjectId) => this.furniture.find((item) => item.id === id)!;
     this.unsubscribe = [
-      this.bridge.on('openCabinet', () => {
-        this.cabinetUsed = true;
-        this.cabinet.setTexture('cabinet-open');
-        this.walkTo(CABINET_SPOT);
+      this.bridge.on('open', (id) => {
+        find(id).open();
+        this.walkTo(find(id).spot);
       }),
-      this.bridge.on('folderFiled', () => this.cabinet.setTexture('cabinet-closed')),
-      this.bridge.on('cabinetFocus', (focused) => (this.cabinetFocused = focused)),
+      this.bridge.on('filed', (id) => find(id).close()),
+      this.bridge.on('focusObject', (id) => (this.focused = id)),
+      this.session.onState(() => this.syncState()),
+      this.session.on('correct', (point) => {
+        this.path = [];
+        this.lastSent = point;
+        this.me.place(point);
+      }),
+      this.session.on('emote', ({ id, emote }) => (id === this.session.id ? this.me : this.colleagues.get(id)?.avatar)?.emote(emote)),
+      this.session.on('duck', (event) => this.duck.act(event)),
     ];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.release, this);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.release, this);
@@ -216,10 +198,42 @@ export class OfficeScene extends Phaser.Scene {
   private release(): void {
     this.unsubscribe.forEach((stop) => stop());
     this.unsubscribe = [];
+    this.me.stop();
+    for (const { avatar } of this.colleagues.values()) avatar.stop();
+  }
+
+  /** Brings the office up to date with the shared state: who is in, what they look like and where they are. */
+  private syncState(): void {
+    const { id, state } = this.session;
+    const now = performance.now();
+    state.people.forEach((person, key) => {
+      if (key === id) {
+        this.me.describe(person.name, person.look, person.online);
+        return;
+      }
+      let colleague = this.colleagues.get(key);
+      if (!colleague) {
+        colleague = { avatar: new Avatar(this, key, person, false), track: new Track(person) };
+        this.colleagues.set(key, colleague);
+      }
+      colleague.avatar.describe(person.name, person.look, person.online);
+      colleague.track.push(person, now);
+    });
+    for (const [key, { avatar }] of this.colleagues) {
+      if (state.people.has(key)) continue;
+      avatar.destroy();
+      this.colleagues.delete(key);
+    }
+    this.duck.moveTo(state.duck, now);
+  }
+
+  /** Nobody starts walking behind an open window, nor while the server cannot see it. */
+  private canMove(): boolean {
+    return !this.bridge.inputLocked && this.session.getConnection().online;
   }
 
   private walkTo(target: Point): void {
-    this.path = this.floor.findPath(this.player, target);
+    this.path = this.floor.findPath(this.me, target);
     const goal = this.path.at(-1);
     if (!goal) return;
     this.tweens.killTweensOf(this.marker);
@@ -227,80 +241,75 @@ export class OfficeScene extends Phaser.Scene {
     this.tweens.add({ targets: this.marker, alpha: 0, duration: 700 });
   }
 
-  private movePlayer(seconds: number): void {
-    const { keys, player } = this;
-    const held = (a: Phaser.Input.Keyboard.Key, b: Phaser.Input.Keyboard.Key) => (!this.bridge.inputLocked && (a.isDown || b.isDown) ? 1 : 0);
+  /** Moves this person at once, without waiting for the server, which checks every step afterwards. */
+  private moveMe(seconds: number): void {
+    const { keys, me } = this;
+    const active = this.canMove();
+    const held = (a: Phaser.Input.Keyboard.Key, b: Phaser.Input.Keyboard.Key) => (active && (a.isDown || b.isDown) ? 1 : 0);
     let dx = held(keys.right, keys.d) - held(keys.left, keys.a);
     let dy = held(keys.down, keys.s) - held(keys.up, keys.w);
     const step = WALK_SPEED * seconds;
-    const before = { x: player.x, y: player.y };
+    const before = { x: me.x, y: me.y };
+    let next: Point = before;
     if (dx !== 0 || dy !== 0) {
       this.path = [];
       const length = Math.hypot(dx, dy);
-      const next = this.floor.slide(before, (dx / length) * step, (dy / length) * step);
-      player.setPosition(next.x, next.y);
-    } else if (this.path.length > 0) {
+      next = this.floor.slide(before, (dx / length) * step, (dy / length) * step);
+    } else if (this.path.length > 0 && this.session.getConnection().online) {
       const target = this.path[0];
       dx = target.x - before.x;
       dy = target.y - before.y;
       const distance = Math.hypot(dx, dy);
       if (distance > step) {
-        player.setPosition(before.x + (dx / distance) * step, before.y + (dy / distance) * step);
+        next = { x: before.x + (dx / distance) * step, y: before.y + (dy / distance) * step };
       } else {
-        player.setPosition(target.x, target.y);
+        next = target;
         this.path.shift();
       }
     }
-    const moved = player.x !== before.x || player.y !== before.y;
-    this.direction = facing(dx, dy, this.direction);
-    if (!moved && this.bridge.inputLocked && this.isNearCabinet()) this.direction = 'up';
-    player.play(`player:${moved ? 'walk' : 'idle'}:${this.direction}`, true).setDepth(player.y);
-    this.playerShadow.setPosition(player.x, player.y - 1);
+    const moved = next.x !== before.x || next.y !== before.y;
+    me.direction = facing(dx, dy, me.direction);
+    if (!moved && this.bridge.inputLocked && this.nearFurniture()) me.direction = 'up';
+    me.place(next);
+    me.animate(moved, seconds);
     if (moved) this.bridge.update({ hasMoved: true });
   }
 
-  private isNearCabinet(): boolean {
-    return Phaser.Math.Distance.BetweenPoints(this.player, CABINET_SPOT) < REACH;
+  private reportMove(now: number): void {
+    const { x, y } = this.me;
+    if (now - this.lastSentAt < MOVE_INTERVAL_MS || (x === this.lastSent.x && y === this.lastSent.y)) return;
+    if (!this.session.getConnection().online) return;
+    this.lastSent = { x, y };
+    this.lastSentAt = now;
+    this.session.move(this.lastSent);
   }
 
-  private updateCabinet(): void {
-    let highlight: CabinetHighlight = null;
+  private nearFurniture(): Furniture | undefined {
+    return this.furniture.find((item) => item.isNear(this.me));
+  }
+
+  private updateFurniture(): void {
+    let highlight: Highlight | null = null;
     if (!this.bridge.inputLocked) {
-      if (this.cabinetFocused || this.isNearCabinet()) highlight = 'key';
-      else if (this.cabinetHovered) highlight = 'pointer';
+      const hovered = this.furniture.find((item) => item.hovered)?.id;
+      const reachable = this.focused ?? this.nearFurniture()?.id;
+      if (hovered && hovered !== reachable) highlight = { id: hovered, by: 'pointer' };
+      else if (reachable) highlight = { id: reachable, by: 'key' };
     }
-    // Until its first use the cabinet pulses under a bouncing arrow, so that nobody has to guess that it can be opened.
     const wave = this.reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.time.now / 260);
-    const pulse = 0.45 + 0.55 * wave;
-    const bounce = Math.round(wave * 6);
-    this.cabinetArrow.setVisible(!this.cabinetUsed && !highlight).setY(CABINET.y - this.cabinet.height - 8 - bounce);
-    const target = highlight ? 1 : this.cabinetUsed ? 0 : pulse;
-    this.cabinetGlow.setAlpha(Phaser.Math.Linear(this.cabinetGlow.alpha, target, 0.2));
-    this.bridge.update({ cabinetHighlight: highlight });
-  }
-
-  /** The cabinet's rectangle in CSS pixels, which is where the folder comes from. */
-  private cabinetOnScreen(): ScreenRect {
-    const { zoom, worldView } = this.cameras.main;
-    const scale = zoom * this.scale.zoom;
-    const round = (value: number) => Math.round(value * 10) / 10;
-    return {
-      x: round((CABINET.x - this.cabinet.width / 2 - worldView.x) * scale),
-      y: round((CABINET.y - this.cabinet.height - worldView.y) * scale),
-      width: round(this.cabinet.width * scale),
-      height: round(this.cabinet.height * scale),
-    };
+    for (const item of this.furniture) item.update(highlight?.id === item.id, wave);
+    this.bridge.update({ highlight });
   }
 
   /**
-   * Fills the window with the office. The zoom is the smallest whole number that leaves no empty border, so every sprite pixel covers the same number of screen pixels, and the camera follows the player over the rest.
+   * Fills the window with the office. The zoom is the smallest whole number that leaves no empty border, so every sprite pixel covers the same number of screen pixels, and the camera follows this person over the rest.
    */
   private fitCamera(): void {
     const camera = this.cameras.main;
     const { width, height } = this.scale;
     const zoom = Math.max(1, Math.ceil(Math.max(width / WORLD.width, height / WORLD.height)));
     camera.setSize(width, height).setZoom(zoom).setBounds(0, 0, WORLD.width, WORLD.height);
-    camera.startFollow(this.player, true, this.reducedMotion ? 1 : 0.12, this.reducedMotion ? 1 : 0.12);
-    camera.centerOn(this.player.x, this.player.y);
+    camera.startFollow(this.me.sprite, true, this.reducedMotion ? 1 : 0.12, this.reducedMotion ? 1 : 0.12);
+    camera.centerOn(this.me.x, this.me.y);
   }
 }

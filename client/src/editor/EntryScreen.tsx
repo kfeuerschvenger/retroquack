@@ -1,0 +1,76 @@
+import { nameSchema, type Character } from '@retroquack/shared';
+import { useState, type FormEvent } from 'react';
+import type { Entry } from '../net/remembered.ts';
+import { EntryError, type Problem } from '../net/session.ts';
+import { es } from '../ui/es.ts';
+import { CharacterEditor } from './CharacterEditor.tsx';
+import { NameField } from './NameField.tsx';
+
+interface Props {
+  initial: Entry;
+  /** Shown when the last visit ended by itself. */
+  problem: Problem | null;
+  /** Enters the office. It rejects with an EntryError when that is not possible. */
+  onEnter: (entry: Entry) => Promise<void>;
+}
+
+type Message = keyof typeof es.entry.problems;
+
+/** The first screen: who you are, what you look like and the key of the team. */
+export function EntryScreen({ initial, problem, onEnter }: Props) {
+  const [character, setCharacter] = useState<Character>(initial.character);
+  const [key, setKey] = useState(initial.key);
+  const [message, setMessage] = useState<Message | null>(problem);
+  const [entering, setEntering] = useState(false);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (entering) return;
+    const name = nameSchema.safeParse(character.name);
+    if (!name.success) return setMessage('noName');
+    if (!key.trim()) return setMessage('noKey');
+    setMessage(null);
+    setEntering(true);
+    try {
+      await onEnter({ key: key.trim(), character: { ...character, name: name.data } });
+    } catch (error) {
+      setMessage(error instanceof EntryError ? error.problem : 'unreachable');
+      setEntering(false);
+    }
+  };
+
+  return (
+    <main className="entry">
+      <div className="entry-card">
+        <header className="mb-4 flex items-center gap-4">
+          <span className="duck-portrait" aria-hidden />
+          <div>
+            <h1 className="font-pixel text-4xl">{es.entry.title}</h1>
+            <p className="text-lg text-[#4b556b]">{es.entry.subtitle}</p>
+          </div>
+        </header>
+        <CharacterEditor look={character.look} onChange={(look) => setCharacter((current) => ({ ...current, look }))}>
+          <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+            <NameField value={character.name} onChange={(name) => setCharacter((current) => ({ ...current, name }))} />
+            <label className="field">
+              <span>{es.entry.key}</span>
+              <input type="password" value={key} autoComplete="off" aria-describedby="key-help" onChange={(event) => setKey(event.target.value)} />
+            </label>
+            <p id="key-help" className="-mt-2 text-sm text-[#4b556b]">
+              {es.entry.keyHelp}
+            </p>
+            <p role="alert" className="problem empty:hidden">
+              {message && es.entry.problems[message]}
+            </p>
+            <button type="submit" aria-disabled={entering} className="main-button">
+              {entering ? es.entry.entering : es.entry.enter}
+            </button>
+          </form>
+        </CharacterEditor>
+      </div>
+      <a className="credits" href="/creditos.html" target="_blank" rel="noreferrer">
+        {es.credits}
+      </a>
+    </main>
+  );
+}
