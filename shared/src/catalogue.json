@@ -1,0 +1,3020 @@
+{
+ "frame": 64,
+ "columns": 9,
+ "animations": {
+  "idle": 2,
+  "walk": 9,
+  "run": 8,
+  "sit": 3,
+  "emote": 3
+ },
+ "palettes": {
+  "body": {
+   "light": [
+    "#271920",
+    "#99423c",
+    "#cc8665",
+    "#E4A47C",
+    "#F9D5BA",
+    "#FAECE7"
+   ],
+   "amber": [
+    "#281716",
+    "#9E3E37",
+    "#D28144",
+    "#EA9F54",
+    "#FDD082",
+    "#FBE7A4"
+   ],
+   "olive": [
+    "#271920",
+    "#442725",
+    "#7F4C31",
+    "#AE6B3F",
+    "#D38B59",
+    "#E4A47C"
+   ],
+   "taupe": [
+    "#271920",
+    "#503734",
+    "#785946",
+    "#936849",
+    "#BA8454",
+    "#C7935F"
+   ],
+   "bronze": [
+    "#1A1213",
+    "#442725",
+    "#644133",
+    "#7F4C31",
+    "#AE6B3F",
+    "#D38B59"
+   ],
+   "brown": [
+    "#120E10",
+    "#412B29",
+    "#5F4539",
+    "#76513A",
+    "#9C663E",
+    "#B8773F"
+   ],
+   "black": [
+    "#000000",
+    "#1A1213",
+    "#2E1F1C",
+    "#442725",
+    "#603429",
+    "#7F4C31"
+   ],
+   "blue": [
+    "#16171B",
+    "#46425D",
+    "#586B90",
+    "#748DA4",
+    "#A9C9CA",
+    "#C8E8E8"
+   ],
+   "bright_green": [
+    "#02280E",
+    "#06410E",
+    "#255E1D",
+    "#5B8F11",
+    "#75AE23",
+    "#99D248"
+   ],
+   "dark_green": [
+    "#011708",
+    "#02280E",
+    "#06410E",
+    "#255E1D",
+    "#508A48",
+    "#509E59"
+   ],
+   "fur_black": [
+    "#040510",
+    "#0A0E1B",
+    "#0D1621",
+    "#14212C",
+    "#1B2C36",
+    "#154259"
+   ],
+   "fur_brown": [
+    "#000000",
+    "#1E120E",
+    "#251B19",
+    "#473730",
+    "#624135",
+    "#975B5A"
+   ],
+   "fur_copper": [
+    "#0F0506",
+    "#300500",
+    "#6A1A00",
+    "#9C3B01",
+    "#CC6901",
+    "#FAA301"
+   ],
+   "fur_gold": [
+    "#200808",
+    "#552B15",
+    "#AC5D1F",
+    "#E09E2B",
+    "#FCCF56",
+    "#FFE67D"
+   ],
+   "fur_grey": [
+    "#0F0F11",
+    "#36363F",
+    "#55585F",
+    "#6A6E74",
+    "#909699",
+    "#B8BBBC"
+   ],
+   "fur_tan": [
+    "#222121",
+    "#3A200E",
+    "#663A1A",
+    "#975F43",
+    "#B88751",
+    "#DB8E60"
+   ],
+   "fur_white": [
+    "#17171A",
+    "#36363F",
+    "#484E57",
+    "#8B9498",
+    "#B8BBBC",
+    "#D8DCDC"
+   ],
+   "green": [
+    "#140C09",
+    "#09320B",
+    "#19541D",
+    "#228236",
+    "#39AA4E",
+    "#53BF71"
+   ],
+   "lavender": [
+    "#16171B",
+    "#393B44",
+    "#787C8F",
+    "#A0A5BC",
+    "#C9D0EE",
+    "#FBECE6"
+   ],
+   "pale_green": [
+    "#271920",
+    "#314829",
+    "#456238",
+    "#5F874D",
+    "#86B278",
+    "#ADCCA6"
+   ],
+   "zombie": [
+    "#281820",
+    "#6B5C40",
+    "#928364",
+    "#A79778",
+    "#C5B38F",
+    "#DBCBAB"
+   ],
+   "zombie_green": [
+    "#101925",
+    "#074337",
+    "#4A7A69",
+    "#839F6E",
+    "#D4D887",
+    "#F2F0C4"
+   ]
+  },
+  "hair": {
+   "orange": [
+    "#260D14",
+    "#6A1108",
+    "#A42600",
+    "#BF4000",
+    "#E55600",
+    "#FF8A00"
+   ],
+   "ash": [
+    "#2D061B",
+    "#642442",
+    "#935065",
+    "#C18F8A",
+    "#EDDF95",
+    "#FFF1C1"
+   ],
+   "platinum": [
+    "#1C0E06",
+    "#7D5D5D",
+    "#A87D52",
+    "#C0AB81",
+    "#EDDF95",
+    "#F6F6F3"
+   ],
+   "white": [
+    "#1D1D21",
+    "#484E57",
+    "#8B9498",
+    "#B8BBBC",
+    "#D8DCDC",
+    "#FFFFFF"
+   ],
+   "gray": [
+    "#0E0E0E",
+    "#292929",
+    "#4B4B4B",
+    "#777777",
+    "#AAAAAA",
+    "#D9D9D9"
+   ],
+   "blonde": [
+    "#331313",
+    "#552B15",
+    "#AC5D1F",
+    "#E09E2B",
+    "#FCCF56",
+    "#FFE67D"
+   ],
+   "sandy": [
+    "#1C0E06",
+    "#633E2C",
+    "#99622D",
+    "#BF9D5A",
+    "#EDDC7E",
+    "#F6F6C2"
+   ],
+   "strawberry": [
+    "#300700",
+    "#6A2800",
+    "#9C5900",
+    "#CCA000",
+    "#FAF080",
+    "#F6F6C2"
+   ],
+   "gold": [
+    "#5C0D00",
+    "#902900",
+    "#E47100",
+    "#FFA913",
+    "#FFE453",
+    "#EEFE7E"
+   ],
+   "ginger": [
+    "#300500",
+    "#6A1A00",
+    "#9C3B01",
+    "#CC6901",
+    "#FAA301",
+    "#FFE01E"
+   ],
+   "carrot": [
+    "#5A1500",
+    "#8A2000",
+    "#AC2800",
+    "#EC673E",
+    "#F68764",
+    "#FFB39C"
+   ],
+   "redhead": [
+    "#260D14",
+    "#3E111A",
+    "#73171E",
+    "#9E1F1F",
+    "#C7341B",
+    "#E74716"
+   ],
+   "red": [
+    "#300000",
+    "#870000",
+    "#A40712",
+    "#CB0000",
+    "#E21414",
+    "#F1583A"
+   ],
+   "light_brown": [
+    "#1A0E04",
+    "#301B07",
+    "#60350F",
+    "#7D4513",
+    "#AE682A",
+    "#C88D58"
+   ],
+   "chestnut": [
+    "#200C0D",
+    "#3A130E",
+    "#63200B",
+    "#81310A",
+    "#B6550E",
+    "#D28102"
+   ],
+   "dark_brown": [
+    "#050100",
+    "#160701",
+    "#290E02",
+    "#421603",
+    "#5F1F04",
+    "#792806"
+   ],
+   "dark_gray": [
+    "#000000",
+    "#0E0E0E",
+    "#1B1B1B",
+    "#3B3B3B",
+    "#7C7C7C",
+    "#C1C1C1"
+   ],
+   "black": [
+    "#000000",
+    "#080A0A",
+    "#101414",
+    "#1C2222",
+    "#31313E",
+    "#4A5057"
+   ],
+   "raven": [
+    "#010107",
+    "#040B18",
+    "#061421",
+    "#071F2A",
+    "#0D384D",
+    "#1A5369"
+   ],
+   "rose": [
+    "#30051F",
+    "#6A1E4B",
+    "#9C4373",
+    "#CC789D",
+    "#FABBC6",
+    "#FAE1E5"
+   ],
+   "pink": [
+    "#330410",
+    "#71043A",
+    "#B60A68",
+    "#E941AA",
+    "#E976C4",
+    "#EA95D5"
+   ],
+   "purple": [
+    "#13112D",
+    "#2B225A",
+    "#402E82",
+    "#7141B2",
+    "#A966DD",
+    "#D085ED"
+   ],
+   "violet": [
+    "#1E032E",
+    "#30035C",
+    "#380392",
+    "#3C07D8",
+    "#5662F3",
+    "#5792F2"
+   ],
+   "navy": [
+    "#180716",
+    "#20102B",
+    "#281E41",
+    "#322D6A",
+    "#3C49AD",
+    "#466AC9"
+   ],
+   "blue": [
+    "#000027",
+    "#00005E",
+    "#000091",
+    "#0041B4",
+    "#0074CB",
+    "#1E85EF"
+   ],
+   "green": [
+    "#000400",
+    "#001400",
+    "#002D00",
+    "#005000",
+    "#007C00",
+    "#00A700"
+   ]
+  },
+  "cloth": {
+   "brown": [
+    "#1d131e",
+    "#411E05",
+    "#4B2B13",
+    "#62351C",
+    "#744B30",
+    "#996B4A"
+   ],
+   "leather": [
+    "#2b1c1d",
+    "#311210",
+    "#4B2B13",
+    "#704325",
+    "#75502D",
+    "#9A6F37"
+   ],
+   "walnut": [
+    "#1d0f0e",
+    "#3e2613",
+    "#62351c",
+    "#744b30",
+    "#996b4a",
+    "#a17c50"
+   ],
+   "yellow": [
+    "#301723",
+    "#5F2F25",
+    "#BA5B23",
+    "#D99431",
+    "#F3C03F",
+    "#FFE360"
+   ],
+   "tan": [
+    "#3e2613",
+    "#684415",
+    "#986A20",
+    "#B78C41",
+    "#B7996A",
+    "#CFC587"
+   ],
+   "orange": [
+    "#301723",
+    "#5F1D1B",
+    "#9C3F23",
+    "#D75B1A",
+    "#EF7E19",
+    "#FFA749"
+   ],
+   "rose": [
+    "#1d131e",
+    "#301723",
+    "#562323",
+    "#77372B",
+    "#8A3D28",
+    "#B05F3C"
+   ],
+   "maroon": [
+    "#1d131e",
+    "#400B1F",
+    "#551C22",
+    "#682121",
+    "#832121",
+    "#AE424A"
+   ],
+   "red": [
+    "#1d131e",
+    "#400B1F",
+    "#651117",
+    "#82171C",
+    "#AB1E1E",
+    "#CD2429"
+   ],
+   "pink": [
+    "#1d131e",
+    "#54242E",
+    "#6C3536",
+    "#AE424A",
+    "#C36072",
+    "#E08080"
+   ],
+   "lavender": [
+    "#13112d",
+    "#2B225A",
+    "#402E82",
+    "#7141B2",
+    "#A966DD",
+    "#D085ED"
+   ],
+   "purple": [
+    "#180716",
+    "#13112D",
+    "#261044",
+    "#411357",
+    "#621E78",
+    "#813089"
+   ],
+   "blue": [
+    "#180716",
+    "#281E41",
+    "#322D6A",
+    "#3C49AD",
+    "#466AC9",
+    "#61A0EF"
+   ],
+   "navy": [
+    "#180716",
+    "#20102B",
+    "#281E41",
+    "#322D6A",
+    "#3C49AD",
+    "#466AC9"
+   ],
+   "teal": [
+    "#180716",
+    "#1B2B47",
+    "#0E4E72",
+    "#156C99",
+    "#0098B2",
+    "#00CFDF"
+   ],
+   "bluegray": [
+    "#11150b",
+    "#0B2B28",
+    "#2E403A",
+    "#315B49",
+    "#557E85",
+    "#79979D"
+   ],
+   "forest": [
+    "#09131d",
+    "#07391D",
+    "#0B1F25",
+    "#0B2B28",
+    "#134507",
+    "#1B5502"
+   ],
+   "green": [
+    "#101820",
+    "#192832",
+    "#0B5C2F",
+    "#214437",
+    "#2F8136",
+    "#64A42C"
+   ],
+   "white": [
+    "#281820",
+    "#4D4A5D",
+    "#958080",
+    "#C4B59F",
+    "#E5E6C7",
+    "#FFFFFF"
+   ],
+   "sky": [
+    "#1a0d18",
+    "#313148",
+    "#586B90",
+    "#9FBBCB",
+    "#C6EEFD",
+    "#FFFFFF"
+   ],
+   "slate": [
+    "#1d131e",
+    "#31313E",
+    "#4A5057",
+    "#818B8B",
+    "#B3AFA1",
+    "#E5E6C7"
+   ],
+   "gray": [
+    "#0e0e18",
+    "#201E2B",
+    "#373340",
+    "#585561",
+    "#797580",
+    "#A2A0A4"
+   ],
+   "black": [
+    "#000000",
+    "#101414",
+    "#1C2222",
+    "#22282A",
+    "#2A3034",
+    "#4A5057"
+   ],
+   "charcoal": [
+    "#000000",
+    "#130D14",
+    "#1C2222",
+    "#2A3034",
+    "#4A5057",
+    "#6E7675"
+   ]
+  },
+  "metal": {
+   "ceramic": [
+    "#181009",
+    "#32251A",
+    "#594435",
+    "#7D604D",
+    "#BA9069",
+    "#FBE3B0"
+   ],
+   "brass": [
+    "#1A1213",
+    "#61482C",
+    "#836332",
+    "#AF8A35",
+    "#FDD082",
+    "#FDF5CC"
+   ],
+   "copper": [
+    "#691503",
+    "#7B2008",
+    "#973C23",
+    "#9D5427",
+    "#EC855C",
+    "#FFC95A"
+   ],
+   "bronze": [
+    "#4F2313",
+    "#6D4A00",
+    "#966600",
+    "#BF8200",
+    "#E7A820",
+    "#FBE3B0"
+   ],
+   "iron": [
+    "#000000",
+    "#1B192B",
+    "#29253A",
+    "#343043",
+    "#484152",
+    "#726B7E"
+   ],
+   "steel": [
+    "#1D131E",
+    "#4D4A5D",
+    "#726B7E",
+    "#867E7F",
+    "#C4B59F",
+    "#FFFFFF"
+   ],
+   "silver": [
+    "#1D131E",
+    "#31313E",
+    "#4A5057",
+    "#818B8B",
+    "#D6E1D3",
+    "#FFFFFF"
+   ],
+   "gold": [
+    "#2E2533",
+    "#6D4A00",
+    "#966600",
+    "#DC6F35",
+    "#FFC95A",
+    "#FFFF61"
+   ]
+  },
+  "eye": {
+   "blue": [
+    "#2a3c49",
+    "#5686ae",
+    "#57cee4"
+   ],
+   "green": [
+    "#2b4b29",
+    "#53b351",
+    "#84ec50"
+   ],
+   "purple": [
+    "#710862",
+    "#b90da0",
+    "#eba0e0"
+   ],
+   "red": [
+    "#532421",
+    "#cb4a39",
+    "#ff3d62"
+   ],
+   "orange": [
+    "#a45227",
+    "#be734b",
+    "#ea9b71"
+   ],
+   "yellow": [
+    "#b69953",
+    "#d9bf46",
+    "#fedf47"
+   ],
+   "brown": [
+    "#232017",
+    "#544c2e",
+    "#7e4e20"
+   ],
+   "gray": [
+    "#3d3c37",
+    "#8b8979",
+    "#ada18f"
+   ]
+  }
+ },
+ "body": {
+  "layers": [
+   {
+    "files": {
+     "broad": "body-broad.png",
+     "slim": "body-slim.png"
+    },
+    "z": 10
+   }
+  ],
+  "dye": {
+   "material": "body",
+   "from": "light"
+  }
+ },
+ "pieces": {
+  "head": {
+   "human": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-human-broad.png",
+       "slim": "head-human-slim.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "light"
+    },
+    "eyes": true
+   },
+   "plump": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-plump.png",
+       "slim": "head-plump.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "light"
+    },
+    "eyes": true
+   },
+   "gaunt": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-gaunt.png",
+       "slim": "head-gaunt.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "light"
+    },
+    "eyes": true
+   },
+   "elder": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-elder-broad.png",
+       "slim": "head-elder-slim.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "light"
+    },
+    "eyes": true
+   },
+   "orc": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-orc-broad.png",
+       "slim": "head-orc-slim.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "green"
+    }
+   },
+   "goblin": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-goblin.png",
+       "slim": "head-goblin.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "green"
+    }
+   },
+   "troll": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-troll.png",
+       "slim": "head-troll.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "green"
+    }
+   },
+   "lizard": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-lizard-broad.png",
+       "slim": "head-lizard-slim.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "green"
+    }
+   },
+   "wolf": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-wolf-broad.png",
+       "slim": "head-wolf-slim.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "fur_brown"
+    }
+   },
+   "minotaur": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-minotaur-broad.png",
+       "slim": "head-minotaur-slim.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "fur_tan"
+    }
+   },
+   "rabbit": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-rabbit.png",
+       "slim": "head-rabbit.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "light"
+    }
+   },
+   "mouse": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-mouse.png",
+       "slim": "head-mouse.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "light"
+    }
+   },
+   "pig": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-pig.png",
+       "slim": "head-pig.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "light"
+    }
+   },
+   "sheep": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-sheep.png",
+       "slim": "head-sheep.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "light"
+    }
+   },
+   "alien": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-alien.png",
+       "slim": "head-alien.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "light"
+    }
+   },
+   "vampire": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-vampire.png",
+       "slim": "head-vampire.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "light"
+    },
+    "eyes": true
+   },
+   "frankenstein": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-frankenstein.png",
+       "slim": "head-frankenstein.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "light"
+    },
+    "eyes": true
+   },
+   "zombie": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-zombie.png",
+       "slim": "head-zombie.png"
+      },
+      "z": 100
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "zombie"
+    }
+   },
+   "skeleton": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-skeleton.png",
+       "slim": "head-skeleton.png"
+      },
+      "z": 100
+     }
+    ]
+   },
+   "pumpkin": {
+    "layers": [
+     {
+      "files": {
+       "broad": "head-pumpkin.png",
+       "slim": "head-pumpkin.png"
+      },
+      "z": 100
+     }
+    ]
+   }
+  },
+  "eyebrows": {
+   "thick": {
+    "layers": [
+     {
+      "files": {
+       "broad": "eyebrows-thick.png",
+       "slim": "eyebrows-thick.png"
+      },
+      "z": 110
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "thin": {
+    "layers": [
+     {
+      "files": {
+       "broad": "eyebrows-thin.png",
+       "slim": "eyebrows-thin.png"
+      },
+      "z": 110
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   }
+  },
+  "hair": {
+   "afro": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-afro.png",
+       "slim": "hair-afro.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "bob": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-bob.png",
+       "slim": "hair-bob.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "buzzcut": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-buzzcut.png",
+       "slim": "hair-buzzcut.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "curly_short": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-curly_short.png",
+       "slim": "hair-curly_short.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "curly_long": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-curly_long.png",
+       "slim": "hair-curly_long.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "dreadlocks_short": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-dreadlocks_short.png",
+       "slim": "hair-dreadlocks_short.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "messy1": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-messy1.png",
+       "slim": "hair-messy1.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "page": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-page.png",
+       "slim": "hair-page.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "parted": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-parted.png",
+       "slim": "hair-parted.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "pixie": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-pixie.png",
+       "slim": "hair-pixie.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "plain": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-plain.png",
+       "slim": "hair-plain.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "spiked": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-spiked.png",
+       "slim": "hair-spiked.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "bangslong": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-bangslong.png",
+       "slim": "hair-bangslong.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "long": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-long.png",
+       "slim": "hair-long.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "cornrows": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-cornrows.png",
+       "slim": "hair-cornrows.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "longhawk": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-longhawk.png",
+       "slim": "hair-longhawk.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "natural": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-natural.png",
+       "slim": "hair-natural.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "bedhead": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-bedhead.png",
+       "slim": "hair-bedhead.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "mop": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-mop.png",
+       "slim": "hair-mop.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "bangs": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-bangs.png",
+       "slim": "hair-bangs.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "swoop": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-swoop.png",
+       "slim": "hair-swoop.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "curtains": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-curtains.png",
+       "slim": "hair-curtains.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "half_up": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-half_up.png",
+       "slim": "hair-half_up.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "flat_top_fade": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-flat_top_fade.png",
+       "slim": "hair-flat_top_fade.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "pigtails": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-pigtails.png",
+       "slim": "hair-pigtails.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "spiked_liberty": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-spiked_liberty.png",
+       "slim": "hair-spiked_liberty.png"
+      },
+      "z": 120
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "ponytail": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-ponytail.png",
+       "slim": "hair-ponytail.png"
+      },
+      "z": 120
+     },
+     {
+      "files": {
+       "broad": "hair-ponytail-2.png",
+       "slim": "hair-ponytail-2.png"
+      },
+      "z": 9
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "braid": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-braid.png",
+       "slim": "hair-braid.png"
+      },
+      "z": 120
+     },
+     {
+      "files": {
+       "broad": "hair-braid-2.png",
+       "slim": "hair-braid-2.png"
+      },
+      "z": 9
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "high_ponytail": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-high_ponytail.png",
+       "slim": "hair-high_ponytail.png"
+      },
+      "z": 120
+     },
+     {
+      "files": {
+       "broad": "hair-high_ponytail-2.png",
+       "slim": "hair-high_ponytail-2.png"
+      },
+      "z": 9
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "bunches": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-bunches.png",
+       "slim": "hair-bunches.png"
+      },
+      "z": 120
+     },
+     {
+      "files": {
+       "broad": "hair-bunches-2.png",
+       "slim": "hair-bunches-2.png"
+      },
+      "z": 9
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "princess": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-princess.png",
+       "slim": "hair-princess.png"
+      },
+      "z": 120
+     },
+     {
+      "files": {
+       "broad": "hair-princess-2.png",
+       "slim": "hair-princess-2.png"
+      },
+      "z": 9
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "wavy": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-wavy.png",
+       "slim": "hair-wavy.png"
+      },
+      "z": 120
+     },
+     {
+      "files": {
+       "broad": "hair-wavy-2.png",
+       "slim": "hair-wavy-2.png"
+      },
+      "z": 9
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "xlong": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-xlong.png",
+       "slim": "hair-xlong.png"
+      },
+      "z": 120
+     },
+     {
+      "files": {
+       "broad": "hair-xlong-2.png",
+       "slim": "hair-xlong-2.png"
+      },
+      "z": 9
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "curls_large": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-curls_large.png",
+       "slim": "hair-curls_large.png"
+      },
+      "z": 120
+     },
+     {
+      "files": {
+       "broad": "hair-curls_large-2.png",
+       "slim": "hair-curls_large-2.png"
+      },
+      "z": 9
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "long_tied": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hair-long_tied.png",
+       "slim": "hair-long_tied.png"
+      },
+      "z": 120
+     },
+     {
+      "files": {
+       "broad": "hair-long_tied-2.png",
+       "slim": "hair-long_tied-2.png"
+      },
+      "z": 9
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   }
+  },
+  "beard": {
+   "stubble": {
+    "layers": [
+     {
+      "files": {
+       "broad": "beard-stubble.png",
+       "slim": "beard-stubble.png"
+      },
+      "z": 112
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "basic": {
+    "layers": [
+     {
+      "files": {
+       "broad": "beard-basic.png",
+       "slim": "beard-basic.png"
+      },
+      "z": 112
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "medium": {
+    "layers": [
+     {
+      "files": {
+       "broad": "beard-medium.png",
+       "slim": "beard-medium.png"
+      },
+      "z": 112
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "trimmed": {
+    "layers": [
+     {
+      "files": {
+       "broad": "beard-trimmed.png",
+       "slim": "beard-trimmed.png"
+      },
+      "z": 112
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "winter": {
+    "layers": [
+     {
+      "files": {
+       "broad": "beard-winter-broad.png",
+       "slim": "beard-winter-slim.png"
+      },
+      "z": 112
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "bigstache": {
+    "layers": [
+     {
+      "files": {
+       "broad": "beard-bigstache.png",
+       "slim": "beard-bigstache.png"
+      },
+      "z": 112
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "walrus": {
+    "layers": [
+     {
+      "files": {
+       "broad": "beard-walrus.png",
+       "slim": "beard-walrus.png"
+      },
+      "z": 112
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "french": {
+    "layers": [
+     {
+      "files": {
+       "broad": "beard-french.png",
+       "slim": "beard-french.png"
+      },
+      "z": 112
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "chevron": {
+    "layers": [
+     {
+      "files": {
+       "broad": "beard-chevron.png",
+       "slim": "beard-chevron.png"
+      },
+      "z": 112
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   },
+   "horseshoe": {
+    "layers": [
+     {
+      "files": {
+       "broad": "beard-horseshoe.png",
+       "slim": "beard-horseshoe.png"
+      },
+      "z": 112
+     }
+    ],
+    "dye": {
+     "material": "hair",
+     "from": "orange"
+    }
+   }
+  },
+  "glasses": {
+   "nerd": {
+    "layers": [
+     {
+      "files": {
+       "broad": "glasses-nerd.png",
+       "slim": "glasses-nerd.png"
+      },
+      "z": 115
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "secretary": {
+    "layers": [
+     {
+      "files": {
+       "broad": "glasses-secretary.png",
+       "slim": "glasses-secretary.png"
+      },
+      "z": 115
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "shades": {
+    "layers": [
+     {
+      "files": {
+       "broad": "glasses-shades.png",
+       "slim": "glasses-shades.png"
+      },
+      "z": 115
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "classic": {
+    "layers": [
+     {
+      "files": {
+       "broad": "glasses-classic.png",
+       "slim": "glasses-classic.png"
+      },
+      "z": 115
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "round": {
+    "layers": [
+     {
+      "files": {
+       "broad": "glasses-round.png",
+       "slim": "glasses-round.png"
+      },
+      "z": 115
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "halfmoon": {
+    "layers": [
+     {
+      "files": {
+       "broad": "glasses-halfmoon.png",
+       "slim": "glasses-halfmoon.png"
+      },
+      "z": 115
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "sunglasses": {
+    "layers": [
+     {
+      "files": {
+       "broad": "glasses-sunglasses.png",
+       "slim": "glasses-sunglasses.png"
+      },
+      "z": 115
+     }
+    ]
+   },
+   "monocle": {
+    "layers": [
+     {
+      "files": {
+       "broad": "glasses-monocle.png",
+       "slim": "glasses-monocle.png"
+      },
+      "z": 115
+     }
+    ]
+   },
+   "mask": {
+    "layers": [
+     {
+      "files": {
+       "broad": "glasses-mask.png",
+       "slim": "glasses-mask.png"
+      },
+      "z": 115
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "eyepatch": {
+    "layers": [
+     {
+      "files": {
+       "broad": "glasses-eyepatch.png",
+       "slim": "glasses-eyepatch.png"
+      },
+      "z": 115
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "brown"
+    }
+   }
+  },
+  "top": {
+   "tshirt": {
+    "layers": [
+     {
+      "files": {
+       "broad": "top-tshirt-broad.png",
+       "slim": "top-tshirt-slim.png"
+      },
+      "z": 35
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "tshirt_vneck": {
+    "layers": [
+     {
+      "files": {
+       "broad": "top-tshirt_vneck-broad.png",
+       "slim": "top-tshirt_vneck-slim.png"
+      },
+      "z": 35
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "tshirt_buttoned": {
+    "layers": [
+     {
+      "files": {
+       "broad": "top-tshirt_buttoned-broad.png",
+       "slim": "top-tshirt_buttoned-slim.png"
+      },
+      "z": 35
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "polo_short": {
+    "layers": [
+     {
+      "files": {
+       "broad": "top-polo_short-broad.png",
+       "slim": "top-polo_short-slim.png"
+      },
+      "z": 35
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "longsleeve": {
+    "layers": [
+     {
+      "files": {
+       "broad": "top-longsleeve-broad.png",
+       "slim": "top-longsleeve-slim.png"
+      },
+      "z": 35
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "longsleeve_vneck": {
+    "layers": [
+     {
+      "files": {
+       "broad": "top-longsleeve_vneck-broad.png",
+       "slim": "top-longsleeve_vneck-slim.png"
+      },
+      "z": 35
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "shirt": {
+    "layers": [
+     {
+      "files": {
+       "broad": "top-shirt-broad.png",
+       "slim": "top-shirt-slim.png"
+      },
+      "z": 35
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "polo": {
+    "layers": [
+     {
+      "files": {
+       "broad": "top-polo-broad.png",
+       "slim": "top-polo-slim.png"
+      },
+      "z": 35
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "cardigan": {
+    "layers": [
+     {
+      "files": {
+       "broad": "top-cardigan-broad.png",
+       "slim": "top-cardigan-slim.png"
+      },
+      "z": 35
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "sleeveless": {
+    "layers": [
+     {
+      "files": {
+       "broad": "top-sleeveless-broad.png",
+       "slim": "top-sleeveless-slim.png"
+      },
+      "z": 35
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   }
+  },
+  "outerwear": {
+   "overalls": {
+    "layers": [
+     {
+      "files": {
+       "broad": "outerwear-overalls-broad.png",
+       "slim": "outerwear-overalls-slim.png"
+      },
+      "z": 60
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "suspenders": {
+    "layers": [
+     {
+      "files": {
+       "broad": "outerwear-suspenders-broad.png",
+       "slim": "outerwear-suspenders-slim.png"
+      },
+      "z": 60
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "leather": {
+    "layers": [
+     {
+      "files": {
+       "broad": "outerwear-leather-broad.png",
+       "slim": "outerwear-leather-slim.png"
+      },
+      "z": 60
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "leather"
+    }
+   },
+   "plate": {
+    "layers": [
+     {
+      "files": {
+       "broad": "outerwear-plate-broad.png",
+       "slim": "outerwear-plate-slim.png"
+      },
+      "z": 60
+     }
+    ],
+    "dye": {
+     "material": "metal",
+     "from": "steel"
+    }
+   },
+   "legion": {
+    "layers": [
+     {
+      "files": {
+       "broad": "outerwear-legion-broad.png",
+       "slim": "outerwear-legion-slim.png"
+      },
+      "z": 60
+     }
+    ],
+    "dye": {
+     "material": "metal",
+     "from": "steel"
+    }
+   },
+   "chainmail": {
+    "layers": [
+     {
+      "files": {
+       "broad": "outerwear-chainmail-broad.png",
+       "slim": "outerwear-chainmail-slim.png"
+      },
+      "z": 60
+     }
+    ],
+    "dye": {
+     "material": "metal",
+     "from": "steel"
+    }
+   }
+  },
+  "shoulders": {
+   "pauldrons": {
+    "layers": [
+     {
+      "files": {
+       "broad": "shoulders-pauldrons-broad.png",
+       "slim": "shoulders-pauldrons-slim.png"
+      },
+      "z": 62
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "epaulets": {
+    "layers": [
+     {
+      "files": {
+       "broad": "shoulders-epaulets-broad.png",
+       "slim": "shoulders-epaulets-slim.png"
+      },
+      "z": 62
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   }
+  },
+  "neck": {
+   "necktie": {
+    "layers": [
+     {
+      "files": {
+       "broad": "neck-necktie-broad.png",
+       "slim": "neck-necktie-slim.png"
+      },
+      "z": 70
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "bowtie": {
+    "layers": [
+     {
+      "files": {
+       "broad": "neck-bowtie.png",
+       "slim": "neck-bowtie.png"
+      },
+      "z": 70
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "scarf": {
+    "layers": [
+     {
+      "files": {
+       "broad": "neck-scarf.png",
+       "slim": "neck-scarf.png"
+      },
+      "z": 70
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "cravat": {
+    "layers": [
+     {
+      "files": {
+       "broad": "neck-cravat-broad.png",
+       "slim": "neck-cravat-slim.png"
+      },
+      "z": 70
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   }
+  },
+  "bottom": {
+   "pants": {
+    "layers": [
+     {
+      "files": {
+       "broad": "bottom-pants-broad.png",
+       "slim": "bottom-pants-slim.png"
+      },
+      "z": 20
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "pants_loose": {
+    "layers": [
+     {
+      "files": {
+       "broad": "bottom-pants_loose-broad.png",
+       "slim": "bottom-pants_loose-slim.png"
+      },
+      "z": 20
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "pants_cuffed": {
+    "layers": [
+     {
+      "files": {
+       "broad": "bottom-pants_cuffed-broad.png",
+       "slim": "bottom-pants_cuffed-slim.png"
+      },
+      "z": 20
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "pants_striped": {
+    "layers": [
+     {
+      "files": {
+       "broad": "bottom-pants_striped-broad.png",
+       "slim": "bottom-pants_striped-slim.png"
+      },
+      "z": 20
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "leggings": {
+    "layers": [
+     {
+      "files": {
+       "broad": "bottom-leggings-broad.png",
+       "slim": "bottom-leggings-slim.png"
+      },
+      "z": 20
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "hose": {
+    "layers": [
+     {
+      "files": {
+       "broad": "bottom-hose-broad.png",
+       "slim": "bottom-hose-slim.png"
+      },
+      "z": 20
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "pantaloons": {
+    "layers": [
+     {
+      "files": {
+       "broad": "bottom-pantaloons-broad.png",
+       "slim": "bottom-pantaloons-slim.png"
+      },
+      "z": 20
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "shorts": {
+    "layers": [
+     {
+      "files": {
+       "broad": "bottom-shorts-broad.png",
+       "slim": "bottom-shorts-slim.png"
+      },
+      "z": 20
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "shorts_short": {
+    "layers": [
+     {
+      "files": {
+       "broad": "bottom-shorts_short-broad.png",
+       "slim": "bottom-shorts_short-slim.png"
+      },
+      "z": 20
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "legion_skirt": {
+    "layers": [
+     {
+      "files": {
+       "broad": "bottom-legion_skirt-broad.png",
+       "slim": "bottom-legion_skirt-slim.png"
+      },
+      "z": 20
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   }
+  },
+  "shoes": {
+   "shoes": {
+    "layers": [
+     {
+      "files": {
+       "broad": "shoes-shoes-broad.png",
+       "slim": "shoes-shoes-slim.png"
+      },
+      "z": 15
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "shoes_sport": {
+    "layers": [
+     {
+      "files": {
+       "broad": "shoes-shoes_sport-broad.png",
+       "slim": "shoes-shoes_sport-slim.png"
+      },
+      "z": 15
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "shoes_low": {
+    "layers": [
+     {
+      "files": {
+       "broad": "shoes-shoes_low-broad.png",
+       "slim": "shoes-shoes_low-slim.png"
+      },
+      "z": 15
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "boots": {
+    "layers": [
+     {
+      "files": {
+       "broad": "shoes-boots-broad.png",
+       "slim": "shoes-boots-slim.png"
+      },
+      "z": 15
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "boots_fold": {
+    "layers": [
+     {
+      "files": {
+       "broad": "shoes-boots_fold-broad.png",
+       "slim": "shoes-boots_fold-slim.png"
+      },
+      "z": 15
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "boots_rimmed": {
+    "layers": [
+     {
+      "files": {
+       "broad": "shoes-boots_rimmed-broad.png",
+       "slim": "shoes-boots_rimmed-slim.png"
+      },
+      "z": 15
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "sandals": {
+    "layers": [
+     {
+      "files": {
+       "broad": "shoes-sandals-broad.png",
+       "slim": "shoes-sandals-slim.png"
+      },
+      "z": 15
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "slippers": {
+    "layers": [
+     {
+      "files": {
+       "broad": "shoes-slippers-broad.png",
+       "slim": "shoes-slippers-slim.png"
+      },
+      "z": 15
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "plate": {
+    "layers": [
+     {
+      "files": {
+       "broad": "shoes-plate-broad.png",
+       "slim": "shoes-plate-slim.png"
+      },
+      "z": 15
+     }
+    ],
+    "dye": {
+     "material": "metal",
+     "from": "steel"
+    }
+   }
+  },
+  "hat": {
+   "tophat": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-tophat.png",
+       "slim": "hat-tophat.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "bowler": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-bowler.png",
+       "slim": "hat-bowler.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "crown": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-crown.png",
+       "slim": "hat-crown.png"
+      },
+      "z": 130
+     }
+    ]
+   },
+   "tiara": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-tiara.png",
+       "slim": "hat-tiara.png"
+      },
+      "z": 130
+     }
+    ]
+   },
+   "wizard": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-wizard.png",
+       "slim": "hat-wizard.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "celestial": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-celestial.png",
+       "slim": "hat-celestial.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "santa": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-santa.png",
+       "slim": "hat-santa.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "christmas": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-christmas.png",
+       "slim": "hat-christmas.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "red"
+    }
+   },
+   "elf": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-elf.png",
+       "slim": "hat-elf.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "bandana": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-bandana.png",
+       "slim": "hat-bandana.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "hood": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-hood.png",
+       "slim": "hat-hood.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "leather_cap": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-leather_cap.png",
+       "slim": "hat-leather_cap.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "brown"
+    }
+   },
+   "headband": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-headband.png",
+       "slim": "hat-headband.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "nasal": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-nasal.png",
+       "slim": "hat-nasal.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "metal",
+     "from": "steel"
+    }
+   },
+   "viking": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-viking.png",
+       "slim": "hat-viking.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "metal",
+     "from": "steel"
+    }
+   },
+   "horned": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-horned.png",
+       "slim": "hat-horned.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "metal",
+     "from": "steel"
+    }
+   },
+   "legion": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-legion.png",
+       "slim": "hat-legion.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "metal",
+     "from": "steel"
+    }
+   },
+   "maximus": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-maximus.png",
+       "slim": "hat-maximus.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "metal",
+     "from": "steel"
+    }
+   },
+   "tricorne": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-tricorne.png",
+       "slim": "hat-tricorne.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "brown"
+    }
+   },
+   "bicorne": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-bicorne.png",
+       "slim": "hat-bicorne.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "brown"
+    }
+   },
+   "cavalier": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-cavalier.png",
+       "slim": "hat-cavalier.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "brown"
+    }
+   },
+   "bonnie": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-bonnie.png",
+       "slim": "hat-bonnie.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "brown"
+    }
+   },
+   "pirate_bandana": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-pirate_bandana.png",
+       "slim": "hat-pirate_bandana.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "black"
+    }
+   },
+   "hijab": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-hijab-broad.png",
+       "slim": "hat-hijab-slim.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "cloth",
+     "from": "white"
+    }
+   },
+   "greathelm": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-greathelm-broad.png",
+       "slim": "hat-greathelm-slim.png"
+      },
+      "z": 130
+     }
+    ],
+    "dye": {
+     "material": "metal",
+     "from": "steel"
+    }
+   },
+   "horns": {
+    "layers": [
+     {
+      "files": {
+       "broad": "hat-horns.png",
+       "slim": "hat-horns.png"
+      },
+      "z": 131
+     },
+     {
+      "files": {
+       "broad": "hat-horns-2.png",
+       "slim": "hat-horns-2.png"
+      },
+      "z": 8
+     }
+    ]
+   }
+  },
+  "extra": {
+   "tail": {
+    "layers": [
+     {
+      "files": {
+       "broad": "extra-tail.png",
+       "slim": "extra-tail.png"
+      },
+      "z": 12
+     },
+     {
+      "files": {
+       "broad": "extra-tail-2.png",
+       "slim": "extra-tail-2.png"
+      },
+      "z": 7
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "light"
+    }
+   },
+   "wings": {
+    "layers": [
+     {
+      "files": {
+       "broad": "extra-wings.png",
+       "slim": "extra-wings.png"
+      },
+      "z": 125
+     },
+     {
+      "files": {
+       "broad": "extra-wings-2.png",
+       "slim": "extra-wings-2.png"
+      },
+      "z": 7
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "light"
+    }
+   },
+   "bat_wings": {
+    "layers": [
+     {
+      "files": {
+       "broad": "extra-bat_wings.png",
+       "slim": "extra-bat_wings.png"
+      },
+      "z": 125
+     },
+     {
+      "files": {
+       "broad": "extra-bat_wings-2.png",
+       "slim": "extra-bat_wings-2.png"
+      },
+      "z": 7
+     }
+    ],
+    "dye": {
+     "material": "body",
+     "from": "light"
+    }
+   }
+  }
+ }
+}

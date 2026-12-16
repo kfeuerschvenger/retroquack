@@ -25,8 +25,9 @@ def test_tiles_have_no_holes(name):
     assert SPRITES[name].getchannel("A").getextrema() == (255, 255)
 
 
-def test_open_and_closed_cabinet_share_a_size():
-    assert SPRITES["cabinet-open"].size == SPRITES["cabinet-closed"].size
+@pytest.mark.parametrize("name", ["cabinet", "wardrobe"])
+def test_open_and_closed_furniture_share_a_size(name):
+    assert SPRITES[f"{name}-open"].size == SPRITES[f"{name}-closed"].size
 
 
 def test_drawing_twice_gives_the_same_result():

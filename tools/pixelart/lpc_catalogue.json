@@ -1,0 +1,190 @@
+{
+  "repository": "LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "commit": "5062450da9533a28e24c80fb5da959af3c225b82",
+  "bodies": {
+    "broad": {
+      "body": "male",
+      "legs": "male"
+    },
+    "slim": {
+      "body": "female",
+      "legs": "thin"
+    }
+  },
+  "body": {"layers": [{"source": "body/bodies/{body}", "z": 10}], "dye": "body:light"},
+  "pieces": {
+    "head": {
+      "human": {"layers": [{"source": "head/heads/human/{body}", "z": 100}], "dye": "body:light", "eyes": true},
+      "plump": {"layers": [{"source": "head/heads/human/male_plump", "z": 100}], "dye": "body:light", "eyes": true},
+      "gaunt": {"layers": [{"source": "head/heads/human/male_gaunt", "z": 100}], "dye": "body:light", "eyes": true},
+      "elder": {"layers": [{"source": "head/heads/human/{body}_elderly", "z": 100}], "dye": "body:light", "eyes": true},
+      "orc": {"layers": [{"source": "head/heads/orc/{body}", "z": 100}], "dye": "body:green", "partial": true},
+      "goblin": {"layers": [{"source": "head/heads/goblin/adult", "z": 100}], "dye": "body:green", "partial": true},
+      "troll": {"layers": [{"source": "head/heads/troll/adult", "z": 100}], "dye": "body:green"},
+      "lizard": {"layers": [{"source": "head/heads/lizard/{body}", "z": 100}], "dye": "body:green"},
+      "wolf": {"layers": [{"source": "head/heads/wolf/{body}", "z": 100}], "dye": "body:fur_brown"},
+      "minotaur": {"layers": [{"source": "head/heads/minotaur/{body}", "z": 100}], "dye": "body:fur_tan", "partial": true},
+      "rabbit": {"layers": [{"source": "head/heads/rabbit/adult", "z": 100}], "dye": "body:light", "partial": true},
+      "mouse": {"layers": [{"source": "head/heads/mouse/adult", "z": 100}], "dye": "body:light", "partial": true},
+      "pig": {"layers": [{"source": "head/heads/pig/adult", "z": 100}], "dye": "body:light", "partial": true},
+      "sheep": {"layers": [{"source": "head/heads/sheep/adult", "z": 100}], "dye": "body:light", "partial": true},
+      "alien": {"layers": [{"source": "head/heads/alien/adult", "z": 100}], "dye": "body:light"},
+      "vampire": {"layers": [{"source": "head/heads/vampire/adult", "z": 100}], "dye": "body:light", "eyes": true},
+      "frankenstein": {"layers": [{"source": "head/heads/frankenstein/adult", "z": 100}], "dye": "body:light", "eyes": true, "partial": true},
+      "zombie": {"layers": [{"source": "head/heads/zombie/adult", "z": 100}], "dye": "body:zombie"},
+      "skeleton": {"layers": [{"source": "head/heads/skeleton/adult", "z": 100}]},
+      "pumpkin": {"layers": [{"source": "head/heads/jack/adult", "z": 100}]}
+    },
+    "eyebrows": {
+      "thick": {"layers": [{"source": "eyes/eyebrows/thick/adult", "z": 110}], "dye": "hair:orange"},
+      "thin": {"layers": [{"source": "eyes/eyebrows/thin/adult", "z": 110}], "dye": "hair:orange"}
+    },
+    "hair": {
+      "afro": {"layers": [{"source": "hair/afro/adult", "z": 120}], "dye": "hair:orange"},
+      "bob": {"layers": [{"source": "hair/bob/adult", "z": 120}], "dye": "hair:orange"},
+      "buzzcut": {"layers": [{"source": "hair/buzzcut/adult", "z": 120}], "dye": "hair:orange"},
+      "curly_short": {"layers": [{"source": "hair/curly_short/adult", "z": 120}], "dye": "hair:orange"},
+      "curly_long": {"layers": [{"source": "hair/curly_long/adult", "z": 120}], "dye": "hair:orange"},
+      "dreadlocks_short": {"layers": [{"source": "hair/dreadlocks_short/adult", "z": 120}], "dye": "hair:orange"},
+      "messy1": {"layers": [{"source": "hair/messy1/adult", "z": 120}], "dye": "hair:orange"},
+      "page": {"layers": [{"source": "hair/page/adult", "z": 120}], "dye": "hair:orange"},
+      "parted": {"layers": [{"source": "hair/parted/adult", "z": 120}], "dye": "hair:orange"},
+      "pixie": {"layers": [{"source": "hair/pixie/adult", "z": 120}], "dye": "hair:orange"},
+      "plain": {"layers": [{"source": "hair/plain/adult", "z": 120}], "dye": "hair:orange"},
+      "spiked": {"layers": [{"source": "hair/spiked/adult", "z": 120}], "dye": "hair:orange"},
+      "bangslong": {"layers": [{"source": "hair/bangslong/adult", "z": 120}], "dye": "hair:orange"},
+      "long": {"layers": [{"source": "hair/long/adult", "z": 120}], "dye": "hair:orange"},
+      "cornrows": {"layers": [{"source": "hair/cornrows/adult", "z": 120}], "dye": "hair:orange"},
+      "longhawk": {"layers": [{"source": "hair/longhawk/adult", "z": 120}], "dye": "hair:orange"},
+      "natural": {"layers": [{"source": "hair/natural/adult", "z": 120}], "dye": "hair:orange"},
+      "bedhead": {"layers": [{"source": "hair/bedhead/adult", "z": 120}], "dye": "hair:orange"},
+      "mop": {"layers": [{"source": "hair/mop/adult", "z": 120}], "dye": "hair:orange"},
+      "bangs": {"layers": [{"source": "hair/bangs/adult", "z": 120}], "dye": "hair:orange"},
+      "swoop": {"layers": [{"source": "hair/swoop/adult", "z": 120}], "dye": "hair:orange"},
+      "curtains": {"layers": [{"source": "hair/curtains/adult", "z": 120}], "dye": "hair:orange"},
+      "half_up": {"layers": [{"source": "hair/half_up/adult", "z": 120}], "dye": "hair:orange"},
+      "flat_top_fade": {"layers": [{"source": "hair/flat_top_fade/adult", "z": 120}], "dye": "hair:orange"},
+      "pigtails": {"layers": [{"source": "hair/pigtails/adult", "z": 120}], "dye": "hair:orange", "partial": true},
+      "spiked_liberty": {"layers": [{"source": "hair/spiked_liberty/adult", "z": 120}], "dye": "hair:orange"},
+      "ponytail": {"layers": [{"source": "hair/ponytail/adult/fg", "z": 120}, {"source": "hair/ponytail/adult/bg", "z": 9}], "dye": "hair:orange"},
+      "braid": {"layers": [{"source": "hair/braid/adult/fg", "z": 120}, {"source": "hair/braid/adult/bg", "z": 9}], "dye": "hair:orange"},
+      "high_ponytail": {"layers": [{"source": "hair/high_ponytail/adult/fg", "z": 120}, {"source": "hair/high_ponytail/adult/bg", "z": 9}], "dye": "hair:orange"},
+      "bunches": {"layers": [{"source": "hair/bunches/adult/fg", "z": 120}, {"source": "hair/bunches/adult/bg", "z": 9}], "dye": "hair:orange"},
+      "princess": {"layers": [{"source": "hair/princess/adult/fg", "z": 120}, {"source": "hair/princess/adult/bg", "z": 9}], "dye": "hair:orange"},
+      "wavy": {"layers": [{"source": "hair/wavy/adult/fg", "z": 120}, {"source": "hair/wavy/adult/bg", "z": 9}], "dye": "hair:orange"},
+      "xlong": {"layers": [{"source": "hair/xlong/adult/fg", "z": 120}, {"source": "hair/xlong/adult/bg", "z": 9}], "dye": "hair:orange"},
+      "curls_large": {"layers": [{"source": "hair/curls_large/adult/fg", "z": 120}, {"source": "hair/curls_large/adult/bg", "z": 9}], "dye": "hair:orange"},
+      "long_tied": {"layers": [{"source": "hair/long_tied/adult/fg", "z": 120}, {"source": "hair/long_tied/adult/bg", "z": 9}], "dye": "hair:orange"}
+    },
+    "beard": {
+      "stubble": {"layers": [{"source": "beards/beard/5oclock_shadow", "z": 112}], "dye": "hair:orange"},
+      "basic": {"layers": [{"source": "beards/beard/basic", "z": 112}], "dye": "hair:orange"},
+      "medium": {"layers": [{"source": "beards/beard/medium", "z": 112}], "dye": "hair:orange"},
+      "trimmed": {"layers": [{"source": "beards/beard/trimmed", "z": 112}], "dye": "hair:orange"},
+      "winter": {"layers": [{"source": "beards/beard/winter/{body}", "z": 112}], "dye": "hair:orange"},
+      "bigstache": {"layers": [{"source": "beards/mustache/bigstache", "z": 112}], "dye": "hair:orange"},
+      "walrus": {"layers": [{"source": "beards/mustache/walrus", "z": 112}], "dye": "hair:orange"},
+      "french": {"layers": [{"source": "beards/mustache/french", "z": 112}], "dye": "hair:orange"},
+      "chevron": {"layers": [{"source": "beards/mustache/chevron", "z": 112}], "dye": "hair:orange"},
+      "horseshoe": {"layers": [{"source": "beards/mustache/horseshoe", "z": 112}], "dye": "hair:orange"}
+    },
+    "glasses": {
+      "nerd": {"layers": [{"source": "facial/glasses/nerd/adult", "z": 115}], "dye": "cloth:white"},
+      "secretary": {"layers": [{"source": "facial/glasses/secretary/adult", "z": 115}], "dye": "cloth:white"},
+      "shades": {"layers": [{"source": "facial/glasses/shades/adult", "z": 115}], "dye": "cloth:white"},
+      "classic": {"layers": [{"source": "facial/glasses/glasses/adult", "z": 115}], "dye": "cloth:white", "variant": "white", "partial": true},
+      "round": {"layers": [{"source": "facial/glasses/round/adult", "z": 115}], "dye": "cloth:white", "variant": "white", "partial": true},
+      "halfmoon": {"layers": [{"source": "facial/glasses/halfmoon/adult", "z": 115}], "dye": "cloth:white", "variant": "white", "partial": true},
+      "sunglasses": {"layers": [{"source": "facial/glasses/sunglasses/adult", "z": 115}], "variant": "black"},
+      "monocle": {"layers": [{"source": "facial/monocle/right/adult", "z": 115}], "variant": "gold"},
+      "mask": {"layers": [{"source": "facial/masks/plain/adult", "z": 115}], "dye": "cloth:white", "variant": "white"},
+      "eyepatch": {"layers": [{"source": "facial/patches/eyepatch/right/adult", "z": 115}], "dye": "cloth:brown", "partial": true}
+    },
+    "top": {
+      "tshirt": {"layers": [{"source": "torso/clothes/shortsleeve/tshirt/{body}", "z": 35}], "dye": "cloth:white"},
+      "tshirt_vneck": {"layers": [{"source": "torso/clothes/shortsleeve/tshirt_vneck/{body}", "z": 35}], "dye": "cloth:white"},
+      "tshirt_buttoned": {"layers": [{"source": "torso/clothes/shortsleeve/tshirt_buttoned/{body}", "z": 35}], "dye": "cloth:white"},
+      "polo_short": {"layers": [{"source": "torso/clothes/shortsleeve/shortsleeve_polo/{body}", "z": 35}], "dye": "cloth:white"},
+      "longsleeve": {"layers": [{"source": "torso/clothes/longsleeve/longsleeve2/{body}", "z": 35}], "dye": "cloth:white"},
+      "longsleeve_vneck": {"layers": [{"source": "torso/clothes/longsleeve/longsleeve2_vneck/{body}", "z": 35}], "dye": "cloth:white"},
+      "shirt": {"layers": [{"source": "torso/clothes/longsleeve/longsleeve2_buttoned/{body}", "z": 35}], "dye": "cloth:white"},
+      "polo": {"layers": [{"source": "torso/clothes/longsleeve/longsleeve2_polo/{body}", "z": 35}], "dye": "cloth:white"},
+      "cardigan": {"layers": [{"source": "torso/clothes/longsleeve/longsleeve2_cardigan/{body}", "z": 35}], "dye": "cloth:white"},
+      "sleeveless": {"layers": [{"source": "torso/clothes/sleeveless/sleeveless1/{body}", "z": 35}], "dye": "cloth:white"}
+    },
+    "outerwear": {
+      "overalls": {"layers": [{"source": "torso/aprons/overalls/{body}", "z": 60}], "dye": "cloth:white"},
+      "suspenders": {"layers": [{"source": "torso/aprons/suspenders/{body}", "z": 60}], "dye": "cloth:white", "variant": "white", "partial": true},
+      "leather": {"layers": [{"source": "torso/armour/leather/{body}", "z": 60}], "dye": "cloth:leather", "partial": true},
+      "plate": {"layers": [{"source": "torso/armour/plate/{body}", "z": 60}], "dye": "metal:steel"},
+      "legion": {"layers": [{"source": "torso/armour/legion/{body}", "z": 60}], "dye": "metal:steel"},
+      "chainmail": {"layers": [{"source": "torso/chainmail/{body}", "z": 60}], "dye": "metal:steel"}
+    },
+    "shoulders": {
+      "pauldrons": {"layers": [{"source": "shoulders/pauldrons/{legs}", "z": 62}], "dye": "cloth:white"},
+      "epaulets": {"layers": [{"source": "shoulders/epaulets/{legs}", "z": 62}], "dye": "cloth:white"}
+    },
+    "neck": {
+      "necktie": {"layers": [{"source": "neck/tie/necktie/{body}", "z": 70}], "dye": "cloth:white"},
+      "bowtie": {"layers": [{"source": "neck/tie/bowtie/adult", "z": 70}], "dye": "cloth:white"},
+      "scarf": {"layers": [{"source": "neck/scarf", "z": 70}], "dye": "cloth:white"},
+      "cravat": {"layers": [{"source": "neck/cravat/{legs}", "z": 70}], "dye": "cloth:white"}
+    },
+    "bottom": {
+      "pants": {"layers": [{"source": "legs/pants/{legs}", "z": 20}], "dye": "cloth:white"},
+      "pants_loose": {"layers": [{"source": "legs/pants2/{legs}", "z": 20}], "dye": "cloth:white"},
+      "pants_cuffed": {"layers": [{"source": "legs/cuffed/{legs}", "z": 20}], "dye": "cloth:white"},
+      "pants_striped": {"layers": [{"source": "legs/formal_striped/{legs}", "z": 20}], "dye": "cloth:white"},
+      "leggings": {"layers": [{"source": "legs/leggings/{legs}", "z": 20}], "dye": "cloth:white"},
+      "hose": {"layers": [{"source": "legs/hose/{legs}", "z": 20}], "dye": "cloth:white"},
+      "pantaloons": {"layers": [{"source": "legs/pantaloons/{legs}", "z": 20}], "dye": "cloth:white"},
+      "shorts": {"layers": [{"source": "legs/shorts/shorts/{legs}", "z": 20}], "dye": "cloth:white"},
+      "shorts_short": {"layers": [{"source": "legs/shorts/short_shorts/{legs}", "z": 20}], "dye": "cloth:white"},
+      "legion_skirt": {"layers": [{"source": "legs/skirts/legion/{legs}", "z": 20}], "dye": "cloth:white"}
+    },
+    "shoes": {
+      "shoes": {"layers": [{"source": "feet/shoes/basic/{legs}", "z": 15}], "dye": "cloth:white"},
+      "shoes_sport": {"layers": [{"source": "feet/shoes/revised/{legs}", "z": 15}], "dye": "cloth:white"},
+      "shoes_low": {"layers": [{"source": "feet/shoes/sara/{legs}", "z": 15}], "dye": "cloth:white"},
+      "boots": {"layers": [{"source": "feet/boots/basic/{legs}", "z": 15}], "dye": "cloth:white"},
+      "boots_fold": {"layers": [{"source": "feet/boots/fold/{legs}", "z": 15}], "dye": "cloth:white"},
+      "boots_rimmed": {"layers": [{"source": "feet/boots/rimmed/{legs}", "z": 15}], "dye": "cloth:white"},
+      "sandals": {"layers": [{"source": "feet/sandals/{legs}", "z": 15}], "dye": "cloth:white"},
+      "slippers": {"layers": [{"source": "feet/slippers/{legs}", "z": 15}], "dye": "cloth:white"},
+      "plate": {"layers": [{"source": "feet/armour/plate/{legs}", "z": 15}], "dye": "metal:steel"}
+    },
+    "hat": {
+      "tophat": {"layers": [{"source": "hat/formal/tophat/adult", "z": 130}], "dye": "cloth:white", "variant": "white"},
+      "bowler": {"layers": [{"source": "hat/formal/bowler/adult", "z": 130}], "dye": "cloth:white", "variant": "white"},
+      "crown": {"layers": [{"source": "hat/formal/crown/adult", "z": 130}], "variant": "crown_gold"},
+      "tiara": {"layers": [{"source": "hat/formal/tiara/adult", "z": 130}], "variant": "tiara_silver"},
+      "wizard": {"layers": [{"source": "hat/magic/wizard/base/adult", "z": 130}], "dye": "cloth:white", "variant": "white"},
+      "celestial": {"layers": [{"source": "hat/magic/celestial/adult", "z": 130}], "dye": "cloth:white", "partial": true},
+      "santa": {"layers": [{"source": "hat/holiday/santa/adult", "z": 130}], "dye": "cloth:white"},
+      "christmas": {"layers": [{"source": "hat/holiday/christmas/adult", "z": 130}], "dye": "cloth:red"},
+      "elf": {"layers": [{"source": "hat/holiday/elf/adult", "z": 130}], "dye": "cloth:white"},
+      "bandana": {"layers": [{"source": "hat/cloth/bandana/adult", "z": 130}], "dye": "cloth:white"},
+      "hood": {"layers": [{"source": "hat/cloth/hood/adult", "z": 130}], "dye": "cloth:white"},
+      "leather_cap": {"layers": [{"source": "hat/cloth/leather_cap/adult", "z": 130}], "dye": "cloth:brown", "partial": true},
+      "headband": {"layers": [{"source": "hat/headband/tied/adult", "z": 130}], "dye": "cloth:white"},
+      "nasal": {"layers": [{"source": "hat/helmet/nasal/adult", "z": 130}], "dye": "metal:steel"},
+      "viking": {"layers": [{"source": "hat/helmet/spangenhelm_viking/adult", "z": 130}], "dye": "metal:steel"},
+      "horned": {"layers": [{"source": "hat/helmet/horned/adult", "z": 130}], "dye": "metal:steel"},
+      "legion": {"layers": [{"source": "hat/helmet/legion/adult", "z": 130}], "dye": "metal:steel"},
+      "maximus": {"layers": [{"source": "hat/helmet/maximus/adult", "z": 130}], "dye": "metal:steel"},
+      "tricorne": {"layers": [{"source": "hat/pirate/tricorne/basic/adult", "z": 130}], "dye": "cloth:brown"},
+      "bicorne": {"layers": [{"source": "hat/pirate/bicorne/athwart/basic/adult", "z": 130}], "dye": "cloth:brown"},
+      "cavalier": {"layers": [{"source": "hat/pirate/cavalier/adult", "z": 130}], "dye": "cloth:brown"},
+      "bonnie": {"layers": [{"source": "hat/pirate/bonnie/adult", "z": 130}], "dye": "cloth:brown", "partial": true},
+      "pirate_bandana": {"layers": [{"source": "hat/pirate/bandana/adult", "z": 130}], "dye": "cloth:black"},
+      "hijab": {"layers": [{"source": "hat/cloth/hijab/{legs}", "z": 130}], "dye": "cloth:white"},
+      "greathelm": {"layers": [{"source": "hat/helmet/greathelm/{body}", "z": 130}], "dye": "metal:steel"},
+      "horns": {"layers": [{"source": "hat/accessory/horns_upward/fg/adult", "z": 131}, {"source": "hat/accessory/horns_upward/bg/adult", "z": 8}]}
+    },
+    "extra": {
+      "tail": {"layers": [{"source": "body/tail/lizard/adult/fg", "z": 12}, {"source": "body/tail/lizard/adult/bg", "z": 7}], "dye": "body:light"},
+      "wings": {"layers": [{"source": "body/wings/lizard/adult/fg", "z": 125}, {"source": "body/wings/lizard/adult/bg", "z": 7}], "dye": "body:light"},
+      "bat_wings": {"layers": [{"source": "body/wings/bat/lizard/adult/fg", "z": 125}, {"source": "body/wings/bat/lizard/adult/bg", "z": 7}], "dye": "body:light"}
+    }
+  }
+}
