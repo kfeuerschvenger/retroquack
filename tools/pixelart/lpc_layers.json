@@ -1,0 +1,30 @@
+{
+  "repository": "LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "commit": "5062450da9533a28e24c80fb5da959af3c225b82",
+  "layers": {
+    "body-female-light": { "source": "body/bodies/female", "z": 10, "recolor": { "material": "body", "from": "light", "to": "light" } },
+    "head-female-light": { "source": "head/heads/human/female", "z": 100, "recolor": { "material": "body", "from": "light", "to": "light" } },
+    "body-male-olive": { "source": "body/bodies/male", "z": 10, "recolor": { "material": "body", "from": "light", "to": "olive" } },
+    "head-male-olive": { "source": "head/heads/human/male", "z": 100, "recolor": { "material": "body", "from": "light", "to": "olive" } },
+    "body-male-brown": { "source": "body/bodies/male", "z": 10, "recolor": { "material": "body", "from": "light", "to": "brown" } },
+    "head-male-brown": { "source": "head/heads/human/male", "z": 100, "recolor": { "material": "body", "from": "light", "to": "brown" } },
+    "ponytail-front-redhead": { "source": "hair/ponytail/adult/fg", "z": 120, "recolor": { "material": "hair", "from": "orange", "to": "redhead" } },
+    "ponytail-back-redhead": { "source": "hair/ponytail/adult/bg", "z": 9, "recolor": { "material": "hair", "from": "orange", "to": "redhead" } },
+    "messy-black": { "source": "hair/messy1/adult", "z": 120, "recolor": { "material": "hair", "from": "orange", "to": "black" } },
+    "beard-white": { "source": "beards/beard/winter/male", "z": 112, "recolor": { "material": "hair", "from": "orange", "to": "white" } },
+    "cardigan-teal": { "source": "torso/clothes/longsleeve/longsleeve2_cardigan/female", "z": 35, "recolor": { "material": "cloth", "from": "white", "to": "teal" } },
+    "polo-orange": { "source": "torso/clothes/longsleeve/longsleeve2_polo/male", "z": 35, "recolor": { "material": "cloth", "from": "white", "to": "orange" } },
+    "formal-pants-thin-charcoal": { "source": "legs/formal/thin", "z": 20, "recolor": { "material": "cloth", "from": "white", "to": "charcoal" } },
+    "pants-navy": { "source": "legs/pants/male", "z": 20, "recolor": { "material": "cloth", "from": "white", "to": "navy" } },
+    "shoes-thin-brown": { "source": "feet/shoes/basic/thin", "z": 15, "recolor": { "material": "cloth", "from": "white", "to": "brown" } },
+    "shoes-black": { "source": "feet/shoes/basic/male", "z": 15, "recolor": { "material": "cloth", "from": "white", "to": "black" } },
+    "undershirt-charcoal": { "source": "torso/clothes/longsleeve/longsleeve2/male", "z": 35, "recolor": { "material": "cloth", "from": "white", "to": "charcoal" } },
+    "pauldrons-slate": { "source": "shoulders/pauldrons/male", "z": 62, "recolor": { "material": "cloth", "from": "white", "to": "slate" } },
+    "nasal-helmet-steel": { "source": "hat/helmet/nasal/adult", "z": 130, "recolor": { "material": "metal", "from": "steel", "to": "steel" } },
+    "plate-torso-steel": { "source": "torso/armour/plate/male", "z": 60, "recolor": { "material": "metal", "from": "steel", "to": "steel" } },
+    "hose-charcoal": { "source": "legs/hose/male", "z": 20, "recolor": { "material": "cloth", "from": "white", "to": "charcoal" } },
+    "plate-feet-steel": { "source": "feet/armour/plate/male", "z": 15, "recolor": { "material": "metal", "from": "steel", "to": "steel" } },
+    "wizard-hat-purple": { "source": "hat/magic/wizard/base/adult", "z": 130, "variant": "purple" },
+    "round-glasses": { "source": "facial/glasses/round/adult", "z": 115, "variant": "black" }
+  }
+}
