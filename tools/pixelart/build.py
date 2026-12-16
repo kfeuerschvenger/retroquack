@@ -34,7 +34,7 @@ def contact_sheet(sprites: dict[str, Image.Image]) -> Image.Image:
     body = ASSETS / "lpc" / "body-female-light.png"
     if body.is_file():
         images.append(Image.open(body).convert("RGBA").crop((0, 128, 64, 192)))
-    sheet = Image.new("RGBA", (560, 900), BACKDROP)
+    sheet = Image.new("RGBA", (560, 1200), BACKDROP)
     x = y = 4
     row = 0
     for image in images:

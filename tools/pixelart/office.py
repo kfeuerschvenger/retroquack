@@ -347,6 +347,141 @@ def cooler() -> Image.Image:
     return c.image()
 
 
+def sofa() -> Image.Image:
+    """A two seat sofa seen from the front, 112x54."""
+    c = Canvas(112, 54)
+    ramp = [ORANGE[0], ORANGE[1], ORANGE[2]]
+    for x in (10, 96):
+        c.rect(x, 48, 5, 5, WOOD[1])
+    c.panel(8, 1, 96, 28, ramp)
+    c.rect(55, 2, 1, 26, ORANGE[0])
+    c.rect(9, 2, 94, 2, YELLOW[2])
+    c.panel(12, 26, 43, 12, ramp)
+    c.panel(56, 26, 44, 12, ramp)
+    c.rect(12, 38, 88, 11, ORANGE[1])
+    c.rect(12, 38, 88, 1, ORANGE[0])
+    c.rect(12, 47, 88, 2, ORANGE[0])
+    for x in (1, 99):
+        c.panel(x, 14, 12, 35, ramp)
+        c.rect(x + 1, 15, 10, 4, YELLOW[2])
+    c.panel(18, 12, 18, 16, [TEAL[2], TEAL[4], BLUE[3]])
+    c.outline()
+    return c.image()
+
+
+def low_table() -> Image.Image:
+    """A low table for the sofa, 74x32."""
+    c = Canvas(74, 32)
+    for x in (6, 64):
+        c.rect(x, 18, 4, 13, METAL[1])
+        c.rect(x, 18, 1, 13, METAL[3])
+    c.rect(1, 1, 72, 15, WOOD[4])
+    c.rect(1, 1, 72, 1, WOOD[5])
+    c.rect(10, 6, 22, 1, WOOD[3])
+    c.rect(38, 11, 26, 1, WOOD[3])
+    c.rect(1, 16, 72, 4, WOOD[2])
+    c.rect(1, 19, 72, 1, WOOD[1])
+    c.outline()
+    return c.image()
+
+
+def bookshelf() -> Image.Image:
+    """A bookshelf with books, folders and a rubber duck, 66x94."""
+    c = Canvas(66, 94)
+    c.rect(1, 1, 64, 92, WOOD[3])
+    c.rect(1, 1, 64, 6, WOOD[4])
+    c.rect(1, 1, 64, 1, WOOD[5])
+    c.rect(63, 7, 2, 86, WOOD[2])
+    colours = [RED[2], BLUE[2], YELLOW[2], GREEN[2], PURPLE[1], TEAL[4], WHITE, ORANGE[2], BLUE[1], PINK[0]]
+    for shelf in range(3):
+        y = 10 + shelf * 27
+        c.rect(5, y, 56, 22, WOOD[0])
+        c.rect(5, y, 56, 3, INK)
+        x = 7
+        index = shelf * 3
+        while x < (44 if shelf == 1 else 56):
+            width = 3 + (index * 5 + shelf) % 3
+            height = 14 + (index * 7 + shelf * 2) % 5
+            colour = colours[(index * 3 + shelf) % len(colours)]
+            c.rect(x, y + 22 - height, width, height, colour)
+            c.rect(x, y + 25 - height, width, 1, WHITE if colour != WHITE else METAL[3])
+            x += width + 1
+            index += 1
+        c.rect(5, y + 22, 56, 2, WOOD[5])
+        c.rect(5, y + 24, 56, 1, WOOD[2])
+    c.ball(51, 54, 5, 3.6, YELLOW[1:])
+    c.ball(53, 48, 3.2, 3.2, YELLOW[1:])
+    c.rect(56, 48, 3, 2, ORANGE[2])
+    c.px(54, 47, INK)
+    c.rect(1, 89, 64, 4, WOOD[1])
+    c.outline()
+    return c.image()
+
+
+def coffee_counter() -> Image.Image:
+    """A counter with a coffee machine and a stack of cups, 98x78."""
+    c = Canvas(98, 78)
+    c.rect(1, 30, 96, 12, METAL[5])
+    c.rect(1, 41, 96, 4, METAL[3])
+    c.rect(3, 45, 92, 31, WOOD[4])
+    c.rect(3, 45, 92, 2, WOOD[2])
+    for x in (3, 34, 65):
+        c.panel(x, 47, 30, 27, [WOOD[2], WOOD[3], WOOD[5]])
+        c.rect(x + 2, 49, 26, 23, WOOD[4])
+        c.rect(x + 11, 51, 8, 2, METAL[1])
+    c.rect(3, 74, 92, 2, WOOD[1])
+    c.panel(14, 2, 34, 34, [METAL[0], METAL[1], METAL[3]])
+    c.rect(16, 4, 30, 8, RED[2])
+    c.rect(16, 4, 30, 1, RED[3])
+    for x, colour in ((19, GREEN[4]), (23, YELLOW[3]), (27, WHITE)):
+        c.rect(x, 7, 2, 2, colour)
+    c.rect(19, 15, 24, 16, METAL[0])
+    for x in (24, 34):
+        c.rect(x, 15, 4, 4, METAL[3])
+    c.rect(22, 25, 8, 6, WHITE)
+    c.rect(28, 25, 2, 6, METAL[4])
+    c.rect(19, 31, 24, 2, METAL[3])
+    for n in range(4):
+        c.rect(58, 31 - n * 4, 10, 4, WHITE)
+        c.rect(58, 34 - n * 4, 10, 1, METAL[3])
+    c.rect(76, 22, 12, 14, GREEN[3])
+    c.rect(76, 22, 12, 3, GREEN[4])
+    c.rect(78, 28, 8, 3, WHITE)
+    c.outline()
+    return c.image()
+
+
+def meeting_table() -> Image.Image:
+    """A big table for meetings, 170x70."""
+    c = Canvas(170, 70)
+    for x in (14, 146):
+        c.rect(x, 44, 10, 25, METAL[1])
+        c.rect(x, 44, 2, 25, METAL[3])
+    c.rect(24, 48, 122, 6, METAL[0])
+    c.rect(1, 1, 168, 40, METAL[5])
+    for x, y in ((1, 1), (168, 1)):
+        c.px(x, y, None)
+    for x, y, w in ((12, 9, 40), (90, 14, 52), (40, 27, 60), (118, 33, 34)):
+        c.rect(x, y, w, 1, METAL[4])
+    c.rect(1, 41, 168, 5, METAL[3])
+    c.rect(1, 45, 168, 1, METAL[2])
+    c.rect(1, 40, 168, 1, METAL[4])
+    c.outline()
+    return c.image()
+
+
+def arrow() -> Image.Image:
+    """The arrow that points at something worth trying, 19x18."""
+    c = Canvas(19, 18)
+    c.rect(6, 1, 7, 8, YELLOW[3])
+    c.rect(6, 1, 2, 8, YELLOW[4])
+    for row in range(8):
+        c.rect(2 + row, 8 + row, 15 - row * 2, 1, YELLOW[3] if row < 5 else YELLOW[2])
+    c.rect(2, 8, 4, 1, YELLOW[4])
+    c.outline()
+    return c.image()
+
+
 SPRITES = {
     "floor-1": lambda: floor(0),
     "floor-2": lambda: floor(1),
@@ -369,4 +504,10 @@ SPRITES = {
     "poster": poster,
     "bin": bin_,
     "cooler": cooler,
+    "sofa": sofa,
+    "low-table": low_table,
+    "bookshelf": bookshelf,
+    "coffee-counter": coffee_counter,
+    "meeting-table": meeting_table,
+    "arrow": arrow,
 }
