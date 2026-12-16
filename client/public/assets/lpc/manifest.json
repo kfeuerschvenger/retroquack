@@ -1,0 +1,109 @@
+{
+  "frame": 64,
+  "columns": 9,
+  "animations": {
+    "idle": 2,
+    "walk": 9,
+    "run": 8,
+    "sit": 3,
+    "emote": 3
+  },
+  "layers": {
+    "body-female-light": {
+      "file": "body-female-light.png",
+      "z": 10
+    },
+    "head-female-light": {
+      "file": "head-female-light.png",
+      "z": 100
+    },
+    "body-male-olive": {
+      "file": "body-male-olive.png",
+      "z": 10
+    },
+    "head-male-olive": {
+      "file": "head-male-olive.png",
+      "z": 100
+    },
+    "body-male-brown": {
+      "file": "body-male-brown.png",
+      "z": 10
+    },
+    "head-male-brown": {
+      "file": "head-male-brown.png",
+      "z": 100
+    },
+    "ponytail-front-redhead": {
+      "file": "ponytail-front-redhead.png",
+      "z": 120
+    },
+    "ponytail-back-redhead": {
+      "file": "ponytail-back-redhead.png",
+      "z": 9
+    },
+    "messy-black": {
+      "file": "messy-black.png",
+      "z": 120
+    },
+    "beard-white": {
+      "file": "beard-white.png",
+      "z": 112
+    },
+    "cardigan-teal": {
+      "file": "cardigan-teal.png",
+      "z": 35
+    },
+    "polo-orange": {
+      "file": "polo-orange.png",
+      "z": 35
+    },
+    "formal-pants-thin-charcoal": {
+      "file": "formal-pants-thin-charcoal.png",
+      "z": 20
+    },
+    "pants-navy": {
+      "file": "pants-navy.png",
+      "z": 20
+    },
+    "shoes-thin-brown": {
+      "file": "shoes-thin-brown.png",
+      "z": 15
+    },
+    "shoes-black": {
+      "file": "shoes-black.png",
+      "z": 15
+    },
+    "undershirt-charcoal": {
+      "file": "undershirt-charcoal.png",
+      "z": 35
+    },
+    "pauldrons-slate": {
+      "file": "pauldrons-slate.png",
+      "z": 62
+    },
+    "nasal-helmet-steel": {
+      "file": "nasal-helmet-steel.png",
+      "z": 130
+    },
+    "plate-torso-steel": {
+      "file": "plate-torso-steel.png",
+      "z": 60
+    },
+    "hose-charcoal": {
+      "file": "hose-charcoal.png",
+      "z": 20
+    },
+    "plate-feet-steel": {
+      "file": "plate-feet-steel.png",
+      "z": 15
+    },
+    "wizard-hat-purple": {
+      "file": "wizard-hat-purple.png",
+      "z": 130
+    },
+    "round-glasses": {
+      "file": "round-glasses.png",
+      "z": 115
+    }
+  }
+}
