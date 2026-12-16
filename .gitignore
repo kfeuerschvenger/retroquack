@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.log
+data/
+.no-telemetry
+tools/pixelart/.cache/
+.pytest_cache/
+coverage/
+*.tsbuildinfo
