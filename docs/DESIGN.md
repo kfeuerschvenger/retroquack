@@ -62,6 +62,10 @@ The text below is interface copy, so it stays in Spanish.
 - During private writing, other people's notes show an incognito duck with a mask, in black and white, instead of their content.
 - An action has an optional owner and shows how many retros it has been carried through.
 
+### Reading many notes
+
+In an archived board, a region shows one row of notes. When there are more, arrows in its header turn the pages and a counter shows which page is open. The live board keeps its free layout.
+
 ### Anonymity
 
 Notes never show an author, to anyone, the facilitator included.
@@ -96,16 +100,18 @@ The offered layers come from a fixed list. A layer enters the list only when it 
 
 | Element | Behaviour |
 |---|---|
-| Duck | Wanders, quacks, follows people and wears hats. The number of ducks is capped. |
+| Duck | Restless: wanders, dashes, hops, spins and quacks. It also follows people and wears hats. The number of ducks is capped. |
 | Goose | Arrives angry when someone goes over the duck limit, and chases the ducks out. |
 | Emotes and throwables | Dancing, clapping, paper balls and rubber tomatoes. |
 | Coffee machine | Coffee makes a character faster. The third cup makes it shake. |
 | Rolling chair | A character rides it and bumps into others. |
 | Red button | Triggers a random event: blackout with torches, low gravity, duck rain or disco. |
 | Gong | The facilitator freezes the chaos and turns focus mode on. |
-| Filing cabinet | Opens the boards of past retros, read-only. |
+| Filing cabinet | Opens the boards of past retros, read-only, with one folder tab per retro. |
 | Board | Opens the retro board. |
 | Wardrobe | Opens the character editor. |
+
+The office fills the whole window. The zoom is always a whole number, so that pixels stay even, and the camera follows the character over whatever does not fit.
 
 People move with WASD, the arrow keys or a click on the floor. The board opens by walking to it, by clicking it, or from a button that is always visible. The office stays visible around the edge of an open board.
 
@@ -115,7 +121,7 @@ The style is office stationery: folders, paper, cork, tape, stamps and clips, wi
 
 - **Every window comes from an object.** A past board slides out of the filing cabinet and is filed back on closing. Phaser reports where the object is on screen and Motion animates the window from that point.
 - **Animations stay out of the way.** They are short, can be interrupted, and respect the system setting for reduced motion.
-- **Glow means usable.** Interactive objects glow on hover or when a character comes close, and show a label with what they do. Decoration never glows. Important objects pulse softly until their first use.
+- **Glow means usable.** Interactive objects glow on hover or when a character comes close, and show a label with what they do. Decoration never glows. Important objects pulse brightly under a bouncing arrow until their first use.
 - **Onboarding is three hints in context**: move, interact, write a note. They can be skipped and do not come back.
 
 ### Rich text

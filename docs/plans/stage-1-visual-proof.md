@@ -6,7 +6,7 @@ The design it belongs to is in [DESIGN.md](../DESIGN.md).
 
 ## What you will see
 
-A corner of a modern office with a desk, a chair, a computer, a plant, a board on the wall and a filing cabinet. One character moves with the keyboard or a click, and two others stand or sit nearby: one in office clothes, one in armour. A duck wanders around. Hovering over the filing cabinet makes it glow, and clicking it makes a folder slide out and open as a window.
+A modern office that fills the window, with desks, a sofa, a meeting table, a coffee counter, a board on the wall and a filing cabinet. One character moves with the keyboard or a click, and two others stand or sit nearby: one in office clothes, one in armour. A restless duck runs around. The filing cabinet pulses until its first use, and clicking it makes a folder slide out and open as a window, with a tab for each past retro.
 
 ## Order of work
 
@@ -51,7 +51,8 @@ Done when the contact sheet shows consistent outlines, light direction and pixel
 
 ### 4. Office scene
 
-- Build the corner from a tile map, with collisions.
+- Build the room from floor and wall tiles, and place the furniture from a layout file, with collisions.
+- Fill the window at a whole-number zoom, with a camera that follows the player.
 - Sort objects by their base, so that a character passes in front of and behind the furniture correctly.
 - Add soft light from the window and a few dust particles.
 
@@ -62,7 +63,7 @@ Done when no character can cross a wall or a piece of furniture, and the depth i
 - Compose a character from its layers into one cached texture.
 - Move it with WASD, the arrow keys or a click on the floor, with a path around obstacles.
 - Make one character sit and another play an emote.
-- Make the duck wander, pause and quack when clicked.
+- Make the duck wander, dash, hop and spin, and make it quack and run away when clicked.
 
 Done when composition and path finding have unit tests, and movement feels smooth in all four directions.
 
@@ -70,7 +71,8 @@ Done when composition and path finding have unit tests, and movement feels smoot
 
 - Add the glow, the cursor and the label for interactive objects, on hover and on proximity.
 - Send the filing cabinet's screen position to React, and animate the folder from it with Motion. Closing files it back.
-- Show an invented past board inside the folder, in the stationery style.
+- Show invented past boards inside the folder, one tab each, in the stationery style.
+- Turn the pages of a region with arrows when its notes do not fit in a row.
 - Support keyboard use: Enter opens, Escape closes, and focus returns to where it was.
 - Replace the movement with a short fade when the system asks for reduced motion.
 
