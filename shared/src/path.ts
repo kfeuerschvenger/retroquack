@@ -19,6 +19,8 @@ export interface Bounds {
 }
 
 const CELL = 8;
+/** How deep a point may sink into an edge, which absorbs the rounding of a walk that follows it. */
+const SKIN = 1e-6;
 const DIAGONAL = Math.SQRT2;
 const NEIGHBOURS = [
   [1, 0, 1],
@@ -54,8 +56,9 @@ export class Floor {
 
   isFree(x: number, y: number): boolean {
     const { left, top, right, bottom } = this.bounds;
-    if (x < left || x > right || y < top || y > bottom) return false;
-    return !this.solids.some((o) => x > o.x && x < o.x + o.width && y > o.y && y < o.y + o.height);
+    // Written so that a NaN, which fails every comparison, counts as outside.
+    if (!(x >= left && x <= right && y >= top && y <= bottom)) return false;
+    return !this.solids.some((o) => x > o.x + SKIN && x < o.x + o.width - SKIN && y > o.y + SKIN && y < o.y + o.height - SKIN);
   }
 
   /** Moves from a free point by a step, sliding along whatever blocks one of the axes. */
@@ -126,14 +129,9 @@ export class Floor {
     return [];
   }
 
-  /** Whether a straight walk between two points touches nothing. */
+  /** Whether a straight walk between two points touches nothing. Every point of a clear walk is free. */
   isClear(a: Point, b: Point): boolean {
-    const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2));
-    for (let step = 0; step <= steps; step += 1) {
-      const t = step / steps;
-      if (!this.isFree(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)) return false;
-    }
-    return true;
+    return this.isFree(a.x, a.y) && this.isFree(b.x, b.y) && !this.solids.some((solid) => crosses(a, b, solid));
   }
 
   private index(column: number, row: number): number {
@@ -203,4 +201,26 @@ export class Floor {
     }
     return result;
   }
+}
+
+/** Whether a segment enters a rectangle. It compares the stretches of the segment that lie between each pair of opposite sides. */
+function crosses(a: Point, b: Point, solid: Obstacle): boolean {
+  const margin = SKIN / 2;
+  let enter = 0;
+  let leave = 1;
+  for (const [start, end, low, high] of [
+    [a.x, b.x, solid.x + margin, solid.x + solid.width - margin],
+    [a.y, b.y, solid.y + margin, solid.y + solid.height - margin],
+  ]) {
+    const length = end - start;
+    if (length === 0) {
+      if (start <= low || start >= high) return false;
+      continue;
+    }
+    const first = (low - start) / length;
+    const second = (high - start) / length;
+    enter = Math.max(enter, Math.min(first, second));
+    leave = Math.min(leave, Math.max(first, second));
+  }
+  return enter < leave;
 }

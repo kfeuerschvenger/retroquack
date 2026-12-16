@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CABINET_SPOT, DUCK_START, FLOOR_BOUNDS, OBSTACLES, PLAYER_START } from './layout.ts';
+import { CABINET_SPOT, DUCK_START, FLOOR_BOUNDS, OBSTACLES, PLAYER_START, WARDROBE_SPOT } from './layout.ts';
 import { Floor, type Point } from './path.ts';
 
 const bounds = { left: 0, top: 0, right: 200, bottom: 200 };
@@ -44,6 +44,16 @@ describe('Floor', () => {
     expect(floor.slide({ x: 79, y: 50 }, 5, 5)).toEqual({ x: 79, y: 55 });
   });
 
+  it('notices a walk that only grazes a corner', () => {
+    const floor = new Floor(bounds, [wall]);
+    expect(floor.isClear({ x: 79.5, y: 160 }, { x: 84.5, y: 165 })).toBe(false);
+    expect(floor.isClear({ x: 70, y: 164 }, { x: 180, y: 164 })).toBe(true);
+  });
+
+  it('takes a position that is not a number for outside', () => {
+    expect(new Floor(bounds, []).isFree(Number.NaN, 50)).toBe(false);
+  });
+
   it('never leaves the room', () => {
     expect(new Floor(bounds, []).slide({ x: 199, y: 199 }, 5, 5)).toEqual({ x: 199, y: 199 });
   });
@@ -53,7 +63,7 @@ describe('the office layout', () => {
   const floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
 
   it('starts everyone on free floor', () => {
-    for (const spot of [PLAYER_START, DUCK_START, CABINET_SPOT]) expect(floor.isFree(spot.x, spot.y)).toBe(true);
+    for (const spot of [PLAYER_START, DUCK_START, CABINET_SPOT, WARDROBE_SPOT]) expect(floor.isFree(spot.x, spot.y)).toBe(true);
   });
 
   it('lets a character reach every free spot', () => {

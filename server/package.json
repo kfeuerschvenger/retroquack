@@ -1,0 +1,28 @@
+{
+  "name": "@retroquack/server",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/main.ts --development",
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "hash-key": "node tools/hash-key.ts",
+    "load": "node tools/load-test.ts"
+  },
+  "dependencies": {
+    "@colyseus/core": "^0.18.30",
+    "@colyseus/ws-transport": "^0.18.5",
+    "@retroquack/shared": "*",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@colyseus/sdk": "^0.18.10",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "typescript": "~6.0.2",
+    "vitest": "^5.1.2"
+  }
+}
