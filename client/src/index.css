@@ -53,14 +53,33 @@ body {
     text-shadow: 0 1px 2px var(--ink), 0 0 4px var(--ink);
   }
 
+  .folder-tabs {
+    @apply absolute -top-9 left-6 flex items-end gap-1 overflow-x-auto overflow-y-hidden;
+    height: 38px;
+    max-width: calc(100% - 230px);
+    scrollbar-width: none;
+  }
+
   .folder-tab {
-    @apply absolute -top-9 left-8 px-6 pt-1 text-lg;
-    height: 40px;
+    @apply h-8 shrink-0 cursor-pointer px-4 text-base transition-[height] duration-150;
     font-family: var(--font-pixel);
-    background: var(--manila);
+    background: #c8935a;
     border: 2px solid var(--ink);
     border-bottom: 0;
     border-radius: 8px 8px 0 0;
+  }
+
+  .folder-tab:hover {
+    background: #e6bd84;
+  }
+
+  .folder-tab[data-state='active'] {
+    @apply h-full text-lg;
+    background: var(--manila);
+  }
+
+  .folder-tab:focus-visible {
+    outline-offset: -5px;
   }
 
   .folder-back,
@@ -92,8 +111,33 @@ body {
     border: 3px solid currentColor;
   }
 
+  .notes-window {
+    @apply relative mx-4 overflow-x-clip py-4;
+    min-height: 144px;
+  }
+
+  .notes {
+    @apply flex items-start gap-3;
+  }
+
+  .page-button {
+    @apply grid size-8 cursor-pointer place-items-center;
+    border: 2px solid rgb(255 255 255 / 0.75);
+  }
+
+  .page-button:hover {
+    color: var(--ink);
+    background: #fff09a;
+  }
+
+  .page-button[aria-disabled='true'] {
+    @apply cursor-default opacity-40;
+    color: inherit;
+    background: none;
+  }
+
   .note {
-    @apply w-33 p-3 text-lg leading-snug;
+    @apply w-33 shrink-0 p-3 text-lg leading-snug;
     font-family: var(--font-hand);
     box-shadow: 2px 3px 0 rgb(39 25 32 / 0.18);
   }
