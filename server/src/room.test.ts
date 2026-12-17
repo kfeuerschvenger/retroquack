@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Server } from '@colyseus/core';
 import { Client, type Room } from '@colyseus/sdk';
 import { DEFAULT_LOOK, MAX_PEOPLE, OfficeRoomState, REFUSAL, ROOM_NAME, type ServerMessages } from '@retroquack/shared';
@@ -56,6 +57,13 @@ describe('entering', () => {
     await expect(enter('Ana', 'a')).rejects.toMatchObject({ code: REFUSAL.wrongKey });
     await expect(enter('Ana', 'b')).rejects.toMatchObject({ code: REFUSAL.wrongKey });
     await expect(enter()).rejects.toMatchObject({ code: REFUSAL.tooManyAttempts });
+  });
+
+  it('serves the version of the root package.json', async () => {
+    const answer = await fetch(`http://localhost:${PORT}/version`);
+    const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string };
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ version: manifest.version });
   });
 
   it('tells addresses apart only by the header of the proxy', async () => {

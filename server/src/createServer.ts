@@ -5,6 +5,7 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { ROOM_NAME } from '@retroquack/shared';
 import express from 'express';
 import { OfficeRoom } from './OfficeRoom.ts';
+import { APP_VERSION } from './version.ts';
 
 /** The largest message a client may send. A character is the biggest one, at about 1 KB. */
 const MAX_PAYLOAD = 8 * 1024;
@@ -24,6 +25,7 @@ export async function startServer(port: number, keyHash: string) {
     rooms: { [ROOM_NAME]: defineRoom(OfficeRoom) },
     express: (app) => {
       app.get('/health', (_request, response) => void response.json({ ok: true }));
+      app.get('/version', (_request, response) => void response.set('Cache-Control', 'no-cache').json({ version: APP_VERSION }));
       if (existsSync(CLIENT_FILES)) app.use(express.static(CLIENT_FILES, { setHeaders: (response, path) => void response.setHeader('Cache-Control', HASHED.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache') }));
     },
   });

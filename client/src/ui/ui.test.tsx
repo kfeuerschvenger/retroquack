@@ -1,10 +1,13 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { CHANGELOG } from '@retroquack/shared';
+import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OfficeBridge } from '../bridge/officeBridge.ts';
 import { ArchiveFolder } from './ArchiveFolder.tsx';
 import { EmoteBar } from './EmoteBar.tsx';
 import { es } from './es.ts';
+import { NewsBoard } from './NewsBoard.tsx';
+import { useNews } from './useNews.ts';
 import { flightOrigin } from './windowMotion.ts';
 
 // The test browser has no layout, so regions keep their default of three notes per page.
@@ -125,5 +128,54 @@ describe('EmoteBar', () => {
     bridge.lockInput(true);
     await userEvent.keyboard('3');
     expect(onEmote.mock.calls).toEqual([['heart'], ['wave']]);
+  });
+});
+
+describe('NewsBoard', () => {
+  const entries = [
+    { version: '0.2.0', date: '2026-12-17', items: ['Algo nuevo.'] },
+    { version: '0.1.0', date: '2026-12-16', items: ['Algo viejo.'] },
+  ];
+  const board = (since: string | null) => <NewsBoard open news={{ x: 900, y: 40, width: 40, height: 80 }} entries={entries} since={since} onClose={() => {}} onFiled={() => {}} />;
+
+  it('lists the versions, newest first, with their items', () => {
+    render(board('0.2.0'));
+    const versions = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+    expect(versions[0]).toContain('Versión 0.2.0');
+    expect(versions[1]).toContain('Versión 0.1.0');
+    expect(screen.getByText('Algo viejo.')).toBeTruthy();
+  });
+
+  it('marks only the versions that the browser had not been shown', () => {
+    render(board('0.1.0'));
+    expect(screen.getAllByText(es.news.fresh)).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 3, name: /0\.2\.0/ }).textContent).toContain(es.news.fresh);
+  });
+
+  it('marks every version for a browser that had seen none', () => {
+    render(board(null));
+    expect(screen.getAllByText(es.news.fresh)).toHaveLength(2);
+  });
+});
+
+describe('useNews', () => {
+  afterEach(() => localStorage.clear());
+
+  it('is unseen until the board is opened, and then remembers the newest version', () => {
+    const { result } = renderHook(() => useNews());
+    expect(result.current.unseen).toBe(true);
+    act(() => result.current.markSeen());
+    expect(result.current.unseen).toBe(false);
+    expect(result.current.since).toBeNull();
+    expect(localStorage.getItem('retroquack.newsSeen')).toBe(CHANGELOG[0]!.version);
+    expect(renderHook(() => useNews()).result.current.unseen).toBe(false);
+  });
+
+  it('keeps what it had shown before, so that the window can mark what is new', () => {
+    localStorage.setItem('retroquack.newsSeen', '0.1.0');
+    const { result } = renderHook(() => useNews());
+    expect(result.current.unseen).toBe(true);
+    act(() => result.current.markSeen());
+    expect(result.current.since).toBe('0.1.0');
   });
 });

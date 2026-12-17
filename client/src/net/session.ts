@@ -88,7 +88,7 @@ export class OfficeSession {
 }
 
 /** In development the page comes from Vite and the server has its own port. Everywhere else one address serves both. */
-const ENDPOINT = import.meta.env.DEV ? `http://${location.hostname}:2567` : location.origin;
+export const ENDPOINT = import.meta.env.DEV ? `http://${location.hostname}:2567` : location.origin;
 
 /** Enters the office, and returns once the first state has arrived. */
 export async function enterOffice(key: string, character: Character): Promise<OfficeSession> {

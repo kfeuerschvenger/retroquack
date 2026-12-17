@@ -517,6 +517,39 @@ def wardrobe(opened: bool) -> Image.Image:
     return c.image()
 
 
+def news_board(opened: bool) -> Image.Image:
+    """The news notebook, 60x26, lying open on the meeting table. The open one has the corner of a page turning."""
+    c = Canvas(60, 26)
+    c.rect(2, 23, 58, 3, METAL[3])
+    c.rect(0, 1, 58, 23, RED[2])
+    c.rect(0, 1, 58, 1, RED[3])
+    c.rect(0, 22, 58, 2, RED[1])
+    c.rect(2, 3, 27, 18, WHITE)
+    c.rect(29, 3, 27, 18, WHITE)
+    c.rect(2, 21, 54, 1, METAL[4])
+    c.rect(26, 3, 3, 18, METAL[4])
+    c.rect(29, 3, 2, 18, METAL[3])
+    c.rect(5, 5, 10, 2, RED[2])
+    for n in range(4):
+        c.rect(5, 9 + n * 3, 20 - n % 2 * 5, 1, METAL[2])
+    c.rect(34, 5, 14, 1, METAL[1])
+    for n in range(3):
+        c.rect(34, 8 + n * 3, 18 - n % 3 * 4, 1, METAL[2])
+    if opened:
+        c.rect(46, 3, 10, 7, METAL[4])
+        c.rect(46, 3, 10, 1, METAL[5])
+        c.rect(46, 9, 10, 1, METAL[3])
+        c.rect(34, 17, 10, 1, METAL[2])
+    else:
+        c.rect(44, 14, 10, 6, YELLOW[3])
+        c.rect(44, 14, 10, 1, YELLOW[4])
+        c.rect(46, 17, 6, 1, YELLOW[1])
+    c.rect(29, 17, 3, 8, YELLOW[3])
+    c.rect(29, 17, 1, 8, YELLOW[4])
+    c.outline()
+    return c.image()
+
+
 EMOTES = {
     "heart": [".rr..rr.", "rwrrrrrr", "rrrrrrrr", "rrrrrrrr", ".rrrrrr.", "..rrrr..", "...rr..."],
     "laugh": ["..yyyy..", ".yyyyyy.", "ykyyykyy", "kykykyky", "yyyyyyyy", "ykkkkkky", ".ykrrky.", "..yyyy.."],
@@ -570,5 +603,7 @@ SPRITES = {
     "arrow": arrow,
     "wardrobe-closed": lambda: wardrobe(False),
     "wardrobe-open": lambda: wardrobe(True),
+    "news-closed": lambda: news_board(False),
+    "news-open": lambda: news_board(True),
     **{f"emote-{name}": lambda name=name: emote(name) for name in EMOTES},
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CABINET_SPOT, DUCK_START, FLOOR_BOUNDS, OBSTACLES, PLAYER_START, WARDROBE_SPOT } from './layout.ts';
+import { CABINET_SPOT, DUCK_START, FLOOR_BOUNDS, NEWS_SPOT, OBSTACLES, PLAYER_START, WARDROBE_SPOT } from './layout.ts';
 import { Floor, type Point } from './path.ts';
 
 const bounds = { left: 0, top: 0, right: 200, bottom: 200 };
@@ -63,7 +63,15 @@ describe('the office layout', () => {
   const floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
 
   it('starts everyone on free floor', () => {
-    for (const spot of [PLAYER_START, DUCK_START, CABINET_SPOT, WARDROBE_SPOT]) expect(floor.isFree(spot.x, spot.y)).toBe(true);
+    for (const spot of [PLAYER_START, DUCK_START, CABINET_SPOT, WARDROBE_SPOT, NEWS_SPOT]) expect(floor.isFree(spot.x, spot.y)).toBe(true);
+  });
+
+  it('lets a character walk to the place where each object is used', () => {
+    for (const spot of [CABINET_SPOT, WARDROBE_SPOT, NEWS_SPOT]) {
+      const path = floor.findPath(PLAYER_START, spot);
+      expect(path.at(-1)).toEqual(spot);
+      expectClear(floor, PLAYER_START, path);
+    }
   });
 
   it('lets a character reach every free spot', () => {

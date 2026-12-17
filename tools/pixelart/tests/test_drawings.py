@@ -25,7 +25,7 @@ def test_tiles_have_no_holes(name):
     assert SPRITES[name].getchannel("A").getextrema() == (255, 255)
 
 
-@pytest.mark.parametrize("name", ["cabinet", "wardrobe"])
+@pytest.mark.parametrize("name", ["cabinet", "wardrobe", "news"])
 def test_open_and_closed_furniture_share_a_size(name):
     assert SPRITES[f"{name}-open"].size == SPRITES[f"{name}-closed"].size
 
