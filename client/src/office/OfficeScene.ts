@@ -207,9 +207,10 @@ export class OfficeScene extends Phaser.Scene {
   private syncState(): void {
     const { id, state } = this.session;
     const now = performance.now();
+    const { facilitator } = this.session;
     state.people.forEach((person, key) => {
       if (key === id) {
-        this.me.describe(person.name, person.look, person.online);
+        this.me.describe(person.name, person.look, person.online, key === facilitator);
         return;
       }
       let colleague = this.colleagues.get(key);
@@ -217,7 +218,7 @@ export class OfficeScene extends Phaser.Scene {
         colleague = { avatar: new Avatar(this, key, person, false), track: new Track(person) };
         this.colleagues.set(key, colleague);
       }
-      colleague.avatar.describe(person.name, person.look, person.online);
+      colleague.avatar.describe(person.name, person.look, person.online, key === facilitator);
       colleague.track.push(person, now);
     });
     for (const [key, { avatar }] of this.colleagues) {

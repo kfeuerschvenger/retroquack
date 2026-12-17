@@ -14,6 +14,8 @@ RUN npm run build
 
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production
+# Everything that must survive a redeploy lives here, in a volume that docker-compose.yml mounts.
+ENV DATA_DIR=/app/data
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY shared/package.json shared/
@@ -23,6 +25,8 @@ RUN npm ci --omit=dev --no-audit --no-fund --workspace server --workspace shared
 COPY shared/src shared/src
 COPY server/src server/src
 COPY --from=build /app/client/dist client/dist
+# Made before the volume is mounted, so that a new volume copies this folder and its owner, and the server can write to it.
+RUN mkdir -p /app/data && chown node:node /app/data
 USER node
 EXPOSE 2567
 # Busybox wget: a second Node process for each check would cost about 40 MB and a burst of processor.

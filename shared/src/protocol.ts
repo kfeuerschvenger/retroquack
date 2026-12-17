@@ -14,8 +14,8 @@ export const PATCH_INTERVAL_MS = 66;
 /** How long the place of a lost connection is kept. */
 export const RECONNECTION_SECONDS = 45;
 
-/** Error codes that the server gives when it refuses an entry. They are also the HTTP status of the answer. */
-export const REFUSAL = { wrongKey: 401, tooManyAttempts: 429, invalid: 400 } as const;
+/** Error codes that the server gives when it refuses an entry or a request. They are also the HTTP status that an answer would have. The client uses `unavailable` itself when no answer arrives. */
+export const REFUSAL = { wrongKey: 401, tooManyAttempts: 429, invalid: 400, notFacilitator: 403, absent: 404, taken: 409, unavailable: 503 } as const;
 
 /** Control, space and invisible characters, except the two that join emoji. The braille blank counts as a symbol, so it is listed by its code. */
 const BLANK = /(?:(?!\u200D|\uFE0F)[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800])+/gu;
@@ -43,7 +43,18 @@ export const clientMessages = {
   emote: z.strictObject({ emote: z.enum(EMOTES) }),
   character: characterSchema,
   pokeDuck: z.strictObject({}),
+  /** Asks for the role of facilitator, with its key. */
+  claimFacilitator: z.strictObject({ key: z.string().max(200) }),
+  /** The facilitator gives the role to another person in the room, by their session id. */
+  handOverFacilitator: z.strictObject({ to: z.string().min(1).max(64) }),
+  /** The facilitator leaves the role vacant. */
+  dropFacilitator: z.strictObject({}),
 };
+
+export type FacilitatorAction = 'claim' | 'handOver' | 'drop';
+
+/** What the server tells the person who asked for something about the role. A refusal carries the code of REFUSAL. */
+export type FacilitatorAnswer = { action: FacilitatorAction; ok: true } | { action: FacilitatorAction; ok: false; code: number };
 
 /** Messages from the room to its clients. */
 export interface ServerMessages {
@@ -51,6 +62,7 @@ export interface ServerMessages {
   correct: { x: number; y: number };
   emote: { id: string; emote: Emote };
   duck: DuckEvent;
+  facilitatorAnswer: FacilitatorAnswer;
 }
 
 export interface DuckEvent {

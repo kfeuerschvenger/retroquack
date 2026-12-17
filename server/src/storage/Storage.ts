@@ -1,0 +1,113 @@
+import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { migrate } from './migrate.ts';
+
+/** Anything that JSON can hold. Titles are editor documents, which later tasks define. */
+export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+
+export interface RetroRecord {
+  id: string;
+  title: Json;
+  subtitle: Json | null;
+  phase: string;
+  /** When the retro was closed, or null while it is open. */
+  closedAt: string | null;
+  createdAt: string;
+}
+
+export interface NewRetro {
+  title: Json;
+  subtitle?: Json | null;
+}
+
+export interface RetroStore {
+  create(retro: NewRetro): RetroRecord;
+  find(id: string): RetroRecord | undefined;
+  /** Every retro, the newest first. */
+  list(): RetroRecord[];
+}
+
+/** What the room depends on. Nothing outside this folder knows that the data lives in SQLite. */
+export interface Storage {
+  readonly retros: RetroStore;
+  close(): void;
+}
+
+interface RetroRow {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  phase: string;
+  closed_at: string | null;
+  created_at: string;
+}
+
+function toRecord(row: RetroRow): RetroRecord {
+  return {
+    id: row.id,
+    title: JSON.parse(row.title) as Json,
+    subtitle: row.subtitle === null ? null : (JSON.parse(row.subtitle) as Json),
+    phase: row.phase,
+    closedAt: row.closed_at,
+    createdAt: row.created_at,
+  };
+}
+
+class SqliteRetroStore implements RetroStore {
+  private readonly db: DatabaseSync;
+
+  constructor(db: DatabaseSync) {
+    this.db = db;
+  }
+
+  create({ title, subtitle = null }: NewRetro): RetroRecord {
+    const id = randomUUID();
+    this.db.prepare('INSERT INTO retro (id, title, subtitle) VALUES (?, ?, ?)').run(id, JSON.stringify(title), subtitle === null ? null : JSON.stringify(subtitle));
+    return this.find(id)!;
+  }
+
+  find(id: string): RetroRecord | undefined {
+    const row = this.db.prepare('SELECT * FROM retro WHERE id = ?').get(id) as RetroRow | undefined;
+    return row && toRecord(row);
+  }
+
+  list(): RetroRecord[] {
+    return (this.db.prepare('SELECT * FROM retro ORDER BY created_at DESC, rowid DESC').all() as unknown as RetroRow[]).map(toRecord);
+  }
+}
+
+/** The SQLite implementation of the storage. */
+export class SqliteStorage implements Storage {
+  readonly retros: RetroStore;
+  private readonly db: DatabaseSync;
+
+  constructor(db: DatabaseSync) {
+    this.db = db;
+    this.retros = new SqliteRetroStore(db);
+  }
+
+  close(): void {
+    this.db.close();
+  }
+}
+
+/**
+ * Opens the database at `path`, or in memory for ':memory:', and brings its schema up to date. A file keeps its folder created.
+ */
+export function openStorage(path: string): Storage {
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  try {
+    // Write-ahead logging lets a copy of the volume be consistent with the file, and a crash never leaves half a write.
+    if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
+    db.exec('PRAGMA foreign_keys = ON');
+    db.exec('PRAGMA busy_timeout = 5000');
+    migrate(db);
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+  return new SqliteStorage(db);
+}

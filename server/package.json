@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "hash-key": "node tools/hash-key.ts",
+    "hash-facilitator-key": "node tools/hash-key.ts --facilitator",
     "load": "node tools/load-test.ts"
   },
   "dependencies": {

@@ -1,11 +1,12 @@
 import { CloseCode, Room, ServerError, validate, type AuthContext, type Client } from '@colyseus/core';
 import {
   clientMessages, DUCK_START, DuckState, entrySchema, Floor, FLOOR_BOUNDS, MAX_PEOPLE, OBSTACLES, OfficeRoomState, PATCH_INTERVAL_MS, Person, PLAYER_START, RECONNECTION_SECONDS, REFUSAL,
-  type Character, type Point, type ServerMessages,
+  type Character, type FacilitatorAction, type Point, type ServerMessages,
 } from '@retroquack/shared';
 import { AttemptLimiter } from './AttemptLimiter.ts';
 import { DuckBrain } from './DuckBrain.ts';
 import { MoveGuard } from './MoveGuard.ts';
+import type { Storage } from './storage/Storage.ts';
 import { matchesKey } from './teamKey.ts';
 
 const TICK_MS = 50;
@@ -23,6 +24,8 @@ const SHARED_ADDRESS = 'everybody';
 
 interface Guest {
   guard: MoveGuard;
+  /** Where the connection came from, which counts the failed facilitator keys. */
+  address: string;
   nextEmote: number;
   nextCharacter: number;
 }
@@ -32,6 +35,14 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   /** The hash of the team key. It is set once, before the server listens. */
   static keyHash = '';
   static limiter = new AttemptLimiter();
+  /** The hash of the facilitator key. It is set once, before the server listens. */
+  static facilitatorKeyHash = '';
+  /**
+   * Counts failed facilitator keys apart from failed team keys. Whoever knows the team key can try this one, so it has its own budget, and a person who mistypes one key never loses the other. Fewer attempts fit here, because very few people ever need it.
+   */
+  static facilitatorLimiter = new AttemptLimiter(5);
+  /** Where the retros live. It is set once, before the server listens. */
+  static storage: Storage | undefined;
   /** The header where the proxy writes the address of the client. Any other header can be invented by the client, so it is never read. */
   static addressHeader: string | undefined;
 
@@ -52,6 +63,9 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
       if (person && this.takeTurn(client, 'nextCharacter', CHARACTER_INTERVAL_MS)) dress(person, character);
     }),
     pokeDuck: validate(clientMessages.pokeDuck, () => this.duck.poke()),
+    claimFacilitator: validate(clientMessages.claimFacilitator, (client, { key }) => void this.claimFacilitator(client, key)),
+    handOverFacilitator: validate(clientMessages.handOverFacilitator, (client, { to }) => this.handOverFacilitator(client, to)),
+    dropFacilitator: validate(clientMessages.dropFacilitator, (client) => this.dropFacilitator(client)),
   };
 
   private readonly floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
@@ -59,7 +73,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   private readonly guests = new Map<string, Guest>();
 
   /** Runs before a place is reserved, so a wrong key never reaches the room. */
-  static override async onAuth(_token: string, options: unknown, context: AuthContext): Promise<true> {
+  static override async onAuth(_token: string, options: unknown, context: AuthContext): Promise<{ address: string }> {
     const entry = entrySchema.safeParse(options);
     if (!entry.success) throw new ServerError(REFUSAL.invalid, 'invalid entry');
     const { limiter } = OfficeRoom;
@@ -72,20 +86,22 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
       limiter.finish(address, success);
     }
     if (!success) throw new ServerError(REFUSAL.wrongKey, 'wrong key');
-    return true;
+    // Whoever joins keeps this address, to count the failed facilitator keys that they send later.
+    return { address };
   }
 
   override onCreate(): void {
+    this.state.facilitator = '';
     this.state.duck = new DuckState({ ...DUCK_START });
     this.setSimulationInterval((elapsed) => this.tick(elapsed / 1000), TICK_MS);
   }
 
-  override onJoin(client: Client, options: unknown): void {
+  override onJoin(client: Client, options: unknown, auth?: { address?: string }): void {
     const { character } = entrySchema.parse(options);
     const start = this.spawnPoint();
     const person = new Person({ name: '', look: '', ...start, online: true });
     dress(person, character);
-    this.guests.set(client.sessionId, { guard: new MoveGuard(this.floor, start, Date.now()), nextEmote: 0, nextCharacter: 0 });
+    this.guests.set(client.sessionId, { guard: new MoveGuard(this.floor, start, Date.now()), address: auth?.address ?? SHARED_ADDRESS, nextEmote: 0, nextCharacter: 0 });
     this.state.people.set(client.sessionId, person);
   }
 
@@ -107,8 +123,54 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   }
 
   override onLeave(client: Client): void {
+    // This runs once the reconnection window is over too, so a lost connection keeps the role for as long as it keeps its place.
+    if (this.state.facilitator === client.sessionId) this.state.facilitator = '';
     this.state.people.delete(client.sessionId);
     this.guests.delete(client.sessionId);
+  }
+
+  /** A person takes the role when it is vacant and they know its key. Only one connection holds it at any time. */
+  private async claimFacilitator(client: Client, key: string): Promise<void> {
+    const guest = this.guests.get(client.sessionId);
+    if (!guest) return;
+    if (this.state.facilitator === client.sessionId) return this.answer(client, 'claim');
+    if (this.state.facilitator !== '') return this.answer(client, 'claim', REFUSAL.taken);
+    const { facilitatorLimiter } = OfficeRoom;
+    if (!facilitatorLimiter.start(guest.address)) return this.answer(client, 'claim', REFUSAL.tooManyAttempts);
+    let success = false;
+    try {
+      success = await matchesKey(key, OfficeRoom.facilitatorKeyHash);
+    } catch (error) {
+      console.error('The facilitator key could not be checked', error);
+    } finally {
+      facilitatorLimiter.finish(guest.address, success);
+    }
+    if (!success) return this.answer(client, 'claim', REFUSAL.wrongKey);
+    // The check takes time, and in that time somebody else may have taken the role, or this person may have left.
+    if (!this.state.people.has(client.sessionId)) return;
+    if (this.state.facilitator !== '') return this.answer(client, 'claim', REFUSAL.taken);
+    this.state.facilitator = client.sessionId;
+    this.answer(client, 'claim');
+  }
+
+  /** Only the facilitator gives the role, and only to somebody who is in the room with a live connection. */
+  private handOverFacilitator(client: Client, to: string): void {
+    if (this.state.facilitator !== client.sessionId) return this.answer(client, 'handOver', REFUSAL.notFacilitator);
+    const person = this.state.people.get(to);
+    if (to === client.sessionId) return this.answer(client, 'handOver', REFUSAL.invalid);
+    if (!person?.online) return this.answer(client, 'handOver', REFUSAL.absent);
+    this.state.facilitator = to;
+    this.answer(client, 'handOver');
+  }
+
+  private dropFacilitator(client: Client): void {
+    if (this.state.facilitator !== client.sessionId) return this.answer(client, 'drop', REFUSAL.notFacilitator);
+    this.state.facilitator = '';
+    this.answer(client, 'drop');
+  }
+
+  private answer(client: Client, action: FacilitatorAction, code?: number): void {
+    client.send('facilitatorAnswer', code === undefined ? { action, ok: true } : { action, ok: false, code });
   }
 
   private tick(seconds: number): void {

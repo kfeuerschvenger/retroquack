@@ -12,6 +12,8 @@ const BUBBLE_SECONDS = 2.6;
 const RETRY_MS = 10_000;
 /** Names stay above the furniture and below the bubbles. */
 const NAME_DEPTH = 945;
+/** Goes before the name of whoever holds the role of facilitator. */
+const FACILITATOR_MARK = '\u2605';
 const STEPS = { idle: [0, 0, 0, 1], walk: [1, 2, 3, 4, 5, 6, 7, 8], emote: [0, 1, 2, 2, 1, 2, 2, 2, 0] } as const;
 const RATES = { idle: 3, walk: 11, emote: 5 };
 type Action = keyof typeof STEPS;
@@ -66,8 +68,9 @@ export class Avatar {
   }
 
   /** Applies the shared description. It does nothing when nothing changed, so it can run on every update. */
-  describe(name: string, look: string, online: boolean): void {
-    if (this.tag.text !== name) this.tag.setText(name);
+  describe(name: string, look: string, online: boolean, facilitator: boolean): void {
+    const label = facilitator ? `${FACILITATOR_MARK} ${name}` : name;
+    if (this.tag.text !== label) this.tag.setText(label);
     this.sprite.setAlpha(online ? 1 : 0.4);
     this.tag.setAlpha(online ? 1 : 0.6);
     if (look === this.look) return;
