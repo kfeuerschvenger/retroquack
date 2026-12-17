@@ -56,6 +56,8 @@ Result: done in 0.2.0. The news board is an open notebook in the middle of the m
 
 Done when the data survives a redeploy, and tests cover a wrong facilitator key and a handover.
 
+Result: done in 0.3.0. The database uses `node:sqlite`, which runs on Node 24 without flags. On the Raspberry Pi, data survived a forced recreation of the container, and both backups and the restore in [DEPLOY.md](../DEPLOY.md) were run once. Failed facilitator keys are counted apart from the team key's, so guessing one never locks the team out of the office.
+
 ### 3. Retro phases
 
 - Implement preparation, arrival, private writing, reveal and read, discussion and actions, and closing review, with only the facilitator moving between them.
