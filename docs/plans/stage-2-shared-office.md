@@ -70,6 +70,8 @@ Done when the script runs against a local server and prints its report.
 
 Done when 25 simulated people move smoothly through the proxy. This task needs Kevin's access to the Raspberry Pi.
 
+Result: done. The office runs at `https://retroquack.feuerschvenger.com`. Through the proxy, 25 simulated people saw each step with a median delay of 64 ms (79 ms at the 99th percentile), with no corrected steps and no lost connections, while the container used 5 to 7% of one core and about 50 MB. The setup, the redeploy command and the full measurements are in [DEPLOY.md](../DEPLOY.md).
+
 ## Not in this stage
 
 The board, phases, notes, voting, the facilitator role, and the rest of the bizarre elements.
