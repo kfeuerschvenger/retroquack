@@ -25,6 +25,7 @@ COPY server/src server/src
 COPY --from=build /app/client/dist client/dist
 USER node
 EXPOSE 2567
+# Busybox wget: a second Node process for each check would cost about 40 MB and a burst of processor.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:2567/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+  CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2567/health"]
 CMD ["node", "server/src/main.ts"]
