@@ -12,3 +12,4 @@ tools/pixelart/.cache/
 .pytest_cache/
 coverage/
 *.tsbuildinfo
+.atl/

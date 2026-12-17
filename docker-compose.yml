@@ -1,0 +1,23 @@
+services:
+  retroquack:
+    build: .
+    container_name: retroquack
+    restart: unless-stopped
+    environment:
+      # Required: the server refuses to start without it. Create it with `npm run hash-key --workspace server` and put it in the untracked .env file next to this one.
+      TEAM_KEY_HASH: ${TEAM_KEY_HASH:?Set TEAM_KEY_HASH in .env}
+      # nginx-proxy-manager overwrites X-Real-IP with the address of the visitor, so a client cannot forge it.
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-x-real-ip}
+    expose:
+      - "2567"
+    networks:
+      proxy:
+        # Hostname for the proxy host in nginx-proxy-manager.
+        aliases:
+          - retroquack
+
+networks:
+  # Join the existing nginx-proxy-manager network. The port is not published on the host, so every visitor comes through the proxy.
+  proxy:
+    name: ${PROXY_NETWORK:-nginxproxymanager_default}
+    external: true
