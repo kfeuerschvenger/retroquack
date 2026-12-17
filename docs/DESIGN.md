@@ -110,10 +110,18 @@ The offered layers come from a fixed list. A layer enters the list only when it 
 | Filing cabinet | Opens the boards of past retros, read-only, with one folder tab per retro. |
 | Board | Opens the retro board. |
 | Wardrobe | Opens the character editor. |
+| News board | Opens the changelog. It is marked while there is a version the person has not seen. |
+| Suggestion box | Opens a form to leave feedback about the app. |
 
 The office fills the whole window. The zoom is always a whole number, so that pixels stay even, and the camera follows the character over whatever does not fit.
 
 People move with WASD, the arrow keys or a click on the floor. The board opens by walking to it, by clicking it, or from a button that is always visible. The office stays visible around the edge of an open board.
+
+### Changelog and feedback
+
+The changelog has one entry per deployed version, written by hand in Spanish for the people who use the app, not generated from commits: a commit message describes code, and an entry says what a person can now do. Entries live in a file in the repository and are written before each redeploy. The browser remembers the last version it showed, and the news board is marked until the person reads the newer ones.
+
+Feedback is free text, optionally signed with the person's name, and is stored on the server with the version it was written in. It is about the app, not about the team, so it is not retro content.
 
 ## Interface
 
@@ -227,6 +235,8 @@ There are no accounts. A team key lets people in and is asked once per browser. 
 
 One ARM64 image runs on a Raspberry Pi with Ubuntu Server, Docker and an M.2 SSD, at `retroquack.feuerschvenger.com`. The container publishes no ports and joins the Docker network of the existing reverse proxy, which has to allow WebSocket upgrades.
 
+Every stable step is redeployed, so the Raspberry Pi always runs the latest stable version. The commands are in [DEPLOY.md](DEPLOY.md).
+
 The public demo is a separate deployment on a different host, with invented data that resets itself. It never shares storage with the team's instance.
 
 ## Art
@@ -243,7 +253,7 @@ The public demo is a separate deployment on a different host, with invented data
 |---|---|---|
 | 1. Visual proof | A corner of the office, three characters, a duck, and a window that comes out of the filing cabinet | Kevin approves the look |
 | 2. Shared office | Entry, character creation, movement and a shared duck | 25 simulated clients run smoothly against the Raspberry Pi through the proxy |
-| 3. Full retro | Board, private writing, timer, images, voting, actions and archive | The team runs a real retro without Mural |
+| 3. Full retro | Changelog first, then board, private writing, timer, images, voting, actions, archive and feedback | A complete retro with invented data runs end to end on the Raspberry Pi |
 | 4. Full chaos | Goose, throwables, red button, gong, coffee and chair | Focus mode stops all of it at once |
 | 5. Portfolio | Demo, README and captures | The demo is public with invented data |
 
@@ -253,6 +263,6 @@ The public demo is a separate deployment on a different host, with invented data
 |---|---|
 | The furniture we draw does not match the LPC characters | Stage 1 exists to find out before anything depends on it |
 | The Raspberry Pi or the proxy struggles with 25 people | Measured in stage 2, before the board is built |
-| Internal content sits on a personal server | Permission from the company is needed before stage 3 |
+| Internal content sits on a personal server | Development continues with invented data only. Real retros wait for the company's permission, which Kevin asks for by showing the finished product. Without it, the project still serves as a portfolio. |
 | Jokes get in the way of the meeting | Limits on every element, plus the gong |
 | A disk failure loses the history | Accepted for now, because backups are out of scope |
