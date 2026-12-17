@@ -119,9 +119,9 @@ People move with WASD, the arrow keys or a click on the floor. The board opens b
 
 ### Changelog and feedback
 
-The changelog has one entry per deployed version, written by hand in Spanish for the people who use the app, not generated from commits: a commit message describes code, and an entry says what a person can now do. Entries live in a file in the repository and are written before each redeploy. The browser remembers the last version it showed, and the news board is marked until the person reads the newer ones.
+The changelog has one entry per deployed version, written by hand in Spanish for the people who use the app, not generated from commits: a commit message describes code, and an entry says what a person can now do. Entries live in a file in the repository and are written before each redeploy. The version is the one in the root `package.json`, which the image serves, so the changelog, the feedback and the running server always name the same version. The changelog starts with what was built before it existed: 0.1.0 for the visual proof, and 0.2.0 for the shared office with entry by team key, character creation, the wardrobe, shared movement, emotes and the duck. The browser remembers the last version it showed, and the news board is marked until the person reads the newer ones.
 
-Feedback is free text, optionally signed with the person's name, and is stored on the server with the version it was written in. It is about the app, not about the team, so it is not retro content.
+Feedback is free text, optionally signed with the person's name, and is stored on the server with the app version it was written in, so each opinion can be read against what the app had at the time. It is about the app, not about the team, so it is not retro content.
 
 ## Interface
 
@@ -224,6 +224,13 @@ erDiagram
     IMAGE {
         text hash
         int bytes
+    }
+    FEEDBACK {
+        text id
+        text body
+        text author
+        text app_version
+        date created_at
     }
 ```
 
