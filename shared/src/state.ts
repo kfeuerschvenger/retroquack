@@ -18,7 +18,30 @@ export const DuckState = schema({ x: t.uint16(), y: t.uint16() }, 'DuckState');
 export type DuckState = SchemaType<typeof DuckState>;
 
 /**
+ * The retro that is open. Without one, `id` is an empty text. The title and subtitle are plain text for display. The stored documents live in the database.
+ */
+export const RetroState = schema(
+  {
+    id: t.string(),
+    title: t.string(),
+    subtitle: t.string(),
+    sprint: t.uint16(),
+    /** The sprint that the next retro suggests. */
+    nextSprint: t.uint16(),
+    /** One of the phases, or an empty text without a retro. */
+    phase: t.string(),
+    /** When the timer of private writing ends, in milliseconds since the epoch of the server, or 0 without a timer. It stays after the end, to show that time is up. */
+    timerEndsAt: t.float64(),
+    /** How many people in the office said that they are ready, and how many said that they need more time. Who said it is for the facilitator only, and it travels in the `marks` message. */
+    readyCount: t.uint16(),
+    moreCount: t.uint16(),
+  },
+  'RetroState',
+);
+export type RetroState = SchemaType<typeof RetroState>;
+
+/**
  * Everything that all the browsers share. `facilitator` is the session id of the person who holds the role, or an empty text while it is vacant. It names a connection, never an identity, and it is cleared when that connection ends.
  */
-export const OfficeRoomState = schema({ people: t.map(Person), duck: t.ref(DuckState), facilitator: t.string() }, 'OfficeRoomState');
+export const OfficeRoomState = schema({ people: t.map(Person), duck: t.ref(DuckState), facilitator: t.string(), retro: t.ref(RetroState) }, 'OfficeRoomState');
 export type OfficeRoomState = SchemaType<typeof OfficeRoomState>;

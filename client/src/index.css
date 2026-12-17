@@ -181,6 +181,126 @@ body {
     background: #fff09a;
   }
 
+  .retro-bar {
+    @apply absolute top-3 left-3 flex w-[min(30rem,calc(100vw-22rem))] min-w-64 flex-col gap-1 px-4 py-3;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  .retro-step {
+    @apply text-xs font-semibold tracking-wide uppercase;
+    color: #4b556b;
+  }
+
+  .retro-phase {
+    @apply font-display text-xl leading-tight font-bold;
+  }
+
+  .retro-title {
+    @apply text-sm;
+  }
+
+  .retro-subtitle {
+    color: #4b556b;
+  }
+
+  .retro-timer-box {
+    @apply mt-1 flex flex-wrap items-center gap-3 px-3 py-1;
+    background: #e8f1e4;
+    border: 2px solid #2c5e3a;
+  }
+
+  .retro-timer {
+    @apply text-3xl;
+    font-family: var(--font-pixel);
+  }
+
+  /* Time is up: a warm colour and one gentle pulse, with a sentence that says it too. Nothing locks. */
+  .retro-timer-box[data-over] {
+    background: #ffe98f;
+    border-color: #9a5b00;
+    animation: retro-over 1.2s ease-in-out 3;
+  }
+
+  .retro-over {
+    @apply text-sm font-semibold empty:hidden;
+  }
+
+  @keyframes retro-over {
+    50% {
+      background: #ffd36b;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .retro-timer-box[data-over] {
+      animation: none;
+    }
+  }
+
+  .retro-marks {
+    @apply mt-2 flex flex-col gap-1;
+  }
+
+  .retro-counts {
+    @apply flex flex-wrap gap-x-4 text-sm;
+  }
+
+  .retro-who {
+    @apply text-sm;
+  }
+
+  .retro-who summary {
+    @apply cursor-pointer font-semibold;
+  }
+
+  .mark-button {
+    @apply cursor-pointer px-3 py-1 text-sm font-semibold;
+    background: white;
+    border: 2px solid var(--ink);
+  }
+
+  .mark-button:hover {
+    background: #fff09a;
+  }
+
+  .mark-button[aria-pressed='true'] {
+    @apply text-white;
+    background: #2c5e3a;
+  }
+
+  .retro-controls {
+    @apply mt-2 flex flex-col gap-2 border-t-2 border-dashed pt-2;
+    border-color: #cdd6e2;
+  }
+
+  .retro-controls .small-button {
+    background: white;
+  }
+
+  .retro-controls .small-button:hover,
+  .retro-controls .next-button:hover {
+    background: #fff09a;
+  }
+
+  .retro-controls .next-button {
+    background: #ffe98f;
+  }
+
+  .retro-controls [aria-disabled='true'] {
+    @apply cursor-wait opacity-60;
+  }
+
+  .danger-button {
+    @apply text-white;
+    background: #9c2a35;
+  }
+
+  .danger-button:hover {
+    background: #7d1f2b;
+  }
+
   .small-card {
     @apply fixed top-1/2 left-1/2 w-[min(26rem,calc(100vw-3rem))] -translate-x-1/2 -translate-y-1/2 p-6;
     background: var(--paper);
