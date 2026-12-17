@@ -1,0 +1,75 @@
+import { z } from 'zod';
+
+/** The phases of a retro, in the order that the facilitator walks them. */
+export const PHASES = ['preparation', 'arrival', 'writing', 'reveal', 'discussion', 'closing'] as const;
+export type Phase = (typeof PHASES)[number];
+
+export const phaseSchema = z.enum(PHASES);
+
+export const TITLE_MAX_LENGTH = 80;
+export const SUBTITLE_MAX_LENGTH = 120;
+export const SPRINT_MAX = 999;
+
+/** Bounds of the private writing timer, in minutes. The interface offers presets and a free number inside these. */
+export const TIMER_MIN_MINUTES = 1;
+export const TIMER_MAX_MINUTES = 120;
+export const TIMER_ADD_MAX_MINUTES = 30;
+export const TIMER_PRESETS = [5, 10, 15, 20] as const;
+export const TIMER_ADD_PRESETS = [2, 5] as const;
+
+/** What a person says about their private writing. `none` takes the mark back. */
+export const READY_MARKS = ['ready', 'more'] as const;
+export type ReadyMark = (typeof READY_MARKS)[number];
+export const markSchema = z.enum([...READY_MARKS, 'none']);
+
+/** Plain text with its control characters turned into spaces and its spaces tidied up. */
+function tidy(text: string): string {
+  return text.replace(/[\p{C}\p{Zl}\p{Zp}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** A one line text of at most `max` characters, after tidying it. */
+const lineSchema = (max: number) => z.string().max(max * 4).transform(tidy).pipe(z.string().max(max));
+
+export const titleSchema = lineSchema(TITLE_MAX_LENGTH).pipe(z.string().min(1));
+/** A subtitle may be empty, which means that there is none. */
+export const subtitleSchema = lineSchema(SUBTITLE_MAX_LENGTH);
+
+export const sprintSchema = z.number().int().min(1).max(SPRINT_MAX);
+export const minutesSchema = z.number().int().min(TIMER_MIN_MINUTES).max(TIMER_MAX_MINUTES);
+export const extraMinutesSchema = z.number().int().min(1).max(TIMER_ADD_MAX_MINUTES);
+
+/** A minimal Tiptap document, which the rich text of task 6 reads without a migration. */
+export type TextDocument = {
+  type: 'doc';
+  content: { type: 'paragraph'; content?: { type: 'text'; text: string }[] }[];
+};
+
+/** Builds the document of a plain text. An empty text is an empty paragraph, because a text node may not be empty. */
+export function textDocument(text: string): TextDocument {
+  return { type: 'doc', content: [{ type: 'paragraph', ...(text === '' ? {} : { content: [{ type: 'text', text }] }) }] };
+}
+
+/** The plain text of a stored document: its text nodes, with a space between paragraphs. Anything that is not a document gives an empty text. */
+export function documentText(document: unknown): string {
+  const parts: string[] = [];
+  const walk = (node: unknown): void => {
+    if (typeof node !== 'object' || node === null) return;
+    const { type, text, content } = node as { type?: unknown; text?: unknown; content?: unknown };
+    if (type === 'text' && typeof text === 'string') parts.push(text);
+    if (Array.isArray(content)) {
+      content.forEach(walk);
+      if (type === 'paragraph') parts.push(' ');
+    }
+  };
+  walk(document);
+  return tidy(parts.join(''));
+}
+
+export function isPhase(value: string): value is Phase {
+  return (PHASES as readonly string[]).includes(value);
+}
+
+/** The phase that a move reaches, or undefined past either end. */
+export function neighbourPhase(phase: Phase, direction: 'next' | 'back'): Phase | undefined {
+  return PHASES[PHASES.indexOf(phase) + (direction === 'next' ? 1 : -1)];
+}

@@ -49,6 +49,19 @@ export function hasUnseen(entries: readonly ChangelogEntry[], seen: string | nul
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.4.0',
+    date: '2026-12-17',
+    items: [
+      'Quien facilita puede crear una retro con título, subtítulo opcional y número de sprint. La oficina sugiere el sprint que sigue al de la última retro.',
+      'Todos ven en qué fase está la retro: Preparación, Llegada, Escritura privada, Revelar y leer, Discutir ideas y escribir acciones, o Revisión de cierre.',
+      'Solo quien facilita mueve la retro de una fase a la siguiente, y si se adelantó por error puede volver a la fase anterior.',
+      'En la escritura privada, quien facilita inicia un temporizador, le suma tiempo o lo detiene. Todos ven la misma cuenta regresiva, que avisa al terminar sin cortar a nadie.',
+      'Cada persona marca "Listo" o "Necesito más tiempo". Todos ven cuántas hay de cada una, y quien facilita ve los nombres.',
+      'Si la oficina se reinicia, la retro sigue en la misma fase y con el mismo temporizador.',
+      'Quien facilita cierra la retro, con una confirmación, y después puede crear la siguiente.',
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-12-17',
     items: [

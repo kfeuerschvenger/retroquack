@@ -1,11 +1,12 @@
 import { CloseCode, Room, ServerError, validate, type AuthContext, type Client } from '@colyseus/core';
 import {
-  clientMessages, DUCK_START, DuckState, entrySchema, Floor, FLOOR_BOUNDS, MAX_PEOPLE, OBSTACLES, OfficeRoomState, PATCH_INTERVAL_MS, Person, PLAYER_START, RECONNECTION_SECONDS, REFUSAL,
-  type Character, type FacilitatorAction, type Point, type ServerMessages,
+  clientMessages, DUCK_START, DuckState, entrySchema, Floor, FLOOR_BOUNDS, MAX_PEOPLE, OBSTACLES, OfficeRoomState, PATCH_INTERVAL_MS, Person, PLAYER_START, RECONNECTION_SECONDS, REFUSAL, RetroState,
+  type Character, type FacilitatorAction, type Point, type RetroAction, type ServerMessages,
 } from '@retroquack/shared';
 import { AttemptLimiter } from './AttemptLimiter.ts';
 import { DuckBrain } from './DuckBrain.ts';
 import { MoveGuard } from './MoveGuard.ts';
+import { RetroDirector } from './RetroDirector.ts';
 import type { Storage } from './storage/Storage.ts';
 import { matchesKey } from './teamKey.ts';
 
@@ -17,6 +18,10 @@ const MESSAGES_PER_SECOND = 40;
 const EMOTE_INTERVAL_MS = 400;
 /** Shorter than the window of the wardrobe takes to open, so it never drops the change of a person. */
 const CHARACTER_INTERVAL_MS = 250;
+/** A person changes their mark by clicking, and a double click is the fastest honest use. */
+const MARK_INTERVAL_MS = 150;
+/** A client measures the clock once a minute, and a few more measures at the start cost nothing. */
+const CLOCK_INTERVAL_MS = 500;
 /** What the server sees when the network fails. A closed or reloaded page says goodbye with another code, and so does someone that the server expels. */
 const LOST_CODES: readonly number[] = [CloseCode.NO_STATUS_RECEIVED, CloseCode.ABNORMAL_CLOSURE, CloseCode.MAY_TRY_RECONNECT];
 /** The address of everybody when no header tells them apart. */
@@ -28,6 +33,8 @@ interface Guest {
   address: string;
   nextEmote: number;
   nextCharacter: number;
+  nextMark: number;
+  nextClock: number;
 }
 
 /** The shared office: who is in it, where they are, and the duck. */
@@ -66,11 +73,24 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     claimFacilitator: validate(clientMessages.claimFacilitator, (client, { key }) => void this.claimFacilitator(client, key)),
     handOverFacilitator: validate(clientMessages.handOverFacilitator, (client, { to }) => this.handOverFacilitator(client, to)),
     dropFacilitator: validate(clientMessages.dropFacilitator, (client) => this.dropFacilitator(client)),
+    createRetro: validate(clientMessages.createRetro, (client, request) => this.facilitated(client, 'create', () => this.director.create(request))),
+    moveRetro: validate(clientMessages.moveRetro, (client, { from, direction }) => this.facilitated(client, 'move', () => this.director.move(from, direction))),
+    closeRetro: validate(clientMessages.closeRetro, (client) => this.facilitated(client, 'close', () => this.director.close())),
+    startTimer: validate(clientMessages.startTimer, (client, { minutes }) => this.facilitated(client, 'timer', () => this.director.startTimer(minutes))),
+    addTime: validate(clientMessages.addTime, (client, { minutes }) => this.facilitated(client, 'timer', () => this.director.addTime(minutes))),
+    stopTimer: validate(clientMessages.stopTimer, (client) => this.facilitated(client, 'timer', () => this.director.stopTimer())),
+    markReady: validate(clientMessages.markReady, (client, { mark }) => {
+      if (this.takeTurn(client, 'nextMark', MARK_INTERVAL_MS)) this.director.mark(client.sessionId, mark);
+    }),
+    clock: validate(clientMessages.clock, (client) => {
+      if (this.takeTurn(client, 'nextClock', CLOCK_INTERVAL_MS)) client.send('clock', { now: Date.now() } satisfies ServerMessages['clock']);
+    }),
   };
 
   private readonly floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
   private readonly duck = new DuckBrain(this.floor, DUCK_START, (event) => this.announce('duck', event));
   private readonly guests = new Map<string, Guest>();
+  private director!: RetroDirector;
 
   /** Runs before a place is reserved, so a wrong key never reaches the room. */
   static override async onAuth(_token: string, options: unknown, context: AuthContext): Promise<{ address: string }> {
@@ -93,6 +113,10 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   override onCreate(): void {
     this.state.facilitator = '';
     this.state.duck = new DuckState({ ...DUCK_START });
+    this.state.retro = new RetroState({ id: '', title: '', subtitle: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0 });
+    // A retro left open by a previous run resumes in the phase and with the timer that it had.
+    this.director = new RetroDirector(this.state, OfficeRoom.storage, Date.now, () => this.publishMarks());
+    this.director.load();
     this.setSimulationInterval((elapsed) => this.tick(elapsed / 1000), TICK_MS);
   }
 
@@ -101,7 +125,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     const start = this.spawnPoint();
     const person = new Person({ name: '', look: '', ...start, online: true });
     dress(person, character);
-    this.guests.set(client.sessionId, { guard: new MoveGuard(this.floor, start, Date.now()), address: auth?.address ?? SHARED_ADDRESS, nextEmote: 0, nextCharacter: 0 });
+    this.guests.set(client.sessionId, { guard: new MoveGuard(this.floor, start, Date.now()), address: auth?.address ?? SHARED_ADDRESS, nextEmote: 0, nextCharacter: 0, nextMark: 0, nextClock: 0 });
     this.state.people.set(client.sessionId, person);
   }
 
@@ -110,6 +134,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     if (!LOST_CODES.includes(code ?? CloseCode.NO_STATUS_RECEIVED)) return;
     const person = this.state.people.get(client.sessionId);
     if (person) person.online = false;
+    this.director.recount();
     this.allowReconnection(client, RECONNECTION_SECONDS);
   }
 
@@ -118,6 +143,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     const guest = this.guests.get(client.sessionId);
     if (!person || !guest) return;
     person.online = true;
+    this.director.recount();
     // The last steps before the loss may not have arrived, so the client starts again from where everyone sees it.
     this.correct(client, guest);
   }
@@ -127,6 +153,8 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     if (this.state.facilitator === client.sessionId) this.state.facilitator = '';
     this.state.people.delete(client.sessionId);
     this.guests.delete(client.sessionId);
+    this.director.forget(client.sessionId);
+    this.director.recount();
   }
 
   /** A person takes the role when it is vacant and they know its key. Only one connection holds it at any time. */
@@ -150,6 +178,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     if (!this.state.people.has(client.sessionId)) return;
     if (this.state.facilitator !== '') return this.answer(client, 'claim', REFUSAL.taken);
     this.state.facilitator = client.sessionId;
+    this.publishMarks();
     this.answer(client, 'claim');
   }
 
@@ -160,13 +189,33 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     if (to === client.sessionId) return this.answer(client, 'handOver', REFUSAL.invalid);
     if (!person?.online) return this.answer(client, 'handOver', REFUSAL.absent);
     this.state.facilitator = to;
+    this.publishMarks();
     this.answer(client, 'handOver');
   }
 
   private dropFacilitator(client: Client): void {
     if (this.state.facilitator !== client.sessionId) return this.answer(client, 'drop', REFUSAL.notFacilitator);
     this.state.facilitator = '';
+    this.publishMarks();
     this.answer(client, 'drop');
+  }
+
+  /**
+   * Tells each connection its own mark, and the facilitator the names behind the counts. Nobody else is ever sent the names, so the shared state holds only the counts.
+   */
+  private publishMarks(): void {
+    const who = this.director.whoMarked();
+    for (const client of this.clients) {
+      const update: ServerMessages['marks'] = { mine: this.director.markOf(client.sessionId) };
+      if (client.sessionId === this.state.facilitator) Object.assign(update, who);
+      client.send('marks', update);
+    }
+  }
+
+  /** Runs a request about the retro for the facilitator, and refuses it for anybody else. */
+  private facilitated(client: Client, action: RetroAction, run: () => number | undefined): void {
+    const code = this.state.facilitator === client.sessionId ? run() : REFUSAL.notFacilitator;
+    client.send('retroAnswer', code === undefined ? { action, ok: true } : { action, ok: false, code });
   }
 
   private answer(client: Client, action: FacilitatorAction, code?: number): void {
@@ -202,7 +251,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   }
 
   /** Whether enough time has passed since the last action of this kind. */
-  private takeTurn(client: Client, action: 'nextEmote' | 'nextCharacter', interval: number): boolean {
+  private takeTurn(client: Client, action: 'nextEmote' | 'nextCharacter' | 'nextMark' | 'nextClock', interval: number): boolean {
     const guest = this.guests.get(client.sessionId);
     const now = Date.now();
     if (!guest || now < guest[action]) return false;

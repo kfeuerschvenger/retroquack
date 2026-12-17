@@ -20,4 +20,13 @@ export const MIGRATIONS: readonly Migration[] = [
       ) STRICT;
     `,
   },
+  {
+    version: 2,
+    name: 'retro sprint, timer and a single open retro',
+    sql: `
+      ALTER TABLE retro ADD COLUMN sprint INTEGER CHECK (sprint IS NULL OR sprint > 0);
+      ALTER TABLE retro ADD COLUMN timer_ends_at INTEGER;
+      CREATE UNIQUE INDEX one_open_retro ON retro ((1)) WHERE closed_at IS NULL;
+    `,
+  },
 ];

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { lookSchema } from './look.ts';
+import { extraMinutesSchema, markSchema, minutesSchema, phaseSchema, sprintSchema, subtitleSchema, titleSchema } from './retro.ts';
 
 export const ROOM_NAME = 'office';
 export const MAX_PEOPLE = 25;
@@ -15,7 +16,7 @@ export const PATCH_INTERVAL_MS = 66;
 export const RECONNECTION_SECONDS = 45;
 
 /** Error codes that the server gives when it refuses an entry or a request. They are also the HTTP status that an answer would have. The client uses `unavailable` itself when no answer arrives. */
-export const REFUSAL = { wrongKey: 401, tooManyAttempts: 429, invalid: 400, notFacilitator: 403, absent: 404, taken: 409, unavailable: 503 } as const;
+export const REFUSAL = { wrongKey: 401, tooManyAttempts: 429, invalid: 400, notFacilitator: 403, absent: 404, taken: 409, conflict: 409, unavailable: 503 } as const;
 
 /** Control, space and invisible characters, except the two that join emoji. The braille blank counts as a symbol, so it is listed by its code. */
 const BLANK = /(?:(?!\u200D|\uFE0F)[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800])+/gu;
@@ -49,12 +50,31 @@ export const clientMessages = {
   handOverFacilitator: z.strictObject({ to: z.string().min(1).max(64) }),
   /** The facilitator leaves the role vacant. */
   dropFacilitator: z.strictObject({}),
+  /** The facilitator opens a retro. The sprint is the one after the last retro when it is left out. */
+  createRetro: z.strictObject({ title: titleSchema, subtitle: subtitleSchema.optional(), sprint: sprintSchema.optional() }),
+  /** The facilitator moves one phase forward or back. `from` is the phase that they see, so a repeated click never moves twice. */
+  moveRetro: z.strictObject({ from: phaseSchema, direction: z.enum(['next', 'back']) }),
+  /** The facilitator closes the retro, which is possible in the last phase only. */
+  closeRetro: z.strictObject({}),
+  /** The facilitator starts the timer of private writing. */
+  startTimer: z.strictObject({ minutes: minutesSchema }),
+  addTime: z.strictObject({ minutes: extraMinutesSchema }),
+  stopTimer: z.strictObject({}),
+  /** Anyone says whether they are done with their private writing. */
+  markReady: z.strictObject({ mark: markSchema }),
+  /** Asks for the clock of the server, so that a countdown can be drawn from it. */
+  clock: z.strictObject({}),
 };
 
 export type FacilitatorAction = 'claim' | 'handOver' | 'drop';
 
 /** What the server tells the person who asked for something about the role. A refusal carries the code of REFUSAL. */
 export type FacilitatorAnswer = { action: FacilitatorAction; ok: true } | { action: FacilitatorAction; ok: false; code: number };
+
+export type RetroAction = 'create' | 'move' | 'close' | 'timer';
+
+/** What the server tells the facilitator about a request on the retro. A refusal carries the code of REFUSAL. */
+export type RetroAnswer = { action: RetroAction; ok: true } | { action: RetroAction; ok: false; code: number };
 
 /** Messages from the room to its clients. */
 export interface ServerMessages {
@@ -63,6 +83,18 @@ export interface ServerMessages {
   emote: { id: string; emote: Emote };
   duck: DuckEvent;
   facilitatorAnswer: FacilitatorAnswer;
+  retroAnswer: RetroAnswer;
+  /** The time of the server, in milliseconds since the epoch. */
+  clock: { now: number };
+  marks: MarksUpdate;
+}
+
+/** What the server says about the marks of private writing to one person. `ready` and `more` hold session ids, and only the facilitator receives them. */
+export interface MarksUpdate {
+  /** The mark of the person who receives the message. */
+  mine: 'ready' | 'more' | null;
+  ready?: string[];
+  more?: string[];
 }
 
 export interface DuckEvent {
