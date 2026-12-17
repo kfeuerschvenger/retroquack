@@ -13,3 +13,4 @@ tools/pixelart/.cache/
 coverage/
 *.tsbuildinfo
 .atl/
+docs/private/
