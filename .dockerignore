@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+**/*.test.ts
+**/*.test.tsx
+.git
+.venv
+.env
+.env.*
+.no-telemetry
+docs
+tools
+handoff.md
+data
