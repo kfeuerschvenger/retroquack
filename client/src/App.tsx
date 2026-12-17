@@ -1,16 +1,19 @@
-import type { Character, Emote } from '@retroquack/shared';
+import { CHANGELOG, type Character, type Emote } from '@retroquack/shared';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { OBJECT_IDS, OfficeBridge, type ObjectId } from './bridge/officeBridge.ts';
 import { EntryScreen } from './editor/EntryScreen.tsx';
 import { WardrobeWindow } from './editor/WardrobeWindow.tsx';
+import { useAppVersion } from './net/appVersion.ts';
 import { recallEntry, rememberEntry, type Entry } from './net/remembered.ts';
 import { enterOffice, type OfficeSession, type Problem } from './net/session.ts';
 import { Office } from './office/Office.tsx';
 import { ArchiveFolder } from './ui/ArchiveFolder.tsx';
 import { EmoteBar } from './ui/EmoteBar.tsx';
 import { es } from './ui/es.ts';
+import { NewsBoard } from './ui/NewsBoard.tsx';
 import { ObjectLabel } from './ui/ObjectLabel.tsx';
+import { useNews } from './ui/useNews.ts';
 
 /** The entry screen, and then the office. */
 export function App() {
@@ -53,8 +56,19 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
   const hasMoved = useSyncExternalStore(bridge.subscribe, () => bridge.getState().hasMoved);
   const { online, ended } = useSyncExternalStore(session.subscribe, session.getConnection);
   const [open, setOpen] = useState<ObjectId | null>(null);
+  const version = useAppVersion();
+  const news = useNews();
+  const { unseen, markSeen } = news;
 
-  useEffect(() => bridge.on('open', setOpen), [bridge]);
+  useEffect(
+    () =>
+      bridge.on('open', (id) => {
+        setOpen(id);
+        if (id === 'news') markSeen();
+      }),
+    [bridge, markSeen],
+  );
+  useEffect(() => bridge.update({ newsUnseen: unseen }), [bridge, unseen]);
   useEffect(() => bridge.lockInput(open !== null), [bridge, open]);
   useEffect(() => {
     if (ended) onLost();
@@ -74,6 +88,7 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
       {OBJECT_IDS.map((id) => (
         <ObjectLabel key={id} bridge={bridge} id={id} />
       ))}
+      {version && <p className="version">{es.appVersion(version)}</p>}
       <a className="credits" href="/creditos.html" target="_blank" rel="noreferrer">
         {es.credits}
       </a>
@@ -89,6 +104,7 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
         {!online && !ended && es.connection.reconnecting}
       </p>
       <ArchiveFolder open={open === 'cabinet'} cabinet={bridge.getState().objects.cabinet} onClose={close} onFiled={() => bridge.emit('filed', 'cabinet')} />
+      <NewsBoard open={open === 'news'} news={bridge.getState().objects.news} entries={CHANGELOG} since={news.since} onClose={close} onFiled={() => bridge.emit('filed', 'news')} />
       <WardrobeWindow
         open={open === 'wardrobe'}
         wardrobe={bridge.getState().objects.wardrobe}

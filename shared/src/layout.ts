@@ -20,6 +20,9 @@ export const CABINET_SPOT: Point = { x: 580, y: 146 };
 export const WARDROBE: Point = { x: 224, y: 128 };
 export const WARDROBE_SPOT: Point = { x: 224, y: 146 };
 
+export const NEWS: Point = { x: 760, y: 342 };
+export const NEWS_SPOT: Point = { x: 760, y: 396 };
+
 export const WALL_PROPS: readonly Prop[] = [
   { sprite: 'window', x: 130, y: 74 },
   { sprite: 'board', x: 420, y: 80 },
@@ -52,9 +55,9 @@ export const PROPS: readonly Prop[] = [
   { sprite: 'papers', x: 124, y: 482, lift: 42 },
   { sprite: 'mug', x: 180, y: 480, lift: 43 },
   { sprite: 'meeting-table', x: 760, y: 380, shadow: 170 },
-  { sprite: 'papers', x: 710, y: 332, lift: 50 },
-  { sprite: 'papers', x: 806, y: 340, lift: 50 },
-  { sprite: 'mug', x: 754, y: 330, lift: 52 },
+  { sprite: 'papers', x: 706, y: 334, lift: 50 },
+  { sprite: 'papers', x: 812, y: 344, lift: 50 },
+  { sprite: 'mug', x: 832, y: 326, lift: 56 },
   { sprite: 'plant', x: 30, y: 622, shadow: 34 },
   { sprite: 'plant', x: 926, y: 622, shadow: 34 },
   { sprite: 'bin', x: 244, y: 516, shadow: 26 },

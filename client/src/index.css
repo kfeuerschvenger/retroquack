@@ -47,6 +47,13 @@ body {
     box-shadow: 2px 3px 0 rgb(39 25 32 / 0.35);
   }
 
+  .version {
+    @apply pointer-events-none absolute bottom-2 left-3 px-1 text-sm;
+    color: var(--paper);
+    opacity: 0.7;
+    text-shadow: 0 1px 2px var(--ink), 0 0 4px var(--ink);
+  }
+
   .credits {
     @apply absolute right-3 bottom-2 px-1 text-sm underline;
     color: var(--paper);
@@ -196,7 +203,8 @@ body {
   }
 
   .entry-card,
-  .wardrobe-card {
+  .wardrobe-card,
+  .news-card {
     background: var(--paper);
     border: 2px solid var(--ink);
   }
@@ -204,6 +212,19 @@ body {
   .entry-card {
     @apply m-auto w-full max-w-245 p-6;
     box-shadow: 0 6px 0 var(--ink), 0 18px 40px rgb(39 25 32 / 0.45);
+  }
+
+  .news-card {
+    @apply overflow-y-auto p-6;
+    /* A fixed ceiling, so a long changelog scrolls inside a window of steady size instead of growing to the edge of the screen. */
+    max-height: min(36rem, calc(100vh - 110px));
+    box-shadow: 0 18px 40px rgb(39 25 32 / 0.45);
+  }
+
+  .news-new {
+    @apply px-2 text-xs font-semibold uppercase;
+    color: var(--paper);
+    background: #9c2a35;
   }
 
   .wardrobe-card {

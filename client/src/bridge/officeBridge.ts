@@ -7,7 +7,7 @@ export interface ScreenRect {
 }
 
 /** The objects of the office that open a window. */
-export const OBJECT_IDS = ['cabinet', 'wardrobe'] as const;
+export const OBJECT_IDS = ['cabinet', 'wardrobe', 'news'] as const;
 export type ObjectId = (typeof OBJECT_IDS)[number];
 
 /** The object that can be used right now, with the Enter key or only with the pointer. */
@@ -23,6 +23,8 @@ export interface OfficeState {
   highlight: Highlight | null;
   /** Whether the player has moved at least once. */
   hasMoved: boolean;
+  /** Whether there is a version of the changelog that this browser has not been shown. It marks the news board. */
+  newsUnseen: boolean;
 }
 
 /** Messages that happen once, with their payload. */
@@ -43,7 +45,7 @@ type Listener<T> = (payload: T) => void;
 export class OfficeBridge {
   /** While true, the office ignores movement and clicks because a window is open. */
   private locked = false;
-  private state: OfficeState = { objects: {}, highlight: null, hasMoved: false };
+  private state: OfficeState = { objects: {}, highlight: null, hasMoved: false, newsUnseen: false };
   private readonly stateListeners = new Set<() => void>();
   private readonly eventListeners = new Map<keyof OfficeEvents, Set<Listener<never>>>();
 

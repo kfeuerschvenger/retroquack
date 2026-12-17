@@ -5,6 +5,7 @@ export const es = {
   objects: {
     cabinet: { name: 'Archivo', action: 'Ver retros anteriores' },
     wardrobe: { name: 'Ropero', action: 'Cambiar de personaje' },
+    news: { name: 'Novedades', action: 'Ver qué hay de nuevo' },
     key: 'Enter',
     pointer: 'Clic',
   },
@@ -43,7 +44,15 @@ export const es = {
     save: 'Guardar cambios',
     cancel: 'Cerrar sin guardar',
   },
+  news: {
+    title: 'Novedades',
+    description: 'Lista de versiones de la aplicación, con lo que trajo cada una. Las más nuevas van primero.',
+    version: (version: string) => `Versión ${version}`,
+    fresh: 'Nuevo',
+    close: 'Cerrar',
+  },
   credits: 'Créditos',
+  appVersion: (version: string) => `v${version}`,
   duck: { quack: '¡Cuac!' },
   folder: {
     archive: 'Archivo de retros',
