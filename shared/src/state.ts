@@ -17,6 +17,8 @@ export type Person = SchemaType<typeof Person>;
 export const DuckState = schema({ x: t.uint16(), y: t.uint16() }, 'DuckState');
 export type DuckState = SchemaType<typeof DuckState>;
 
-/** Everything that all the browsers share. */
-export const OfficeRoomState = schema({ people: t.map(Person), duck: t.ref(DuckState) }, 'OfficeRoomState');
+/**
+ * Everything that all the browsers share. `facilitator` is the session id of the person who holds the role, or an empty text while it is vacant. It names a connection, never an identity, and it is cleared when that connection ends.
+ */
+export const OfficeRoomState = schema({ people: t.map(Person), duck: t.ref(DuckState), facilitator: t.string() }, 'OfficeRoomState');
 export type OfficeRoomState = SchemaType<typeof OfficeRoomState>;

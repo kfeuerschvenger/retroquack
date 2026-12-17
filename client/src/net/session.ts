@@ -1,5 +1,5 @@
 import { Client, type Room } from '@colyseus/sdk';
-import { OfficeRoomState, REFUSAL, ROOM_NAME, type Character, type Emote, type Point, type ServerMessages } from '@retroquack/shared';
+import { OfficeRoomState, REFUSAL, ROOM_NAME, type Character, type Emote, type FacilitatorAnswer, type Point, type ServerMessages } from '@retroquack/shared';
 
 /** Why someone could not enter, or had to leave. */
 export type Problem = 'wrongKey' | 'tooManyAttempts' | 'invalid' | 'full' | 'unreachable' | 'lost';
@@ -21,6 +21,8 @@ export interface Connection {
 
 type OfficeRoom = Room<unknown, OfficeRoomState>;
 
+const ANSWER_TIMEOUT_MS = 10_000;
+
 /** The place of this browser in the shared office. */
 export class OfficeSession {
   readonly id: string;
@@ -34,7 +36,7 @@ export class OfficeSession {
     // The library reconnects only after a few seconds of good connection, which would expel someone who loses the network right after entering.
     room.reconnection.minUptime = 0;
     // Messages can arrive while the office is still loading, and they mean nothing until it is there.
-    for (const type of ['correct', 'emote', 'duck'] satisfies (keyof ServerMessages)[]) room.onMessage(type, () => {});
+    for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer'] satisfies (keyof ServerMessages)[]) room.onMessage(type, () => {});
     room.onDrop(() => this.change({ online: false }));
     room.onReconnect(() => this.change({ online: true }));
     room.onLeave(() => this.change({ online: false, ended: true }));
@@ -77,8 +79,41 @@ export class OfficeSession {
     this.room.send('pokeDuck', {});
   }
 
+  /** The session id of whoever holds the role of facilitator, or an empty text while it is vacant. */
+  get facilitator(): string {
+    return this.state.facilitator ?? '';
+  }
+
+  claimFacilitator(key: string): Promise<FacilitatorAnswer> {
+    return this.askAboutRole('claim', () => this.room.send('claimFacilitator', { key }));
+  }
+
+  handOverFacilitator(to: string): Promise<FacilitatorAnswer> {
+    return this.askAboutRole('handOver', () => this.room.send('handOverFacilitator', { to }));
+  }
+
+  dropFacilitator(): Promise<FacilitatorAnswer> {
+    return this.askAboutRole('drop', () => this.room.send('dropFacilitator', {}));
+  }
+
   leave(): void {
     void this.room.leave();
+  }
+
+  /** Sends a request about the role and waits for its answer. Without one in time, the answer is that the server is not available. */
+  private askAboutRole(action: FacilitatorAnswer['action'], send: () => void): Promise<FacilitatorAnswer> {
+    return new Promise((resolve) => {
+      const finish = (answer: FacilitatorAnswer) => {
+        clearTimeout(timer);
+        stop();
+        resolve(answer);
+      };
+      const stop = this.room.onMessage('facilitatorAnswer', (answer: FacilitatorAnswer) => {
+        if (answer.action === action) finish(answer);
+      });
+      const timer = setTimeout(() => finish({ action, ok: false, code: REFUSAL.unavailable }), ANSWER_TIMEOUT_MS);
+      send();
+    });
   }
 
   private change(next: Partial<Connection>): void {

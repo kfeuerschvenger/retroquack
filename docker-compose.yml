@@ -6,8 +6,13 @@ services:
     environment:
       # Required: the server refuses to start without it. Create it with `npm run hash-key --workspace server` and put it in the untracked .env file next to this one.
       TEAM_KEY_HASH: ${TEAM_KEY_HASH:?Set TEAM_KEY_HASH in .env}
+      # Required too. Create it with `npm run hash-facilitator-key --workspace server`. It should differ from the team key, or everybody could facilitate.
+      FACILITATOR_KEY_HASH: ${FACILITATOR_KEY_HASH:?Set FACILITATOR_KEY_HASH in .env}
       # nginx-proxy-manager overwrites X-Real-IP with the address of the visitor, so a client cannot forge it.
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-x-real-ip}
+    volumes:
+      # The database, and later the images. A named volume survives `docker compose up -d --build` and the removal of the container.
+      - retroquack-data:/app/data
     expose:
       - "2567"
     networks:
@@ -15,6 +20,9 @@ services:
         # Hostname for the proxy host in nginx-proxy-manager.
         aliases:
           - retroquack
+
+volumes:
+  retroquack-data:
 
 networks:
   # Join the existing nginx-proxy-manager network. The port is not published on the host, so every visitor comes through the proxy.

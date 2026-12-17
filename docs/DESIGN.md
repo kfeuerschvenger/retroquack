@@ -242,6 +242,8 @@ There are no accounts. A team key lets people in and is asked once per browser. 
 
 One ARM64 image runs on a Raspberry Pi with Ubuntu Server, Docker and an M.2 SSD, at `retroquack.feuerschvenger.com`. The container publishes no ports and joins the Docker network of the existing reverse proxy, which has to allow WebSocket upgrades.
 
+The database and the image files live in a named Docker volume, so a redeploy never loses them. The facilitator role is held by a connection and cleared when it ends, so it is not part of the stored data.
+
 Every stable step is redeployed, so the Raspberry Pi always runs the latest stable version. The commands are in [DEPLOY.md](DEPLOY.md).
 
 The public demo is a separate deployment on a different host, with invented data that resets itself. It never shares storage with the team's instance.

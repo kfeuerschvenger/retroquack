@@ -5,11 +5,13 @@ import { OBJECT_IDS, OfficeBridge, type ObjectId } from './bridge/officeBridge.t
 import { EntryScreen } from './editor/EntryScreen.tsx';
 import { WardrobeWindow } from './editor/WardrobeWindow.tsx';
 import { useAppVersion } from './net/appVersion.ts';
+import { useRoster } from './net/useRoster.ts';
 import { recallEntry, rememberEntry, type Entry } from './net/remembered.ts';
 import { enterOffice, type OfficeSession, type Problem } from './net/session.ts';
 import { Office } from './office/Office.tsx';
 import { ArchiveFolder } from './ui/ArchiveFolder.tsx';
 import { EmoteBar } from './ui/EmoteBar.tsx';
+import { FacilitatorControl } from './ui/FacilitatorControl.tsx';
 import { es } from './ui/es.ts';
 import { NewsBoard } from './ui/NewsBoard.tsx';
 import { ObjectLabel } from './ui/ObjectLabel.tsx';
@@ -56,6 +58,8 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
   const hasMoved = useSyncExternalStore(bridge.subscribe, () => bridge.getState().hasMoved);
   const { online, ended } = useSyncExternalStore(session.subscribe, session.getConnection);
   const [open, setOpen] = useState<ObjectId | null>(null);
+  const [facilitating, setFacilitating] = useState(false);
+  const roster = useRoster(session);
   const version = useAppVersion();
   const news = useNews();
   const { unseen, markSeen } = news;
@@ -69,7 +73,7 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
     [bridge, markSeen],
   );
   useEffect(() => bridge.update({ newsUnseen: unseen }), [bridge, unseen]);
-  useEffect(() => bridge.lockInput(open !== null), [bridge, open]);
+  useEffect(() => bridge.lockInput(open !== null || facilitating), [bridge, open, facilitating]);
   useEffect(() => {
     if (ended) onLost();
   }, [ended, onLost]);
@@ -92,6 +96,14 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
       <a className="credits" href="/creditos.html" target="_blank" rel="noreferrer">
         {es.credits}
       </a>
+      <FacilitatorControl
+        roster={roster}
+        myId={session.id}
+        onClaim={(key) => session.claimFacilitator(key)}
+        onHandOver={(to) => session.handOverFacilitator(to)}
+        onDrop={() => session.dropFacilitator()}
+        onBusy={setFacilitating}
+      />
       {ready && <EmoteBar bridge={bridge} onEmote={emote} />}
       <AnimatePresence>
         {ready && !hasMoved && (

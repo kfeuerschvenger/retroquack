@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OfficeBridge } from '../bridge/officeBridge.ts';
 import { ArchiveFolder } from './ArchiveFolder.tsx';
 import { EmoteBar } from './EmoteBar.tsx';
+import { FacilitatorControl } from './FacilitatorControl.tsx';
 import { es } from './es.ts';
 import { NewsBoard } from './NewsBoard.tsx';
 import { useNews } from './useNews.ts';
@@ -177,5 +178,69 @@ describe('useNews', () => {
     expect(result.current.unseen).toBe(true);
     act(() => result.current.markSeen());
     expect(result.current.since).toBe('0.1.0');
+  });
+});
+
+describe('FacilitatorControl', () => {
+  const people = [
+    { id: 'a', name: 'Ana', online: true },
+    { id: 'b', name: 'Luis', online: true },
+    { id: 'c', name: 'Eva', online: false },
+  ];
+  const ok = { action: 'claim', ok: true } as const;
+  const handlers = () => ({ onClaim: vi.fn(async () => ok), onHandOver: vi.fn(async () => ({ action: 'handOver', ok: true }) as const), onDrop: vi.fn(async () => ({ action: 'drop', ok: true }) as const), onBusy: vi.fn() });
+
+  it('offers the role while it is vacant, and asks for the key in a dialog', async () => {
+    const props = handlers();
+    render(<FacilitatorControl roster={{ facilitator: '', people }} myId="a" {...props} />);
+    await userEvent.click(screen.getByRole('button', { name: es.facilitator.claim }));
+    expect(props.onBusy).toHaveBeenLastCalledWith(true);
+    await userEvent.type(screen.getByLabelText(es.facilitator.key), 'capitan{Enter}');
+    expect(props.onClaim).toHaveBeenCalledWith('capitan');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(props.onBusy).toHaveBeenLastCalledWith(false);
+  });
+
+  it('keeps the dialog open and explains a refused key', async () => {
+    const props = { ...handlers(), onClaim: vi.fn(async () => ({ action: 'claim', ok: false, code: 401 }) as const) };
+    render(<FacilitatorControl roster={{ facilitator: '', people }} myId="a" {...props} />);
+    await userEvent.click(screen.getByRole('button', { name: es.facilitator.claim }));
+    await userEvent.type(screen.getByLabelText(es.facilitator.key), 'ganso{Enter}');
+    expect((await screen.findByRole('alert')).textContent).toBe(es.facilitator.problems.wrongKey);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('does not ask for the key when it is empty', async () => {
+    const props = handlers();
+    render(<FacilitatorControl roster={{ facilitator: '', people }} myId="a" {...props} />);
+    await userEvent.click(screen.getByRole('button', { name: es.facilitator.claim }));
+    await userEvent.click(screen.getByRole('button', { name: es.facilitator.submit }));
+    expect(props.onClaim).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe(es.facilitator.problems.noKey);
+  });
+
+  it('shows who facilitates to everybody else, with nothing to press', () => {
+    render(<FacilitatorControl roster={{ facilitator: 'b', people }} myId="a" {...handlers()} />);
+    expect(screen.getByRole('status').textContent).toBe(es.facilitator.current('Luis'));
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('lets the facilitator pass the role to someone who is present, and not to someone who is not', async () => {
+    const props = handlers();
+    render(<FacilitatorControl roster={{ facilitator: 'a', people }} myId="a" {...props} />);
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(es.facilitator.you) }));
+    expect(screen.getByRole('button', { name: 'Luis' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Eva' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ana' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Luis' }));
+    expect(props.onHandOver).toHaveBeenCalledWith('b');
+  });
+
+  it('lets the facilitator drop the role', async () => {
+    const props = handlers();
+    render(<FacilitatorControl roster={{ facilitator: 'a', people }} myId="a" {...props} />);
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(es.facilitator.you) }));
+    await userEvent.click(screen.getByRole('button', { name: es.facilitator.drop }));
+    expect(props.onDrop).toHaveBeenCalledOnce();
   });
 });

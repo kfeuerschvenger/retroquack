@@ -49,6 +49,15 @@ export function hasUnseen(entries: readonly ChangelogEntry[], seen: string | nul
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.3.0',
+    date: '2026-12-17',
+    items: [
+      'Ahora una persona puede tomar el rol de quien facilita con su clave, y todos ven con una estrella quién lo tiene.',
+      'Quien facilita puede pasar el rol a otra persona de la oficina o soltarlo para que otra lo tome.',
+      'Si quien facilita se va de la oficina, el rol queda libre.',
+    ],
+  },
+  {
     version: '0.2.0',
     date: '2026-12-17',
     items: [

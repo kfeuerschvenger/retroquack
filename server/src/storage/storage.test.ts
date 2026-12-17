@@ -1,0 +1,123 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { afterEach, describe, expect, it } from 'vitest';
+import { dataDir, databasePath } from './dataDir.ts';
+import { currentVersion, migrate } from './migrate.ts';
+import { MIGRATIONS, type Migration } from './migrations.ts';
+import { openStorage } from './Storage.ts';
+
+const folders: string[] = [];
+const tempFolder = () => {
+  const folder = mkdtempSync(join(tmpdir(), 'retroquack-test-'));
+  folders.push(folder);
+  return folder;
+};
+afterEach(() => {
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
+
+const step = (version: number, sql = `CREATE TABLE t${version} (id INTEGER)`): Migration => ({ version, name: `step ${version}`, sql });
+const recorded = (db: DatabaseSync) => (db.prepare('SELECT version FROM schema_version ORDER BY version').all() as { version: number }[]).map(({ version }) => version);
+
+describe('migrate', () => {
+  it('brings a fresh database to the last version, in order', () => {
+    const db = new DatabaseSync(':memory:');
+    expect(currentVersion(db)).toBe(0);
+    expect(migrate(db, [step(1), step(2), step(3)])).toEqual([1, 2, 3]);
+    expect(recorded(db)).toEqual([1, 2, 3]);
+    expect(currentVersion(db)).toBe(3);
+  });
+
+  it('runs each step once, and only the new ones on a database that already has some', () => {
+    const db = new DatabaseSync(':memory:');
+    migrate(db, [step(1), step(2)]);
+    expect(migrate(db, [step(1), step(2)])).toEqual([]);
+    expect(migrate(db, [step(1), step(2), step(3)])).toEqual([3]);
+    expect(recorded(db)).toEqual([1, 2, 3]);
+  });
+
+  it('undoes a step that fails, and keeps the ones before it', () => {
+    const db = new DatabaseSync(':memory:');
+    const broken = step(2, 'CREATE TABLE half (id INTEGER); THIS IS NOT SQL');
+    expect(() => migrate(db, [step(1), broken])).toThrow(/Migration 2/);
+    expect(currentVersion(db)).toBe(1);
+    expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'half'").get()).toBeUndefined();
+    expect(migrate(db, [step(1), step(2)])).toEqual([2]);
+  });
+
+  it('refuses steps with gaps or out of order', () => {
+    const db = new DatabaseSync(':memory:');
+    expect(() => migrate(db, [step(1), step(3)])).toThrow(/without gaps/);
+    expect(() => migrate(db, [step(2), step(1)])).toThrow(/without gaps/);
+  });
+
+  it('refuses a database that is newer than the server', () => {
+    const db = new DatabaseSync(':memory:');
+    migrate(db, [step(1), step(2)]);
+    expect(() => migrate(db, [step(1)])).toThrow(/newer/);
+  });
+
+  it('has real migrations numbered from 1, which build the retro table', () => {
+    const db = new DatabaseSync(':memory:');
+    expect(migrate(db)).toEqual(MIGRATIONS.map(({ version }) => version));
+    const columns = (db.prepare('PRAGMA table_info(retro)').all() as { name: string }[]).map(({ name }) => name);
+    expect(columns).toEqual(['id', 'title', 'subtitle', 'phase', 'closed_at', 'created_at']);
+  });
+});
+
+describe('the storage', () => {
+  it('keeps a retro with its title, subtitle and defaults', () => {
+    const storage = openStorage(':memory:');
+    const retro = storage.retros.create({ title: { type: 'doc', text: 'Sprint 42' }, subtitle: 'El estanque' });
+    expect(retro).toMatchObject({ title: { type: 'doc', text: 'Sprint 42' }, subtitle: 'El estanque', phase: 'preparation', closedAt: null });
+    expect(retro.createdAt).toMatch(/^\d{4}-\d\d-\d\dT/);
+    expect(storage.retros.find(retro.id)).toEqual(retro);
+    expect(storage.retros.find('missing')).toBeUndefined();
+    expect(storage.retros.create({ title: 'Sprint 43' }).subtitle).toBeNull();
+    expect(storage.retros.list().map(({ title }) => title)).toEqual(['Sprint 43', { type: 'doc', text: 'Sprint 42' }]);
+    storage.close();
+  });
+
+  it('keeps what it wrote after the file is closed and opened again, and migrates only once', () => {
+    const path = databasePath(join(tempFolder(), 'nested', 'data'));
+    const first = openStorage(path);
+    const { id } = first.retros.create({ title: 'Sprint 42' });
+    first.close();
+
+    const second = openStorage(path);
+    expect(second.retros.find(id)).toMatchObject({ id, title: 'Sprint 42' });
+    second.close();
+
+    const db = new DatabaseSync(path);
+    expect(recorded(db)).toEqual(MIGRATIONS.map(({ version }) => version));
+    db.close();
+  });
+
+  it('upgrades a database that an older server left at an earlier version', () => {
+    const path = join(tempFolder(), 'old.db');
+    const old = new DatabaseSync(path);
+    migrate(old, MIGRATIONS.slice(0, 1));
+    old.prepare("INSERT INTO retro (id, title) VALUES ('kept', '\"Sprint 1\"')").run();
+    old.close();
+    const storage = openStorage(path);
+    expect(storage.retros.find('kept')?.title).toBe('Sprint 1');
+    storage.close();
+  });
+
+  it('refuses a title that is not JSON at the database itself', () => {
+    const db = new DatabaseSync(':memory:');
+    migrate(db);
+    expect(() => db.prepare("INSERT INTO retro (id, title) VALUES ('x', 'not json')").run()).toThrow();
+  });
+});
+
+describe('the data folder', () => {
+  it('is DATA_DIR when it is set, and the data folder of the repository when it is not', () => {
+    expect(dataDir({ DATA_DIR: '/srv/quack' })).toMatch(/quack$/);
+    expect(dataDir({ DATA_DIR: '  ' }).replaceAll('\\', '/')).toMatch(/\/data$/);
+    expect(dataDir({}).replaceAll('\\', '/')).toMatch(/retroquack\/data$/);
+    expect(databasePath('/srv/quack').replaceAll('\\', '/')).toBe('/srv/quack/retroquack.db');
+  });
+});

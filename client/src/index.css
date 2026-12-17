@@ -159,6 +159,46 @@ body {
     background: #fff09a;
   }
 
+  .facilitator {
+    @apply absolute top-3 right-3;
+  }
+
+  .facilitator-button,
+  .facilitator-status {
+    @apply px-3 py-1 text-sm font-semibold;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  .facilitator-button {
+    @apply cursor-pointer;
+  }
+
+  .facilitator-button:hover,
+  .small-button:hover,
+  .person-button:hover {
+    background: #fff09a;
+  }
+
+  .small-card {
+    @apply fixed top-1/2 left-1/2 w-[min(26rem,calc(100vw-3rem))] -translate-x-1/2 -translate-y-1/2 p-6;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 0 18px 40px rgb(39 25 32 / 0.45);
+  }
+
+  .small-button {
+    @apply cursor-pointer px-4 py-2 text-sm font-semibold;
+    border: 2px solid var(--ink);
+  }
+
+  .person-button {
+    @apply w-full cursor-pointer px-3 py-1.5 text-left text-lg;
+    background: white;
+    border: 2px solid #cdd6e2;
+  }
+
   .emote-bar {
     @apply absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1 p-1;
     background: var(--paper);
