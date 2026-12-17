@@ -63,7 +63,7 @@ describe('migrate', () => {
     const db = new DatabaseSync(':memory:');
     expect(migrate(db)).toEqual(MIGRATIONS.map(({ version }) => version));
     const columns = (db.prepare('PRAGMA table_info(retro)').all() as { name: string }[]).map(({ name }) => name);
-    expect(columns).toEqual(['id', 'title', 'subtitle', 'phase', 'closed_at', 'created_at']);
+    expect(columns).toEqual(['id', 'title', 'subtitle', 'phase', 'closed_at', 'created_at', 'sprint', 'timer_ends_at']);
   });
 });
 
@@ -75,6 +75,7 @@ describe('the storage', () => {
     expect(retro.createdAt).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(storage.retros.find(retro.id)).toEqual(retro);
     expect(storage.retros.find('missing')).toBeUndefined();
+    storage.retros.close(retro.id);
     expect(storage.retros.create({ title: 'Sprint 43' }).subtitle).toBeNull();
     expect(storage.retros.list().map(({ title }) => title)).toEqual(['Sprint 43', { type: 'doc', text: 'Sprint 42' }]);
     storage.close();
@@ -110,6 +111,52 @@ describe('the storage', () => {
     const db = new DatabaseSync(':memory:');
     migrate(db);
     expect(() => db.prepare("INSERT INTO retro (id, title) VALUES ('x', 'not json')").run()).toThrow();
+  });
+});
+
+describe('the lifecycle of a retro in the storage', () => {
+  it('suggests the sprint after the most recent retro that has one', () => {
+    const { retros } = openStorage(':memory:');
+    expect(retros.nextSprint()).toBe(1);
+    retros.close(retros.create({ title: 'a', sprint: 41 }).id);
+    expect(retros.nextSprint()).toBe(42);
+    retros.close(retros.create({ title: 'b' }).id);
+    expect(retros.nextSprint()).toBe(42);
+    retros.close(retros.create({ title: 'c', sprint: 7 }).id);
+    expect(retros.nextSprint()).toBe(8);
+  });
+
+  it('allows one open retro only, and finds it', () => {
+    const { retros } = openStorage(':memory:');
+    expect(retros.open()).toBeUndefined();
+    const first = retros.create({ title: 'a' });
+    expect(retros.open()?.id).toBe(first.id);
+    expect(() => retros.create({ title: 'b' })).toThrow();
+    retros.close(first.id);
+    expect(retros.open()).toBeUndefined();
+    expect(retros.create({ title: 'b' }).id).not.toBe(first.id);
+  });
+
+  it('moves the phase, which clears the timer, and sets the timer', () => {
+    const { retros } = openStorage(':memory:');
+    const { id } = retros.create({ title: 'a' });
+    retros.setPhase(id, 'writing');
+    retros.setTimer(id, 1_700_000_000_000);
+    expect(retros.find(id)).toMatchObject({ phase: 'writing', timerEndsAt: 1_700_000_000_000 });
+    retros.setPhase(id, 'reveal');
+    expect(retros.find(id)).toMatchObject({ phase: 'reveal', timerEndsAt: null });
+  });
+
+  it('is read-only once it is closed', () => {
+    const { retros } = openStorage(':memory:');
+    const { id } = retros.create({ title: 'a' });
+    retros.setPhase(id, 'closing');
+    const closed = retros.close(id);
+    expect(closed.closedAt).toMatch(/^\d{4}-\d\d-\d\dT/);
+    expect(() => retros.setPhase(id, 'arrival')).toThrow(/closed/);
+    expect(() => retros.setTimer(id, 1)).toThrow(/closed/);
+    expect(() => retros.close(id)).toThrow(/closed/);
+    expect(retros.find(id)).toMatchObject({ phase: 'closing', closedAt: closed.closedAt });
   });
 });
 

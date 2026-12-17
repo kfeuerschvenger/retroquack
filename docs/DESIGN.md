@@ -31,13 +31,13 @@ flowchart LR
     G -. actions kept .-> A
 ```
 
-Only the facilitator moves between phases.
+Only the facilitator moves between phases, one at a time, and can go back one phase when a move was a mistake. Closing the retro is a separate step with a confirmation, possible only from the closing review. Only one retro is open at a time. The phase and the timer are stored, so a restart resumes the open retro where it was.
 
 | Phase | What happens |
 |---|---|
-| Preparation | The facilitator enters a title and an optional subtitle. The sprint number after the last one is suggested. Actions kept by the last retro are copied in. |
+| Preparation | The facilitator enters a title and an optional subtitle. The sprint number after the last one is suggested, and can be changed. Actions kept by the last retro are copied in. |
 | Arrival | People create or confirm their character, walk around and play. |
-| Private writing | The first three regions accept notes. A timer runs, and each person marks "ready" or "I need more time". The timer warns when it ends and never cuts anyone off. |
+| Private writing | The first three regions accept notes. A timer runs, which the facilitator can extend or stop, and each person marks "ready" or "I need more time". The facilitator sees the names behind the counts. The timer warns when it ends, with a visual cue and a single announcement to screen readers, and never cuts anyone off. |
 | Reveal and read | Every note turns over. The facilitator can spotlight a note for everyone and ask whether its author wants to expand on it. |
 | Discuss ideas and write actions | The ideas region leads the conversation and the actions region opens. |
 | Closing review | Each action is kept or dropped, and new ones are added. Closing the retro makes its board read-only. |
@@ -202,7 +202,9 @@ erDiagram
         text id
         json title
         json subtitle
+        int sprint
         text phase
+        int timer_ends_at
         date closed_at
     }
     NOTE {

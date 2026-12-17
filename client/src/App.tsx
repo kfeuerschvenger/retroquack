@@ -5,6 +5,7 @@ import { OBJECT_IDS, OfficeBridge, type ObjectId } from './bridge/officeBridge.t
 import { EntryScreen } from './editor/EntryScreen.tsx';
 import { WardrobeWindow } from './editor/WardrobeWindow.tsx';
 import { useAppVersion } from './net/appVersion.ts';
+import { useRetro } from './net/useRetro.ts';
 import { useRoster } from './net/useRoster.ts';
 import { recallEntry, rememberEntry, type Entry } from './net/remembered.ts';
 import { enterOffice, type OfficeSession, type Problem } from './net/session.ts';
@@ -15,6 +16,8 @@ import { FacilitatorControl } from './ui/FacilitatorControl.tsx';
 import { es } from './ui/es.ts';
 import { NewsBoard } from './ui/NewsBoard.tsx';
 import { ObjectLabel } from './ui/ObjectLabel.tsx';
+import { RetroBar } from './ui/RetroBar.tsx';
+import { RetroControls } from './ui/RetroControls.tsx';
 import { useNews } from './ui/useNews.ts';
 
 /** The entry screen, and then the office. */
@@ -59,7 +62,10 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
   const { online, ended } = useSyncExternalStore(session.subscribe, session.getConnection);
   const [open, setOpen] = useState<ObjectId | null>(null);
   const [facilitating, setFacilitating] = useState(false);
+  const [retroBusy, setRetroBusy] = useState(false);
   const roster = useRoster(session);
+  const retro = useRetro(session);
+  const facilitator = roster.facilitator === session.id;
   const version = useAppVersion();
   const news = useNews();
   const { unseen, markSeen } = news;
@@ -73,7 +79,7 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
     [bridge, markSeen],
   );
   useEffect(() => bridge.update({ newsUnseen: unseen }), [bridge, unseen]);
-  useEffect(() => bridge.lockInput(open !== null || facilitating), [bridge, open, facilitating]);
+  useEffect(() => bridge.lockInput(open !== null || facilitating || retroBusy), [bridge, open, facilitating, retroBusy]);
   useEffect(() => {
     if (ended) onLost();
   }, [ended, onLost]);
@@ -104,6 +110,20 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
         onDrop={() => session.dropFacilitator()}
         onBusy={setFacilitating}
       />
+      <RetroBar retro={retro} now={session.serverNow} onMark={(mark) => session.markReady(mark)} facilitating={facilitator}>
+        {facilitator && (
+          <RetroControls
+            retro={retro}
+            onBusy={setRetroBusy}
+            onCreate={(title, subtitle, sprint) => session.createRetro(title, subtitle, sprint)}
+            onMove={(from, direction) => session.moveRetro(from, direction)}
+            onClose={() => session.closeRetro()}
+            onStartTimer={(minutes) => session.startTimer(minutes)}
+            onAddTime={(minutes) => session.addTime(minutes)}
+            onStopTimer={() => session.stopTimer()}
+          />
+        )}
+      </RetroBar>
       {ready && <EmoteBar bridge={bridge} onEmote={emote} />}
       <AnimatePresence>
         {ready && !hasMoved && (

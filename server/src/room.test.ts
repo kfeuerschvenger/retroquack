@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { matchMaker, type Server } from '@colyseus/core';
 import { Client, type Room } from '@colyseus/sdk';
-import { DEFAULT_LOOK, MAX_PEOPLE, OfficeRoomState, REFUSAL, ROOM_NAME, type FacilitatorAnswer, type ServerMessages } from '@retroquack/shared';
+import { DEFAULT_LOOK, MAX_PEOPLE, OfficeRoomState, REFUSAL, ROOM_NAME, type FacilitatorAnswer, type MarksUpdate, type Phase, type RetroAnswer, type ServerMessages } from '@retroquack/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AttemptLimiter } from './AttemptLimiter.ts';
 import { startServer } from './createServer.ts';
@@ -42,11 +42,21 @@ afterEach(async () => {
 async function enter(name = 'Ana', key = KEY, look: object = DEFAULT_LOOK): Promise<Office> {
   const client = new Client(`http://localhost:${PORT}`);
   const room = (await client.join(ROOM_NAME, { key, character: { name, look } }, OfficeRoomState)) as unknown as Office;
-  for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer']) room.onMessage(type, () => {});
+  for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'clock']) room.onMessage(type, () => {});
+  listenToMarks(room);
   open.push(room);
   await vi.waitFor(() => expect(room.state.people?.get(room.sessionId)).toBeDefined());
   return room;
 }
+
+/** Every `marks` message that each connection received. */
+const received = new WeakMap<Office, MarksUpdate[]>();
+function listenToMarks(room: Office): void {
+  const updates: MarksUpdate[] = [];
+  received.set(room, updates);
+  room.onMessage('marks', (update: MarksUpdate) => updates.push(update));
+}
+const lastMarks = (room: Office) => received.get(room)!.at(-1);
 
 const me = (room: Office) => room.state.people.get(room.sessionId)!;
 
@@ -222,7 +232,8 @@ describe('the facilitator role', () => {
         const body = JSON.stringify({ key: KEY, character: { name: 'Eva', look: DEFAULT_LOOK } });
         const answer = await fetch(`http://localhost:${PORT}/matchmake/join/${ROOM_NAME}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-real-ip': address }, body });
         const room = (await new Client(`http://localhost:${PORT}`).consumeSeatReservation((await answer.json()) as Parameters<Client['consumeSeatReservation']>[0], OfficeRoomState)) as unknown as Office;
-        for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer']) room.onMessage(type, () => {});
+        for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'clock']) room.onMessage(type, () => {});
+        listenToMarks(room);
         open.push(room);
         return room;
       };
@@ -355,5 +366,164 @@ describe('the facilitator role', () => {
     await vi.waitFor(() => expect(luis.state.people.size).toBe(2));
     ana.send('handOverFacilitator', { to: 42 });
     await vi.waitFor(() => expect(luis.state.people.size).toBe(1));
+  });
+});
+
+/** Sends a request about the retro and waits for the answer. */
+function retroAsk(room: Office, type: string, payload: object = {}): Promise<RetroAnswer> {
+  return new Promise((resolve) => {
+    const stop = room.onMessage('retroAnswer', (answer: RetroAnswer) => {
+      stop();
+      resolve(answer);
+    });
+    room.send(type, payload);
+  });
+}
+
+const retro = (room: Office) => room.state.retro;
+const move = (room: Office, from: Phase, direction: 'next' | 'back' = 'next') => retroAsk(room, 'moveRetro', { from, direction });
+
+/** Closes the open retro from the phase it is in, so that the next test starts without one. */
+async function finish(facilitator: Office): Promise<void> {
+  const phases: Phase[] = ['preparation', 'arrival', 'writing', 'reveal', 'discussion', 'closing'];
+  for (const from of phases.slice(phases.indexOf(retro(facilitator).phase as Phase))) await move(facilitator, from);
+  await retroAsk(facilitator, 'closeRetro');
+  await vi.waitFor(() => expect(retro(facilitator).id).toBe(''));
+}
+
+describe('the retro', () => {
+  it('refuses everything about it to someone who does not facilitate', async () => {
+    const ana = await enter();
+    const luis = await enter('Luis');
+    await vacant(ana);
+    await claim(ana);
+    const refused = { ok: false, code: REFUSAL.notFacilitator };
+    expect(await retroAsk(luis, 'createRetro', { title: 'Retro' })).toMatchObject({ action: 'create', ...refused });
+    expect(retro(ana).id).toBe('');
+    expect(await retroAsk(ana, 'createRetro', { title: 'Retro' })).toEqual({ action: 'create', ok: true });
+    await vi.waitFor(() => expect(retro(luis).phase).toBe('preparation'));
+    expect(await move(luis, 'preparation')).toMatchObject({ action: 'move', ...refused });
+    expect(await retroAsk(luis, 'closeRetro')).toMatchObject({ action: 'close', ...refused });
+    expect(await retroAsk(luis, 'startTimer', { minutes: 5 })).toMatchObject({ action: 'timer', ...refused });
+    expect(await retroAsk(luis, 'addTime', { minutes: 5 })).toMatchObject(refused);
+    expect(await retroAsk(luis, 'stopTimer')).toMatchObject(refused);
+    expect(retro(ana).phase).toBe('preparation');
+    await move(ana, 'preparation');
+    await move(ana, 'arrival');
+    await move(ana, 'writing');
+    await move(ana, 'reveal');
+    await move(ana, 'discussion');
+    expect(await retroAsk(ana, 'closeRetro')).toMatchObject({ ok: true });
+  });
+
+  it('walks a retro through every phase, shared with everybody, and opens the next one after closing', async () => {
+    const ana = await enter();
+    const luis = await enter('Luis');
+    await vacant(ana);
+    await claim(ana);
+    expect(await retroAsk(ana, 'createRetro', { title: '  Retro   del estanque ', subtitle: 'Patos', sprint: 12 })).toEqual({ action: 'create', ok: true });
+    expect(await retroAsk(ana, 'createRetro', { title: 'Otra' })).toEqual({ action: 'create', ok: false, code: REFUSAL.conflict });
+    await vi.waitFor(() => expect(retro(luis)).toMatchObject({ title: 'Retro del estanque', subtitle: 'Patos', sprint: 12, phase: 'preparation' }));
+
+    const late = await enter('Eva');
+    await vi.waitFor(() => expect(retro(late).title).toBe('Retro del estanque'));
+
+    expect(await move(ana, 'preparation')).toMatchObject({ ok: true });
+    expect(await move(ana, 'arrival')).toMatchObject({ ok: true });
+    expect(await move(ana, 'arrival')).toMatchObject({ ok: false, code: REFUSAL.conflict });
+    await vi.waitFor(() => expect(retro(luis).phase).toBe('writing'));
+    expect(await retroAsk(ana, 'startTimer', { minutes: 10 })).toEqual({ action: 'timer', ok: true });
+    await vi.waitFor(() => expect(retro(luis).timerEndsAt).toBeGreaterThan(Date.now()));
+    luis.send('markReady', { mark: 'ready' });
+    await vi.waitFor(() => expect(retro(luis).readyCount).toBe(1));
+    await vi.waitFor(() => expect(lastMarks(ana)).toEqual({ mine: null, ready: [luis.sessionId], more: [] }));
+    expect(lastMarks(luis)).toEqual({ mine: 'ready' });
+    expect(await move(ana, 'writing')).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(retro(luis).readyCount).toBe(0));
+    await vi.waitFor(() => expect(lastMarks(luis)).toEqual({ mine: null }));
+    expect(retro(luis).timerEndsAt).toBe(0);
+    expect(await move(ana, 'reveal')).toMatchObject({ ok: true });
+    expect(await move(ana, 'discussion', 'back')).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(retro(luis).phase).toBe('reveal'));
+    await move(ana, 'reveal');
+    await move(ana, 'discussion');
+    expect(await retroAsk(ana, 'closeRetro')).toEqual({ action: 'close', ok: true });
+    await vi.waitFor(() => expect(retro(luis)).toMatchObject({ id: '', phase: '', nextSprint: 13 }));
+    expect(await retroAsk(ana, 'createRetro', { title: 'Siguiente' })).toEqual({ action: 'create', ok: true });
+    await vi.waitFor(() => expect(retro(luis).sprint).toBe(13));
+    for (const from of ['preparation', 'arrival', 'writing', 'reveal', 'discussion'] as const) await move(ana, from);
+    await retroAsk(ana, 'closeRetro');
+    await vi.waitFor(() => expect(retro(luis).id).toBe(''));
+  });
+
+  it('gives everybody the counts of the marks and only the facilitator the names behind them', async () => {
+    const ana = await enter();
+    const luis = await enter('Luis');
+    const eva = await enter('Eva');
+    await vacant(ana);
+    await claim(ana);
+    await retroAsk(ana, 'createRetro', { title: 'Retro' });
+    for (const from of ['preparation', 'arrival'] as const) await move(ana, from);
+    await vi.waitFor(() => expect(retro(eva).phase).toBe('writing'));
+    luis.send('markReady', { mark: 'more' });
+    await vi.waitFor(() => expect(lastMarks(ana)).toEqual({ mine: null, ready: [], more: [luis.sessionId] }));
+    await vi.waitFor(() => expect([retro(eva).readyCount, retro(eva).moreCount]).toEqual([0, 1]));
+    eva.send('markReady', { mark: 'ready' });
+    await vi.waitFor(() => expect(lastMarks(ana)?.ready).toEqual([eva.sessionId]));
+
+    // The state that everybody shares holds no name behind a mark, and a person is only told their own.
+    expect(JSON.stringify(luis.state.toJSON())).not.toContain('"ready"');
+    for (const other of [luis, eva]) {
+      for (const update of received.get(other)!) expect(update).not.toHaveProperty('ready');
+      for (const update of received.get(other)!) expect(update).not.toHaveProperty('more');
+    }
+    expect(lastMarks(luis)).toEqual({ mine: 'more' });
+    expect(lastMarks(eva)).toEqual({ mine: 'ready' });
+
+    // The names follow the role: the new facilitator gets them, and the previous one stops getting them.
+    expect(await ask(ana, 'handOverFacilitator', { to: luis.sessionId })).toEqual({ action: 'handOver', ok: true });
+    await vi.waitFor(() => expect(lastMarks(luis)).toEqual({ mine: 'more', ready: [eva.sessionId], more: [luis.sessionId] }));
+    await vi.waitFor(() => expect(lastMarks(ana)).toEqual({ mine: null }));
+    expect(received.get(eva)!.some((update) => 'ready' in update)).toBe(false);
+    await finish(luis);
+  });
+
+  it('answers a burst of clock requests once, and ignores marks that come too soon after the last one', async () => {
+    const ana = await enter();
+    const luis = await enter('Luis');
+    await vacant(ana);
+    await claim(ana);
+    await retroAsk(ana, 'createRetro', { title: 'Retro' });
+    for (const from of ['preparation', 'arrival'] as const) await move(ana, from);
+    const times: number[] = [];
+    ana.onMessage('clock', ({ now }: ServerMessages['clock']) => times.push(now));
+    for (let count = 0; count < 5; count += 1) ana.send('clock', {});
+    luis.send('markReady', { mark: 'ready' });
+    luis.send('markReady', { mark: 'more' });
+    await vi.waitFor(() => expect(retro(ana).readyCount).toBe(1));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(times).toHaveLength(1);
+    expect(retro(ana)).toMatchObject({ readyCount: 1, moreCount: 0 });
+    await finish(ana);
+  });
+
+  it('removes at once someone who sends a title that is too long or a duration out of bounds', async () => {
+    const ana = await enter();
+    const luis = await enter('Luis');
+    const eva = await enter('Eva');
+    await vi.waitFor(() => expect(luis.state.people.size).toBe(3));
+    ana.send('createRetro', { title: 'x'.repeat(500) });
+    await vi.waitFor(() => expect(luis.state.people.size).toBe(2));
+    eva.send('startTimer', { minutes: 5000 });
+    await vi.waitFor(() => expect(luis.state.people.size).toBe(1));
+    expect(retro(luis).id).toBe('');
+  });
+
+  it('tells the time of the server', async () => {
+    const ana = await enter();
+    const answer = new Promise<ServerMessages['clock']>((resolve) => ana.onMessage('clock', resolve));
+    const before = Date.now();
+    ana.send('clock', {});
+    expect((await answer).now).toBeGreaterThanOrEqual(before - 5);
   });
 });
