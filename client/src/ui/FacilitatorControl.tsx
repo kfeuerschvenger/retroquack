@@ -44,6 +44,8 @@ export function FacilitatorControl({ roster, myId, onClaim, onHandOver, onDrop, 
   // A dialog whose reason is gone closes by itself: the panel when the role was lost, the key form when someone else took the role.
   if ((dialog === 'manage' && !mine) || (dialog === 'claim' && roster.facilitator && !mine)) setDialog(null);
   useEffect(() => onBusy(dialog !== null), [dialog, onBusy]);
+  // Unmounting with a dialog open must not leave the office locked.
+  useEffect(() => () => onBusy(false), [onBusy]);
 
   return (
     <div role="group" aria-label={es.facilitator.label} className="facilitator">

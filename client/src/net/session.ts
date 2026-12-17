@@ -1,5 +1,5 @@
 import { Client, type Room } from '@colyseus/sdk';
-import { OfficeRoomState, REFUSAL, ROOM_NAME, type Character, type Emote, type FacilitatorAnswer, type Point, type ServerMessages } from '@retroquack/shared';
+import { OfficeRoomState, REFUSAL, ROOM_NAME, type Character, type Emote, type FacilitatorAnswer, type MarksUpdate, type Phase, type Point, type ReadyMark, type RetroAction, type RetroAnswer, type ServerMessages } from '@retroquack/shared';
 
 /** Why someone could not enter, or had to leave. */
 export type Problem = 'wrongKey' | 'tooManyAttempts' | 'invalid' | 'full' | 'unreachable' | 'lost';
@@ -22,6 +22,8 @@ export interface Connection {
 type OfficeRoom = Room<unknown, OfficeRoomState>;
 
 const ANSWER_TIMEOUT_MS = 10_000;
+/** How often the clock of the server is measured again. */
+const CLOCK_INTERVAL_MS = 60_000;
 
 /** The place of this browser in the shared office. */
 export class OfficeSession {
@@ -29,6 +31,13 @@ export class OfficeSession {
   private readonly room: OfficeRoom;
   private connection: Connection = { online: true, ended: false };
   private readonly listeners = new Set<() => void>();
+  /** Server time minus local time, in milliseconds, from the measure with the shortest round trip. */
+  private clockOffset = 0;
+  private bestRoundTrip = Infinity;
+  private clockSentAt = 0;
+  private readonly markListeners = new Set<() => void>();
+  /** What the server last said about the marks: the own one, and the names behind the counts when this person facilitates. */
+  marks: MarksUpdate = { mine: null };
 
   constructor(room: OfficeRoom) {
     this.room = room;
@@ -36,10 +45,37 @@ export class OfficeSession {
     // The library reconnects only after a few seconds of good connection, which would expel someone who loses the network right after entering.
     room.reconnection.minUptime = 0;
     // Messages can arrive while the office is still loading, and they mean nothing until it is there.
-    for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer'] satisfies (keyof ServerMessages)[]) room.onMessage(type, () => {});
+    for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer'] satisfies (keyof ServerMessages)[]) room.onMessage(type, () => {});
+    room.onMessage('clock', ({ now }: ServerMessages['clock']) => this.measureClock(now));
+    room.onMessage('marks', (update: MarksUpdate) => {
+      this.marks = update;
+      this.markListeners.forEach((listener) => listener());
+    });
+    this.askForClock();
+    const clock = setInterval(() => this.askForClock(), CLOCK_INTERVAL_MS);
     room.onDrop(() => this.change({ online: false }));
     room.onReconnect(() => this.change({ online: true }));
-    room.onLeave(() => this.change({ online: false, ended: true }));
+    room.onLeave(() => {
+      clearInterval(clock);
+      this.change({ online: false, ended: true });
+    });
+  }
+
+  /** The time of the server now, in milliseconds since the epoch, which every countdown is drawn from. */
+  serverNow = (): number => Date.now() + this.clockOffset;
+
+  private askForClock(): void {
+    this.clockSentAt = Date.now();
+    this.room.send('clock', {});
+  }
+
+  /** The server answered at some moment between the request and the answer, and the middle is the best guess. A slower measure than the best one is likely to be skewed, so it is ignored. */
+  private measureClock(serverTime: number): void {
+    const received = Date.now();
+    const roundTrip = received - this.clockSentAt;
+    if (roundTrip > this.bestRoundTrip * 2 + 20) return;
+    this.bestRoundTrip = Math.min(this.bestRoundTrip, roundTrip);
+    this.clockOffset = serverTime - (this.clockSentAt + roundTrip / 2);
   }
 
   get state(): OfficeRoomState {
@@ -57,6 +93,12 @@ export class OfficeSession {
   onState(listener: () => void): () => void {
     this.room.onStateChange(listener);
     return () => this.room.onStateChange.remove(listener);
+  }
+
+  /** Runs after the server sends the marks again. */
+  onMarks(listener: () => void): () => void {
+    this.markListeners.add(listener);
+    return () => this.markListeners.delete(listener);
   }
 
   on<K extends keyof ServerMessages>(type: K, listener: (payload: ServerMessages[K]) => void): () => void {
@@ -96,22 +138,59 @@ export class OfficeSession {
     return this.askAboutRole('drop', () => this.room.send('dropFacilitator', {}));
   }
 
+  createRetro(title: string, subtitle: string, sprint: number): Promise<RetroAnswer> {
+    return this.askAboutRetro('create', () => this.room.send('createRetro', { title, subtitle, sprint }));
+  }
+
+  moveRetro(from: Phase, direction: 'next' | 'back'): Promise<RetroAnswer> {
+    return this.askAboutRetro('move', () => this.room.send('moveRetro', { from, direction }));
+  }
+
+  closeRetro(): Promise<RetroAnswer> {
+    return this.askAboutRetro('close', () => this.room.send('closeRetro', {}));
+  }
+
+  startTimer(minutes: number): Promise<RetroAnswer> {
+    return this.askAboutRetro('timer', () => this.room.send('startTimer', { minutes }));
+  }
+
+  addTime(minutes: number): Promise<RetroAnswer> {
+    return this.askAboutRetro('timer', () => this.room.send('addTime', { minutes }));
+  }
+
+  stopTimer(): Promise<RetroAnswer> {
+    return this.askAboutRetro('timer', () => this.room.send('stopTimer', {}));
+  }
+
+  /** Tells the room whether this person is done with their private writing. */
+  markReady(mark: ReadyMark | 'none'): void {
+    this.room.send('markReady', { mark });
+  }
+
   leave(): void {
     void this.room.leave();
   }
 
   /** Sends a request about the role and waits for its answer. Without one in time, the answer is that the server is not available. */
   private askAboutRole(action: FacilitatorAnswer['action'], send: () => void): Promise<FacilitatorAnswer> {
+    return this.ask<FacilitatorAnswer>('facilitatorAnswer', action, send);
+  }
+
+  private askAboutRetro(action: RetroAction, send: () => void): Promise<RetroAnswer> {
+    return this.ask<RetroAnswer>('retroAnswer', action, send);
+  }
+
+  private ask<A extends { action: string; ok: boolean }>(type: 'facilitatorAnswer' | 'retroAnswer', action: A['action'], send: () => void): Promise<A> {
     return new Promise((resolve) => {
-      const finish = (answer: FacilitatorAnswer) => {
+      const finish = (answer: A) => {
         clearTimeout(timer);
         stop();
         resolve(answer);
       };
-      const stop = this.room.onMessage('facilitatorAnswer', (answer: FacilitatorAnswer) => {
+      const stop = this.room.onMessage(type, (answer: A) => {
         if (answer.action === action) finish(answer);
       });
-      const timer = setTimeout(() => finish({ action, ok: false, code: REFUSAL.unavailable }), ANSWER_TIMEOUT_MS);
+      const timer = setTimeout(() => finish({ action, ok: false, code: REFUSAL.unavailable } as unknown as A), ANSWER_TIMEOUT_MS);
       send();
     });
   }
