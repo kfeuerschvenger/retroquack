@@ -23,6 +23,8 @@ services:
 
 volumes:
   retroquack-data:
+    # A fixed name, so the backup commands in docs/DEPLOY.md find it. Without it, Compose prefixes the project name.
+    name: retroquack-data
 
 networks:
   # Join the existing nginx-proxy-manager network. The port is not published on the host, so every visitor comes through the proxy.
