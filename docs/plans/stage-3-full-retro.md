@@ -61,7 +61,7 @@ Result: done in 0.3.0. The database uses `node:sqlite`, which runs on Node 24 wi
 ### 3. Retro phases
 
 - Implement preparation, arrival, private writing, reveal and read, discussion and actions, and closing review, with only the facilitator moving between them.
-- In preparation, suggest the sprint number after the last one, and copy in the actions kept by the last retro.
+- In preparation, suggest the sprint number after the last one. Copying in the actions kept by the last retro waits for task 9, which has notes to copy.
 - Add the timer of private writing, with "ready" and "I need more time" per person. It warns when it ends and never cuts anyone off.
 - Keep the phase and the timer on the server, so a reconnection lands in the right place.
 
@@ -115,6 +115,7 @@ Done when tests cover both modes and an anonymous vote stores no link between a 
 
 - Give each action an optional owner and show how many retros it has been carried through.
 - In the closing review, keep or drop each action and add new ones. Closing the retro makes its board read-only.
+- Copy the actions that the last retro kept into the next one when it is created. The creation of a retro in task 3 leaves a marked place for this, because it needs notes.
 - Open past boards from the filing cabinet, read-only, with one folder tab per retro. A region shows one row of notes, with arrows and a counter when there are more.
 - Export a board to Markdown, with underline written as `<u>`.
 

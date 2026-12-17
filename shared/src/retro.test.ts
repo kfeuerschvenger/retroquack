@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { clientMessages } from './protocol.ts';
+import { documentText, neighbourPhase, textDocument, titleSchema, subtitleSchema } from './retro.ts';
+
+describe('retro documents', () => {
+  it('builds a minimal Tiptap document from plain text and reads it back', () => {
+    const document = textDocument('Retro del estanque');
+    expect(document).toEqual({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Retro del estanque' }] }] });
+    expect(documentText(document)).toBe('Retro del estanque');
+  });
+
+  it('writes an empty text as an empty paragraph, and reads anything else as empty', () => {
+    expect(textDocument('')).toEqual({ type: 'doc', content: [{ type: 'paragraph' }] });
+    expect(documentText(textDocument(''))).toBe('');
+    expect(documentText(null)).toBe('');
+    expect(documentText('text')).toBe('');
+  });
+
+  it('joins paragraphs and marked text of a richer document', () => {
+    const rich = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Uno', marks: [{ type: 'bold' }] }] }, { type: 'paragraph', content: [{ type: 'text', text: 'dos' }] }] };
+    expect(documentText(rich)).toBe('Uno dos');
+  });
+});
+
+describe('retro inputs', () => {
+  it('tidies a title and refuses an empty or long one', () => {
+    expect(titleSchema.parse('  Retro \n  del   estanque ')).toBe('Retro del estanque');
+    expect(titleSchema.safeParse('   ').success).toBe(false);
+    expect(titleSchema.safeParse('x'.repeat(81)).success).toBe(false);
+    expect(titleSchema.safeParse('x'.repeat(80)).success).toBe(true);
+  });
+
+  it('lets a subtitle be empty, within its limit', () => {
+    expect(subtitleSchema.parse('  ')).toBe('');
+    expect(subtitleSchema.safeParse('x'.repeat(121)).success).toBe(false);
+  });
+
+  it('bounds the sprint and the durations of the timer', () => {
+    const { createRetro, startTimer, addTime, moveRetro } = clientMessages;
+    expect(createRetro.safeParse({ title: 'a', sprint: 0 }).success).toBe(false);
+    expect(createRetro.safeParse({ title: 'a', sprint: 1000 }).success).toBe(false);
+    expect(createRetro.safeParse({ title: 'a', sprint: 4.5 }).success).toBe(false);
+    expect(createRetro.safeParse({ title: 'a', sprint: 12, subtitle: '' }).success).toBe(true);
+    expect([0, 1, 120, 121, 1.5].map((minutes) => startTimer.safeParse({ minutes }).success)).toEqual([false, true, true, false, false]);
+    expect([0, 1, 30, 31].map((minutes) => addTime.safeParse({ minutes }).success)).toEqual([false, true, true, false]);
+    expect(moveRetro.safeParse({ from: 'nowhere', direction: 'next' }).success).toBe(false);
+    expect(moveRetro.safeParse({ from: 'writing', direction: 'sideways' }).success).toBe(false);
+  });
+
+  it('finds the neighbours of a phase, and nothing past either end', () => {
+    expect(neighbourPhase('arrival', 'next')).toBe('writing');
+    expect(neighbourPhase('arrival', 'back')).toBe('preparation');
+    expect(neighbourPhase('preparation', 'back')).toBeUndefined();
+    expect(neighbourPhase('closing', 'next')).toBeUndefined();
+  });
+});
