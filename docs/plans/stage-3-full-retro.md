@@ -45,6 +45,8 @@ A task is finished when the checks pass, a fresh review finds nothing important,
 
 Done when 0.2.0 is live on the Raspberry Pi and its news board shows both entries.
 
+Result: done in 0.2.0. The news board is an open notebook in the middle of the meeting table rather than a board on the wall, which already holds the wall board, the clock and the filing cabinet. The window keeps a fixed maximum height and scrolls, so it stays the same size as the changelog grows.
+
 ### 2. Storage and facilitator
 
 - Add SQLite with numbered migrations. Prefer `node:sqlite`, which comes with Node and needs no native build in the image; use `better-sqlite3` only if it falls short.
