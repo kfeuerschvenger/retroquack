@@ -39,7 +39,7 @@ const window_ = (retro: RetroView, extra: Partial<React.ComponentProps<typeof Bo
   <BoardWindow open board={board} retro={retro} facilitating={false} onExpand={async () => ok} onClose={() => {}} onFiled={() => {}} {...extra} />
 );
 
-/** The text of the interface that DESIGN.md fixes for the board, written out so that a change in es.ts cannot slip by. */
+/** The text of the interface that the design fixes for the board, written out so that a change in es.ts cannot slip by. */
 const REGION_TEXT: Record<Region, [string, string]> = {
   well: ['¿Qué salió bien?', '¿Qué deberíamos seguir haciendo? ¿Qué deberíamos celebrar? ¿Dónde progresamos?'],
   badly: ['¿Qué salió mal?', '¿Dónde tuvimos problemas? ¿Qué nos frustró? ¿Qué nos frenó?'],
