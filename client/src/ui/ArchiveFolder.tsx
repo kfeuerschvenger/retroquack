@@ -1,3 +1,4 @@
+import { REGIONS } from '@retroquack/shared';
 import { motion } from 'motion/react';
 import { Dialog, Tabs } from 'radix-ui';
 import { useState } from 'react';
@@ -5,9 +6,8 @@ import type { ScreenRect } from '../bridge/officeBridge.ts';
 import { es } from './es.ts';
 import { NoteRegion } from './NoteRegion.tsx';
 import { OfficeWindow } from './OfficeWindow.tsx';
-import { PAST_RETROS, type RegionId } from './pastRetros.ts';
+import { PAST_RETROS } from './pastRetros.ts';
 
-const REGIONS: readonly RegionId[] = ['well', 'badly', 'ideas', 'actions'];
 const MAX_WIDTH = 1040;
 const TABS_HEIGHT = 36;
 

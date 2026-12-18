@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { lookSchema } from './look.ts';
-import { extraMinutesSchema, markSchema, minutesSchema, phaseSchema, sprintSchema, subtitleSchema, titleSchema } from './retro.ts';
+import { extraMinutesSchema, markSchema, minutesSchema, phaseSchema, regionSchema, sprintSchema, subtitleSchema, titleSchema } from './retro.ts';
 
 export const ROOM_NAME = 'office';
 export const MAX_PEOPLE = 25;
@@ -60,6 +60,8 @@ export const clientMessages = {
   startTimer: z.strictObject({ minutes: minutesSchema }),
   addTime: z.strictObject({ minutes: extraMinutesSchema }),
   stopTimer: z.strictObject({}),
+  /** The facilitator expands a region of the board to full screen for everybody, or collapses it with `null`. */
+  expandRegion: z.strictObject({ region: regionSchema.nullable() }),
   /** Anyone says whether they are done with their private writing. */
   markReady: z.strictObject({ mark: markSchema }),
   /** Asks for the clock of the server, so that a countdown can be drawn from it. */
@@ -71,7 +73,7 @@ export type FacilitatorAction = 'claim' | 'handOver' | 'drop';
 /** What the server tells the person who asked for something about the role. A refusal carries the code of REFUSAL. */
 export type FacilitatorAnswer = { action: FacilitatorAction; ok: true } | { action: FacilitatorAction; ok: false; code: number };
 
-export type RetroAction = 'create' | 'move' | 'close' | 'timer';
+export type RetroAction = 'create' | 'move' | 'close' | 'timer' | 'expand';
 
 /** What the server tells the facilitator about a request on the retro. A refusal carries the code of REFUSAL. */
 export type RetroAnswer = { action: RetroAction; ok: true } | { action: RetroAction; ok: false; code: number };

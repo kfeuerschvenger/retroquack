@@ -6,6 +6,37 @@ export type Phase = (typeof PHASES)[number];
 
 export const phaseSchema = z.enum(PHASES);
 
+/** The four regions of the board, in the order that they are read. */
+export const REGIONS = ['well', 'badly', 'ideas', 'actions'] as const;
+export type Region = (typeof REGIONS)[number];
+
+export const regionSchema = z.enum(REGIONS);
+
+/** How a region stands in a phase: it takes new notes, it leads the conversation without taking any, or it is closed. */
+export type RegionAccess = 'open' | 'leading' | 'closed';
+
+/**
+ * The regions that take new notes in each phase. Private writing opens the first three, and the actions region opens once the group discusses. The ideas region leads the discussion without taking notes of its own.
+ */
+const OPEN_REGIONS: Record<Phase, readonly Region[]> = {
+  preparation: [],
+  arrival: [],
+  writing: ['well', 'badly', 'ideas'],
+  reveal: [],
+  discussion: ['actions'],
+  closing: ['actions'],
+};
+
+/** What a region does in a phase. */
+export function regionAccess(phase: Phase, region: Region): RegionAccess {
+  if (OPEN_REGIONS[phase].includes(region)) return 'open';
+  return phase === 'discussion' && region === 'ideas' ? 'leading' : 'closed';
+}
+
+export function isRegion(value: string): value is Region {
+  return (REGIONS as readonly string[]).includes(value);
+}
+
 export const TITLE_MAX_LENGTH = 80;
 export const SUBTITLE_MAX_LENGTH = 120;
 export const SPRINT_MAX = 999;

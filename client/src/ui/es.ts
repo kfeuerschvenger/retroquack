@@ -1,8 +1,17 @@
 /** Every text of the interface. A second language is a second object with this shape. */
 export const es = {
   office: { label: 'Oficina virtual en pixel art' },
-  hint: { move: 'Para moverte, usa WASD, las flechas o un clic en el piso.' },
+  hint: {
+    /** The note hint is shown only once notes can be written. */
+    label: 'Consejo',
+    move: 'Para moverte, usa WASD, las flechas o un clic en el piso.',
+    interact: 'Cuando un objeto brille, haz clic en él o pulsa Enter para usarlo.',
+    note: 'Ya puedes escribir. Elige una región abierta del tablero y deja ahí tu post-it.',
+    skip: 'Omitir',
+    skipAll: 'Omitir los consejos',
+  },
   objects: {
+    board: { name: 'Tablero', action: 'Ver el tablero de la retro' },
     cabinet: { name: 'Archivo', action: 'Ver retros anteriores' },
     wardrobe: { name: 'Ropero', action: 'Cambiar de personaje' },
     news: { name: 'Novedades', action: 'Ver qué hay de nuevo' },
@@ -150,6 +159,29 @@ export const es = {
       notFacilitator: 'Ya no tienes el rol de facilitación.',
       absent: 'No hay una retro abierta.',
       invalid: 'El servidor no aceptó esos datos. Revísalos y prueba otra vez.',
+      unavailable: 'No se pudo hablar con la oficina. Prueba otra vez.',
+    },
+  },
+  board: {
+    title: 'Tablero',
+    description: 'Tablero de la retro con sus cuatro regiones: qué salió bien, qué salió mal, ideas y acciones.',
+    open: 'Tablero',
+    close: 'Cerrar el tablero',
+    noRetro: 'No hay una retro abierta.',
+    noRetroHelp: 'Cuando quien facilita cree una retro, aquí verás sus cuatro regiones.',
+    empty: 'Todavía no hay post-its.',
+    access: {
+      open: 'Acepta post-its',
+      leading: 'Guía la conversación',
+      notYet: 'Aún no abre',
+      over: 'Ya no acepta post-its',
+    },
+    /** The state of the button is carried by aria-pressed, so its name stays the same. */
+    expand: (region: string) => `Expandir ${region} para todos`,
+    expandedFor: 'Quien facilita expandió esta región para todos.',
+    problems: {
+      notFacilitator: 'Ya no tienes el rol de facilitación.',
+      absent: 'La retro ya no está abierta.',
       unavailable: 'No se pudo hablar con la oficina. Prueba otra vez.',
     },
   },
