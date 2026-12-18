@@ -49,6 +49,15 @@ export function hasUnseen(entries: readonly ChangelogEntry[], seen: string | nul
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.7.1',
+    date: '2026-12-18',
+    items: [
+      'El panel de la retro pasó a la esquina inferior izquierda, y ya no tapa el armario donde personalizas a tu personaje.',
+      'Ahora puedes minimizar el panel con su botón: queda una barra con el nombre de la fase y, si corre, el tiempo. El navegador recuerda si lo dejaste minimizado.',
+      'Si la fase cambia con el panel minimizado, la barra se resalta un momento y los lectores de pantalla lo anuncian.',
+    ],
+  },
+  {
     version: '0.7.0',
     date: '2026-12-18',
     items: [
