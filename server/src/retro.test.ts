@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { documentText, OfficeRoomState, PHASES, Person, REFUSAL, RetroState, SPRINT_MAX, type Phase } from '@retroquack/shared';
+import { documentText, OfficeRoomState, PHASES, Person, REFUSAL, RetroState, SPRINT_MAX, textDocument, type Phase, type RichDocument } from '@retroquack/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RetroDirector } from './RetroDirector.ts';
 import { openStorage, type Storage } from './storage/Storage.ts';
@@ -13,7 +13,7 @@ afterEach(() => {
 
 function office(storage: Storage | undefined, now: () => number = () => 1_000_000) {
   const state = new OfficeRoomState();
-  state.retro = new RetroState({ id: '', title: '', subtitle: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '' });
+  state.retro = new RetroState({ id: '', title: '', subtitle: '', titleDoc: '', subtitleDoc: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '' });
   for (const id of ['ana', 'luis']) state.people.set(id, new Person({ name: id, look: '', x: 0, y: 0, online: true }));
   const changes = vi.fn();
   const director = new RetroDirector(state, storage, now, changes);
@@ -36,7 +36,7 @@ describe('the retro director', () => {
   it('opens a retro in preparation, with its title and subtitle as plain text and documents in the storage', () => {
     const storage = openStorage(':memory:');
     const { state, director } = office(storage);
-    expect(director.create({ title: 'Retro del estanque', subtitle: 'Patos al agua', sprint: 42 })).toBeUndefined();
+    expect(director.create({ title: textDocument('Retro del estanque'), subtitle: textDocument('Patos al agua'), sprint: 42 })).toBeUndefined();
     expect(state.retro).toMatchObject({ title: 'Retro del estanque', subtitle: 'Patos al agua', sprint: 42, nextSprint: 43, phase: 'preparation', timerEndsAt: 0 });
     const stored = storage.retros.open()!;
     expect(stored.title).toEqual({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Retro del estanque' }] }] });
@@ -44,21 +44,47 @@ describe('the retro director', () => {
     expect(stored.id).toBe(state.retro.id);
   });
 
+  it('keeps the format of a title and a subtitle through the database, and sends their documents with the plain text', () => {
+    const storage = openStorage(':memory:');
+    const { state, director } = office(storage);
+    const title = {
+      type: 'doc',
+      content: [
+        { type: 'heading', attrs: { level: 1, textAlign: 'center' }, content: [{ type: 'text', text: 'Retro ', marks: [{ type: 'bold' }] }, { type: 'text', text: 'del estanque', marks: [{ type: 'italic' }] }] },
+        { type: 'paragraph', attrs: { textAlign: 'right' }, content: [{ type: 'text', text: 'segunda', marks: [{ type: 'underline' }, { type: 'strike' }] }, { type: 'hardBreak' }, { type: 'text', text: 'linea' }] },
+      ],
+    } as RichDocument;
+    const subtitle = { type: 'doc', content: [{ type: 'heading', attrs: { level: 3 }, content: [{ type: 'text', text: 'Patos al agua' }] }] } as RichDocument;
+    expect(director.create({ title, subtitle })).toBeUndefined();
+    const stored = storage.retros.open()!;
+    expect(stored.title).toEqual(title);
+    expect(stored.subtitle).toEqual(subtitle);
+    expect(JSON.parse(state.retro.titleDoc)).toEqual(title);
+    expect(JSON.parse(state.retro.subtitleDoc)).toEqual(subtitle);
+    expect(state.retro.title).toBe('Retro del estanque segunda linea');
+
+    // A restart picks the same documents up again.
+    const again = office(storage);
+    expect(JSON.parse(again.state.retro.titleDoc)).toEqual(title);
+    expect(JSON.parse(again.state.retro.subtitleDoc)).toEqual(subtitle);
+  });
+
   it('suggests the sprint after the last retro when none is given, and keeps no subtitle when it is empty', () => {
     const storage = openStorage(':memory:');
     storage.retros.close(storage.retros.create({ title: 'old', sprint: 41 }).id);
     const { state, director } = office(storage);
     expect(state.retro.nextSprint).toBe(42);
-    expect(director.create({ title: 'Nueva', subtitle: '' })).toBeUndefined();
+    expect(director.create({ title: textDocument('Nueva'), subtitle: textDocument('') })).toBeUndefined();
     expect(state.retro.sprint).toBe(42);
     expect(state.retro.subtitle).toBe('');
+    expect(state.retro.subtitleDoc).toBe('');
     expect(storage.retros.open()?.subtitle).toBeNull();
   });
 
   it('walks every phase in order and closes at the end', () => {
     const storage = openStorage(':memory:');
     const { state, director } = office(storage);
-    director.create({ title: 'Retro' });
+    director.create({ title: textDocument('Retro') });
     const seen: string[] = [state.retro.phase];
     while (director.phase !== 'closing') {
       expect(director.move(director.phase!, 'next')).toBeUndefined();
@@ -74,7 +100,7 @@ describe('the retro director', () => {
 
   it('goes back one step at a time, never before the first phase, and never skips ahead', () => {
     const { state, director } = office(openStorage(':memory:'));
-    director.create({ title: 'Retro' });
+    director.create({ title: textDocument('Retro') });
     expect(director.move('preparation', 'back')).toBe(REFUSAL.conflict);
     walkTo(director, 'reveal');
     expect(director.move('reveal', 'back')).toBeUndefined();
@@ -92,13 +118,13 @@ describe('the retro director', () => {
     const { state, director } = office(storage);
     expect(director.move('arrival', 'next')).toBe(REFUSAL.absent);
     expect(director.close()).toBe(REFUSAL.absent);
-    director.create({ title: 'Uno', sprint: 5 });
-    expect(director.create({ title: 'Dos' })).toBe(REFUSAL.conflict);
+    director.create({ title: textDocument('Uno'), sprint: 5 });
+    expect(director.create({ title: textDocument('Dos') })).toBe(REFUSAL.conflict);
     expect(director.close()).toBe(REFUSAL.conflict);
     walkTo(director, 'closing');
     expect(director.close()).toBeUndefined();
     expect(state.retro).toMatchObject({ id: '', phase: '', nextSprint: 6 });
-    expect(director.create({ title: 'Dos' })).toBeUndefined();
+    expect(director.create({ title: textDocument('Dos') })).toBeUndefined();
     expect(state.retro.sprint).toBe(6);
     expect(storage.retros.list().map(({ closedAt }) => closedAt === null)).toEqual([true, false]);
   });
@@ -106,7 +132,7 @@ describe('the retro director', () => {
   it('keeps a closed retro read-only', () => {
     const storage = openStorage(':memory:');
     const { director } = office(storage);
-    director.create({ title: 'Uno' });
+    director.create({ title: textDocument('Uno') });
     const { id } = storage.retros.open()!;
     walkTo(director, 'closing');
     director.close();
@@ -118,7 +144,7 @@ describe('the retro director', () => {
     const storage = openStorage(':memory:');
     const { state, director } = office(storage);
     expect(director.expand('well')).toBe(REFUSAL.absent);
-    director.create({ title: 'Retro' });
+    director.create({ title: textDocument('Retro') });
     expect(director.expand('ideas')).toBeUndefined();
     expect(state.retro.expanded).toBe('ideas');
     expect(director.expand('ideas')).toBeUndefined();
@@ -140,7 +166,7 @@ describe('the retro director', () => {
   it('runs the timer in the writing phase only, and clears it when the phase changes', () => {
     let now = 1_000_000;
     const { state, director } = office(openStorage(':memory:'), () => now);
-    director.create({ title: 'Retro' });
+    director.create({ title: textDocument('Retro') });
     expect(director.startTimer(10)).toBe(REFUSAL.conflict);
     walkTo(director, 'writing');
     expect(director.startTimer(10)).toBeUndefined();
@@ -160,7 +186,7 @@ describe('the retro director', () => {
   it('adds time from now once the timer has ended', () => {
     let now = 1_000_000;
     const { state, director } = office(openStorage(':memory:'), () => now);
-    director.create({ title: 'Retro' });
+    director.create({ title: textDocument('Retro') });
     walkTo(director, 'writing');
     director.startTimer(1);
     now += 10 * 60_000;
@@ -171,7 +197,7 @@ describe('the retro director', () => {
   it('never blocks anything when the timer ends', () => {
     let now = 1_000_000;
     const { state, director } = office(openStorage(':memory:'), () => now);
-    director.create({ title: 'Retro' });
+    director.create({ title: textDocument('Retro') });
     walkTo(director, 'writing');
     director.startTimer(1);
     now += 60 * 60_000;
@@ -185,7 +211,7 @@ describe('the retro director', () => {
 
   it('keeps the marks of the people during private writing, and resets them when the phase changes', () => {
     const { state, director, changes } = office(openStorage(':memory:'));
-    director.create({ title: 'Retro' });
+    director.create({ title: textDocument('Retro') });
     director.mark('ana', 'ready');
     expect(director.markOf('ana')).toBeNull();
     walkTo(director, 'writing');
@@ -209,7 +235,7 @@ describe('the retro director', () => {
 
   it('counts only the marks of people who are online, and forgets those who leave', () => {
     const { state, director } = office(openStorage(':memory:'));
-    director.create({ title: 'Retro' });
+    director.create({ title: textDocument('Retro') });
     walkTo(director, 'writing');
     director.mark('ana', 'ready');
     director.mark('luis', 'ready');
@@ -235,11 +261,11 @@ describe('the retro director', () => {
     const storage = openStorage(':memory:');
     const first = office(storage);
     const second = office(storage);
-    expect(first.director.create({ title: 'Retro' })).toBeUndefined();
+    expect(first.director.create({ title: textDocument('Retro') })).toBeUndefined();
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     // The second director never saw the first retro, so only the unique index stops it.
     expect(second.director.isOpen).toBe(false);
-    expect(second.director.create({ title: 'Otra' })).toBe(REFUSAL.conflict);
+    expect(second.director.create({ title: textDocument('Otra') })).toBe(REFUSAL.conflict);
     expect(second.state.retro.id).toBe('');
     expect(error).not.toHaveBeenCalled();
     error.mockRestore();
@@ -247,14 +273,14 @@ describe('the retro director', () => {
 
   it('answers that the storage is not available when there is none', () => {
     const { director } = office(undefined);
-    expect(director.create({ title: 'Retro' })).toBe(REFUSAL.unavailable);
+    expect(director.create({ title: textDocument('Retro') })).toBe(REFUSAL.unavailable);
     expect(director.move('preparation', 'next')).toBe(REFUSAL.unavailable);
   });
 
   it('does not change what people see when the database refuses', () => {
     const storage = openStorage(':memory:');
     const { state, director } = office(storage);
-    director.create({ title: 'Retro' });
+    director.create({ title: textDocument('Retro') });
     const spy = vi.spyOn(storage.retros, 'setPhase').mockImplementation(() => {
       throw new Error('disk');
     });
@@ -271,7 +297,7 @@ describe('the retro director', () => {
     const path = join(folder, 'data.db');
     const first = openStorage(path);
     const before = office(first, () => 5_000_000);
-    before.director.create({ title: 'Retro', subtitle: 'Sub', sprint: 9 });
+    before.director.create({ title: textDocument('Retro'), subtitle: textDocument('Sub'), sprint: 9 });
     walkTo(before.director, 'writing');
     before.director.startTimer(15);
     before.director.mark('ana', 'ready');
@@ -297,7 +323,7 @@ describe('the retro director', () => {
     const path = join(folder, 'data.db');
     const first = openStorage(path);
     const before = office(first);
-    before.director.create({ title: 'Retro', sprint: 3 });
+    before.director.create({ title: textDocument('Retro'), sprint: 3 });
     walkTo(before.director, 'closing');
     before.director.close();
     first.close();

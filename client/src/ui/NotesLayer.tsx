@@ -1,4 +1,4 @@
-import { FIELD, findClearSpot, NOTE_SIZE, notesRevealed, regionAccess, TIDY_GAP, tidyCell, type Phase, type Region } from '@retroquack/shared';
+import { FIELD, findClearSpot, NOTE_SIZE, notesRevealed, regionAccess, TIDY_GAP, tidyCell, type Phase, type Region, type RichDocument } from '@retroquack/shared';
 import { AlertDialog } from 'radix-ui';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { NoteBook, NoteItem } from '../net/NoteBook.ts';
@@ -56,9 +56,9 @@ export function NotesLayer({ region, phase, notes, book, facilitating, spotlight
   const canEdit = (note: NoteItem) => note.mine || facilitating;
   const target = dialog && dialog.mode !== 'create' ? notes.find((note) => note.id === dialog.id) : undefined;
 
-  const write = async (text: string) => {
-    if (dialog?.mode === 'edit') return book.edit(dialog.id, text);
-    const answer = await book.create(region, text, findClearSpot(tidyCell(notes.length), notes) ?? tidyCell(0));
+  const write = async (content: RichDocument) => {
+    if (dialog?.mode === 'edit') return book.edit(dialog.id, content);
+    const answer = await book.create(region, content,findClearSpot(tidyCell(notes.length), notes) ?? tidyCell(0));
     if (answer.ok) onWritten();
     return answer;
   };
@@ -150,7 +150,7 @@ export function NotesLayer({ region, phase, notes, book, facilitating, spotlight
         </div>
       )}
 
-      {dialog && dialog.mode !== 'delete' && <NoteDialog mode={dialog.mode} initial={target?.text ?? ''} onSave={write} onClose={() => setDialog(null)} />}
+      {dialog && dialog.mode !== 'delete' && <NoteDialog mode={dialog.mode} initial={target?.content ?? null} onSave={write} onClose={() => setDialog(null)} />}
       <AlertDialog.Root open={dialog?.mode === 'delete'} onOpenChange={(next) => !next && setDialog(null)}>
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="fixed inset-0 bg-[#271920]/45" />

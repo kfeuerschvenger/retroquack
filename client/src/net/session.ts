@@ -1,5 +1,5 @@
 import { Client, type Room } from '@colyseus/sdk';
-import { OfficeRoomState, REFUSAL, ROOM_NAME, type Character, type Emote, type FacilitatorAnswer, type MarksUpdate, type Phase, type Point, type ReadyMark, type Region, type RetroAction, type RetroAnswer, type ServerMessages } from '@retroquack/shared';
+import { OfficeRoomState, REFUSAL, ROOM_NAME, type Character, type Emote, type FacilitatorAnswer, type MarksUpdate, type Phase, type Point, type ReadyMark, type Region, type RetroAction, type RetroAnswer, type RichDocument, type ServerMessages } from '@retroquack/shared';
 import { NoteBook } from './NoteBook.ts';
 
 /** Why someone could not enter, or had to leave. */
@@ -148,8 +148,8 @@ export class OfficeSession {
     return this.askAboutRole('drop', () => this.room.send('dropFacilitator', {}));
   }
 
-  createRetro(title: string, subtitle: string, sprint: number): Promise<RetroAnswer> {
-    return this.askAboutRetro('create', () => this.room.send('createRetro', { title, subtitle, sprint }));
+  createRetro(title: RichDocument, subtitle: RichDocument | null, sprint: number): Promise<RetroAnswer> {
+    return this.askAboutRetro('create', () => this.room.send('createRetro', { title, ...(subtitle && { subtitle }), sprint }));
   }
 
   moveRetro(from: Phase, direction: 'next' | 'back'): Promise<RetroAnswer> {

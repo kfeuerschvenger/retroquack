@@ -1,4 +1,4 @@
-import { documentText, type NoteAction, type NoteAnswer, type NoteRefusal, type NotesUpdate, type NoteView, type Region, type Spotlight } from '@retroquack/shared';
+import { documentText, type NoteAction, type NoteAnswer, type NoteRefusal, type NotesUpdate, type NoteView, type Region, type RichDocument, type Spotlight } from '@retroquack/shared';
 import { newNoteId, newOwnerKey, recallNoteKeys, rememberNoteKey, forgetNoteKey, type NoteKeys } from './noteKeys.ts';
 
 /** A note as the interface draws it. It has no author, because nothing that reaches the browser names one. */
@@ -10,7 +10,10 @@ export interface NoteItem {
   stackId: string | null;
   /** The text cannot be read by this person now, so the note is drawn as the incognito duck. */
   hidden: boolean;
+  /** The plain text of the note, for labels. It is empty while the note is hidden. */
   text: string;
+  /** The formatted note, or null while it is hidden. */
+  content: RichDocument | null;
   /** This browser holds the key of the note, so it may edit and delete it. */
   mine: boolean;
 }
@@ -116,21 +119,21 @@ export class NoteBook {
   }
 
   /** Writes a note, and answers with what the server said. */
-  create(region: Region, text: string, at: { x: number; y: number }): Promise<NoteAnswer> {
+  create(region: Region, content: RichDocument, at: { x: number; y: number }): Promise<NoteAnswer> {
     const id = newNoteId();
     const key = newOwnerKey();
     // The key is kept before the note exists, so that a note that was made can never be left without its key.
     this.keys[id] = key;
     rememberNoteKey(this.retroId, id, key);
-    return this.ask('create', id, () => this.send('createNote', { id, key, region, text, ...at })).then((answer) => {
+    return this.ask('create', id, () => this.send('createNote', { id, key, region, content, ...at })).then((answer) => {
       // Only the server's refusal means that the note does not exist. After a timeout it may have been made, and its key is the only way to edit it later.
       if (!answer.ok && !this.timedOut.has(answer)) this.drop(id);
       return answer;
     });
   }
 
-  edit(id: string, text: string): Promise<NoteAnswer> {
-    return this.ask('edit', id, () => this.send('editNote', { id, text, ...this.proof(id) }));
+  edit(id: string, content: RichDocument): Promise<NoteAnswer> {
+    return this.ask('edit', id, () => this.send('editNote', { id, content, ...this.proof(id) }));
   }
 
   remove(id: string): Promise<NoteAnswer> {
@@ -215,6 +218,7 @@ export class NoteBook {
       stackId: view.hidden ? null : view.stackId,
       hidden: view.hidden,
       text: view.hidden ? '' : documentText(view.content),
+      content: view.hidden ? null : view.content,
       mine: view.id in this.keys,
     }));
     this.snapshot = { notes, spotlight: this.spotlighted, problem: this.problem };

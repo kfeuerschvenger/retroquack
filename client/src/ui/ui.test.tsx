@@ -1,4 +1,4 @@
-import { CHANGELOG } from '@retroquack/shared';
+import { CHANGELOG, readDocument, textDocument } from '@retroquack/shared';
 import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -250,7 +250,7 @@ describe('FacilitatorControl', () => {
 
 describe('RetroBar', () => {
   const names = { ready: ['Ana'], more: ['Luis'], waiting: ['Eva'] };
-  const retro = (patch: Partial<RetroView> = {}): RetroView => ({ id: 'r', title: 'Retro del estanque', subtitle: 'Patos', sprint: 12, nextSprint: 13, phase: 'writing', timerEndsAt: 0, readyCount: 1, moreCount: 1, expanded: null, mine: null, names: null, ...patch });
+  const retro = (patch: Partial<RetroView> = {}): RetroView => ({ id: 'r', title: 'Retro del estanque', subtitle: 'Patos', titleDoc: null, subtitleDoc: null, sprint: 12, nextSprint: 13, phase: 'writing', timerEndsAt: 0, readyCount: 1, moreCount: 1, expanded: null, mine: null, names: null, ...patch });
   const bar = (view: RetroView, extra: Partial<React.ComponentProps<typeof RetroBar>> = {}) => (
     <RetroBar retro={view} now={() => 1_000_000} onMark={() => {}} facilitating={false} {...extra} />
   );
@@ -342,7 +342,7 @@ describe('RetroControls', () => {
     onAddTime: vi.fn(async () => ({ action: 'timer', ok: true }) as const),
     onStopTimer: vi.fn(async () => ({ action: 'timer', ok: true }) as const),
   });
-  const view = (patch: Partial<RetroView> = {}): RetroView => ({ id: 'r', title: 'T', subtitle: '', sprint: 12, nextSprint: 13, phase: 'arrival', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: null, mine: null, names: null, ...patch });
+  const view = (patch: Partial<RetroView> = {}): RetroView => ({ id: 'r', title: 'T', subtitle: '', titleDoc: null, subtitleDoc: null, sprint: 12, nextSprint: 13, phase: 'arrival', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: null, mine: null, names: null, ...patch });
 
   it('creates a retro with the suggested sprint, and asks for a title first', async () => {
     const props = handlers();
@@ -353,9 +353,15 @@ describe('RetroControls', () => {
     await userEvent.click(screen.getByRole('button', { name: es.retro.create.submit }));
     expect(screen.getByRole('alert').textContent).toBe(es.retro.problems.noTitle);
     expect(props.onCreate).not.toHaveBeenCalled();
-    await userEvent.type(screen.getByLabelText(es.retro.create.titleField), 'Retro nueva');
-    await userEvent.type(screen.getByLabelText(es.retro.create.subtitleField), 'Patos{Enter}');
-    expect(props.onCreate).toHaveBeenCalledWith('Retro nueva', 'Patos', 42);
+    await userEvent.type(await screen.findByRole('textbox', { name: es.retro.create.titleField }), 'Retro nueva');
+    await userEvent.type(screen.getByRole('textbox', { name: es.retro.create.subtitleField }), 'Patos');
+    await userEvent.click(screen.getByRole('button', { name: es.retro.create.submit }));
+    expect(props.onCreate).toHaveBeenCalledOnce();
+    const [title, subtitle, sprint] = props.onCreate.mock.calls[0] as unknown as unknown[];
+    // What the editor writes may carry attributes at their default, which the server drops.
+    expect(readDocument(title, 'title')).toEqual(textDocument('Retro nueva'));
+    expect(readDocument(subtitle, 'title')).toEqual(textDocument('Patos'));
+    expect(sprint).toBe(42);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(props.onBusy).toHaveBeenLastCalledWith(false);
   });

@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { lookSchema } from './look.ts';
 import { noteMessages, type NoteAnswer, type NotesUpdate, type Spotlight } from './notes.ts';
-import { extraMinutesSchema, markSchema, minutesSchema, phaseSchema, regionSchema, sprintSchema, subtitleSchema, titleSchema } from './retro.ts';
+import { extraMinutesSchema, markSchema, minutesSchema, phaseSchema, regionSchema, sprintSchema } from './retro.ts';
+import { subtitleDocumentSchema, titleDocumentSchema } from './richText.ts';
 
 export const ROOM_NAME = 'office';
 export const MAX_PEOPLE = 25;
@@ -52,7 +53,7 @@ export const clientMessages = {
   /** The facilitator leaves the role vacant. */
   dropFacilitator: z.strictObject({}),
   /** The facilitator opens a retro. The sprint is the one after the last retro when it is left out. */
-  createRetro: z.strictObject({ title: titleSchema, subtitle: subtitleSchema.optional(), sprint: sprintSchema.optional() }),
+  createRetro: z.strictObject({ title: titleDocumentSchema, subtitle: subtitleDocumentSchema.optional(), sprint: sprintSchema.optional() }),
   /** The facilitator moves one phase forward or back. `from` is the phase that they see, so a repeated click never moves twice. */
   moveRetro: z.strictObject({ from: phaseSchema, direction: z.enum(['next', 'back']) }),
   /** The facilitator closes the retro, which is possible in the last phase only. */

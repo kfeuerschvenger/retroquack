@@ -156,7 +156,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   override onCreate(): void {
     this.state.facilitator = '';
     this.state.duck = new DuckState({ ...DUCK_START });
-    this.state.retro = new RetroState({ id: '', title: '', subtitle: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '' });
+    this.state.retro = new RetroState({ id: '', title: '', subtitle: '', titleDoc: '', subtitleDoc: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '' });
     // A retro left open by a previous run resumes in the phase and with the timer that it had.
     this.director = new RetroDirector(this.state, OfficeRoom.storage, Date.now, () => this.publishMarks());
     this.director.load();

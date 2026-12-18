@@ -6,6 +6,7 @@ import type { RetroView } from '../net/useRetro.ts';
 import { BoardRegion } from './BoardRegion.tsx';
 import { es } from './es.ts';
 import { OfficeWindow } from './OfficeWindow.tsx';
+import { RichText } from './RichText.tsx';
 
 const MAX_WIDTH = 1180;
 /** An expanded region takes the whole width that the viewport allows. */
@@ -58,8 +59,13 @@ export function BoardWindow({ open, board, retro, facilitating, onExpand, render
     <OfficeWindow open={open} from={board} maxWidth={expanded ? EXPANDED_WIDTH : MAX_WIDTH} topSpace={TOP_SPACE} description={es.board.description} onClose={onClose} onFiled={onFiled}>
       <div className="board-frame" data-expanded={expanded ?? undefined}>
         <header className="board-header">
-          <Dialog.Title className="font-display text-2xl leading-tight font-bold text-balance">{hasRetro ? retro.title : es.board.title}</Dialog.Title>
-          {hasRetro && retro.subtitle && <p className="board-subtitle">{retro.subtitle}</p>}
+          {/* The title holds blocks, so it is a heading by role and not by element: a heading element may not hold a paragraph. */}
+          <Dialog.Title asChild>
+            <div role="heading" aria-level={2} aria-label={hasRetro ? retro.title : undefined} className="board-title font-display text-2xl leading-tight font-semibold text-balance">
+              {hasRetro ? retro.titleDoc ? <RichText document={retro.titleDoc} /> : retro.title : es.board.title}
+            </div>
+          </Dialog.Title>
+          {hasRetro && retro.subtitle && <div className="board-subtitle">{retro.subtitleDoc ? <RichText document={retro.subtitleDoc} /> : retro.subtitle}</div>}
           {hasRetro && (
             <p className="board-chips">
               {retro.sprint > 0 && <span>{es.retro.sprint(retro.sprint)}</span>}
