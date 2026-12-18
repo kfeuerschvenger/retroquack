@@ -18,6 +18,9 @@ import { FacilitatorControl } from './ui/FacilitatorControl.tsx';
 import { es } from './ui/es.ts';
 import { HintCard } from './ui/HintCard.tsx';
 import { NewsBoard } from './ui/NewsBoard.tsx';
+import { NoteNotice } from './ui/NoteNotice.tsx';
+import { NotesLayer } from './ui/NotesLayer.tsx';
+import { SpotlightNote } from './ui/SpotlightNote.tsx';
 import { ObjectLabel } from './ui/ObjectLabel.tsx';
 import { RetroBar } from './ui/RetroBar.tsx';
 import { RetroControls } from './ui/RetroControls.tsx';
@@ -57,12 +60,6 @@ interface SharedOfficeProps {
   onLost: () => void;
 }
 
-/** Draws the notes of a region on the board. */
-type NotesRenderer = (region: Region) => ReactNode;
-
-/** Notes do not exist yet. Giving the board a renderer here turns the notes on, and the note hint with them. */
-const renderNotes = undefined as NotesRenderer | undefined;
-
 /** The office with its interface on top. */
 function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeProps) {
   const [bridge] = useState(() => new OfficeBridge());
@@ -80,7 +77,27 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
   const version = useAppVersion();
   const news = useNews();
   const { unseen, markSeen } = news;
-  const hints = useHints({ ready, hasMoved, nearObject, windowOpen: open !== null, boardWriting: open === 'board' && retro.phase === 'writing', notesEnabled: renderNotes !== undefined });
+  const noteState = useSyncExternalStore(session.notes.subscribe, session.notes.getSnapshot);
+  const hints = useHints({ ready, hasMoved, nearObject, windowOpen: open !== null, boardWriting: open === 'board' && retro.phase === 'writing', notesEnabled: true });
+  const { dismiss } = hints;
+  const { phase: retroPhase } = retro;
+  const spotlit = noteState.spotlight && noteState.notes.find((note) => note.id === noteState.spotlight?.id);
+
+  // Another retro or phase changes what each person may read, so the notes are asked for again.
+  useEffect(() => session.notes.follow(retro.id, retroPhase), [session, retro.id, retroPhase]);
+
+  const renderNotes = (region: Region): ReactNode =>
+    retroPhase && (
+      <NotesLayer
+        region={region}
+        phase={retroPhase}
+        notes={noteState.notes.filter((note) => note.region === region)}
+        book={session.notes}
+        facilitating={facilitator}
+        spotlightId={noteState.spotlight?.id ?? null}
+        onWritten={() => dismiss('note')}
+      />
+    );
 
   useEffect(
     () =>
@@ -153,6 +170,20 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
         onExpand={(region) => session.expandRegion(region)}
         renderNotes={renderNotes}
         hint={<AnimatePresence>{hints.current === 'note' && <HintCard key="note" id="note" placement="board" onSkip={hints.dismiss} onSkipAll={hints.skipAll} />}</AnimatePresence>}
+        overlay={
+          <>
+            {noteState.spotlight && spotlit && (
+              <SpotlightNote
+                spotlight={noteState.spotlight}
+                note={spotlit}
+                facilitating={facilitator}
+                onAsk={(ask) => session.notes.spotlight(spotlit.id, ask)}
+                onClose={() => session.notes.spotlight(null, false)}
+              />
+            )}
+            <NoteNotice problem={noteState.problem} onDismiss={() => session.notes.dismissProblem()} />
+          </>
+        }
         onClose={close}
         onFiled={() => bridge.emit('filed', 'board')}
       />

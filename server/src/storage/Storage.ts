@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { migrate } from './migrate.ts';
+import { SqliteNoteStore, type NoteStore } from './NoteStore.ts';
 
 /** Anything that JSON can hold. Titles are editor documents, which later tasks define. */
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
@@ -48,6 +49,7 @@ export interface RetroStore {
 /** What the room depends on. Nothing outside this folder knows that the data lives in SQLite. */
 export interface Storage {
   readonly retros: RetroStore;
+  readonly notes: NoteStore;
   close(): void;
 }
 
@@ -128,11 +130,13 @@ class SqliteRetroStore implements RetroStore {
 /** The SQLite implementation of the storage. */
 export class SqliteStorage implements Storage {
   readonly retros: RetroStore;
+  readonly notes: NoteStore;
   private readonly db: DatabaseSync;
 
   constructor(db: DatabaseSync) {
     this.db = db;
     this.retros = new SqliteRetroStore(db);
+    this.notes = new SqliteNoteStore(db);
   }
 
   close(): void {

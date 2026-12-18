@@ -49,6 +49,19 @@ export function hasUnseen(entries: readonly ChangelogEntry[], seen: string | nul
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.6.0',
+    date: '2026-12-18',
+    items: [
+      'Ya puedes escribir post-its: las tres primeras regiones se abren en la escritura privada, y las acciones al discutir. Cada región tiene su botón "Agregar post-it".',
+      'En la escritura privada, los post-its ajenos se ven como un pato incógnito, y nadie recibe su texto hasta que se revela. Ningún post-it muestra quién lo escribió, ni a quien facilita.',
+      'Mueve tus post-its dentro de una región con el ratón o las flechas, y edítalos o elimínalos. Si borras los datos del navegador ya no podrás editarlos, pero quien facilita sí.',
+      'Un post-it no puede tapar a otro casi por completo, y quien facilita tiene un botón "Ordenar" que acomoda en cuadrícula los de una región para todos.',
+      'Al revelar, todos ven el texto de todos los post-its y cualquiera puede moverlos, apilar uno sobre otro como parecidos y separarlos. Solo quien lo escribió, o quien facilita, edita el texto.',
+      'Quien facilita puede mostrar un post-it a todos, ampliado sobre el tablero, y preguntar a la sala si quien lo escribió quiere ampliarlo, sin revelar quién fue.',
+      'Hay límites para que el tablero siga usable: 200 caracteres por post-it, 30 post-its por región y 120 en todo el tablero. Quien facilita puede eliminar cualquier post-it.',
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-18',
     items: [

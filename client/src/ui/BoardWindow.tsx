@@ -32,12 +32,14 @@ interface Props {
   renderNotes?: (region: Region) => ReactNode;
   /** A hint that sits on the board, when there is one to show. */
   hint?: ReactNode;
+  /** What sits over the whole board: the note in the spotlight, and the notices about notes. */
+  overlay?: ReactNode;
   onClose: () => void;
   onFiled: () => void;
 }
 
 /** The retro board, as a large window that comes out of the board on the wall. The office stays visible around its edge. */
-export function BoardWindow({ open, board, retro, facilitating, onExpand, renderNotes, hint, onClose, onFiled }: Props) {
+export function BoardWindow({ open, board, retro, facilitating, onExpand, renderNotes, hint, overlay, onClose, onFiled }: Props) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<keyof typeof es.board.problems | null>(null);
   const { phase, expanded } = retro;
@@ -93,6 +95,7 @@ export function BoardWindow({ open, board, retro, facilitating, onExpand, render
           </div>
         )}
         {hint}
+        {overlay}
       </div>
       <Dialog.Close className="folder-close">{es.board.close}</Dialog.Close>
     </OfficeWindow>

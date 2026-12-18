@@ -1,11 +1,12 @@
 import { CloseCode, Room, ServerError, validate, type AuthContext, type Client } from '@colyseus/core';
 import {
-  clientMessages, DUCK_START, DuckState, entrySchema, Floor, FLOOR_BOUNDS, MAX_PEOPLE, OBSTACLES, OfficeRoomState, PATCH_INTERVAL_MS, Person, PLAYER_START, RECONNECTION_SECONDS, REFUSAL, RetroState,
-  type Character, type FacilitatorAction, type Point, type RetroAction, type ServerMessages,
+  clientMessages, DUCK_START, DuckState, entrySchema, Floor, FLOOR_BOUNDS, MAX_PEOPLE, NOTES_PER_PERSON, OBSTACLES, OfficeRoomState, PATCH_INTERVAL_MS, Person, PLAYER_START, RECONNECTION_SECONDS, REFUSAL, RetroState,
+  type Character, type FacilitatorAction, type NoteRequest, type Point, type RetroAction, type ServerMessages,
 } from '@retroquack/shared';
 import { AttemptLimiter } from './AttemptLimiter.ts';
 import { DuckBrain } from './DuckBrain.ts';
 import { MoveGuard } from './MoveGuard.ts';
+import { NoteBoard } from './NoteBoard.ts';
 import { RetroDirector } from './RetroDirector.ts';
 import type { Storage } from './storage/Storage.ts';
 import { matchesKey } from './teamKey.ts';
@@ -22,6 +23,10 @@ const CHARACTER_INTERVAL_MS = 250;
 const MARK_INTERVAL_MS = 150;
 /** A client measures the clock once a minute, and a few more measures at the start cost nothing. */
 const CLOCK_INTERVAL_MS = 500;
+/** Writing a note takes longer than any of these, so an honest person never meets them. A drag sends one move when it ends, and a held arrow key sends one every few tenths of a second. */
+const NOTE_CREATE_INTERVAL_MS = 300;
+const NOTE_MOVE_INTERVAL_MS = 100;
+const NOTE_EDIT_INTERVAL_MS = 250;
 /** What the server sees when the network fails. A closed or reloaded page says goodbye with another code, and so does someone that the server expels. */
 const LOST_CODES: readonly number[] = [CloseCode.NO_STATUS_RECEIVED, CloseCode.ABNORMAL_CLOSURE, CloseCode.MAY_TRY_RECONNECT];
 /** The address of everybody when no header tells them apart. */
@@ -35,7 +40,14 @@ interface Guest {
   nextCharacter: number;
   nextMark: number;
   nextClock: number;
+  nextNoteCreate: number;
+  nextNoteMove: number;
+  nextNoteEdit: number;
+  /** How many notes this connection made in a retro. It is only a number: no note is tied to it, and it goes with the connection. */
+  written: { retro: string; count: number };
 }
+
+type Turn = 'nextEmote' | 'nextCharacter' | 'nextMark' | 'nextClock' | 'nextNoteCreate' | 'nextNoteMove' | 'nextNoteEdit';
 
 /** The shared office: who is in it, where they are, and the duck. */
 export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
@@ -86,12 +98,42 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     clock: validate(clientMessages.clock, (client) => {
       if (this.takeTurn(client, 'nextClock', CLOCK_INTERVAL_MS)) client.send('clock', { now: Date.now() } satisfies ServerMessages['clock']);
     }),
+    // Never throttled: a request that is dropped leaves the author on the incognito duck after a reconnection, and nothing waits to ask again. It is cheap, it answers only the person who asked, and the limit of messages per second of the room bounds it.
+    requestNotes: validate(clientMessages.requestNotes, (client, { keys }) => this.notes.request(client.sessionId, keys)),
+    createNote: validate(clientMessages.createNote, (client, request) => this.createNote(client, request)),
+    moveNote: validate(clientMessages.moveNote, (client, request) => {
+      if (this.takeTurn(client, 'nextNoteMove', NOTE_MOVE_INTERVAL_MS)) return this.notes.move(client.sessionId, request);
+      this.notes.refuse(client.sessionId, 'move', 'throttled', request.id);
+      // The mover has already put the note somewhere else on its own screen.
+      this.notes.restore(client.sessionId, request.id, request.key);
+    }),
+    editNote: validate(clientMessages.editNote, (client, request) => {
+      if (this.takeTurn(client, 'nextNoteEdit', NOTE_EDIT_INTERVAL_MS)) this.notes.edit(client.sessionId, request);
+      else this.notes.refuse(client.sessionId, 'edit', 'throttled', request.id);
+    }),
+    deleteNote: validate(clientMessages.deleteNote, (client, request) => {
+      if (this.takeTurn(client, 'nextNoteEdit', NOTE_EDIT_INTERVAL_MS)) this.notes.remove(client.sessionId, request);
+      else this.notes.refuse(client.sessionId, 'delete', 'throttled', request.id);
+    }),
+    unstackNote: validate(clientMessages.unstackNote, (client, request) => {
+      if (this.takeTurn(client, 'nextNoteMove', NOTE_MOVE_INTERVAL_MS)) this.notes.unstack(client.sessionId, request);
+      else this.notes.refuse(client.sessionId, 'unstack', 'throttled', request.id);
+    }),
+    tidyRegion: validate(clientMessages.tidyRegion, (client, { region }) => {
+      if (this.takeTurn(client, 'nextNoteEdit', NOTE_EDIT_INTERVAL_MS)) this.notes.tidy(client.sessionId, region);
+      else this.notes.refuse(client.sessionId, 'tidy', 'throttled');
+    }),
+    spotlightNote: validate(clientMessages.spotlightNote, (client, request) => {
+      if (this.takeTurn(client, 'nextNoteEdit', NOTE_EDIT_INTERVAL_MS)) this.notes.spotlight(client.sessionId, request);
+      else this.notes.refuse(client.sessionId, 'spotlight', 'throttled');
+    }),
   };
 
   private readonly floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
   private readonly duck = new DuckBrain(this.floor, DUCK_START, (event) => this.announce('duck', event));
   private readonly guests = new Map<string, Guest>();
   private director!: RetroDirector;
+  private notes!: NoteBoard;
 
   /** Runs before a place is reserved, so a wrong key never reaches the room. */
   static override async onAuth(_token: string, options: unknown, context: AuthContext): Promise<{ address: string }> {
@@ -118,6 +160,15 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     // A retro left open by a previous run resumes in the phase and with the timer that it had.
     this.director = new RetroDirector(this.state, OfficeRoom.storage, Date.now, () => this.publishMarks());
     this.director.load();
+    this.notes = new NoteBoard(
+      OfficeRoom.storage,
+      { retroId: () => this.state.retro.id, phase: () => this.director.phase },
+      {
+        sessions: () => this.clients.map((client) => client.sessionId),
+        send: (session, type, payload) => this.clients.getById(session)?.send(type, payload),
+        isFacilitator: (session) => this.state.facilitator === session,
+      },
+    );
     this.setSimulationInterval((elapsed) => this.tick(elapsed / 1000), TICK_MS);
   }
 
@@ -126,7 +177,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     const start = this.spawnPoint();
     const person = new Person({ name: '', look: '', ...start, online: true });
     dress(person, character);
-    this.guests.set(client.sessionId, { guard: new MoveGuard(this.floor, start, Date.now()), address: auth?.address ?? SHARED_ADDRESS, nextEmote: 0, nextCharacter: 0, nextMark: 0, nextClock: 0 });
+    this.guests.set(client.sessionId, { guard: new MoveGuard(this.floor, start, Date.now()), address: auth?.address ?? SHARED_ADDRESS, nextEmote: 0, nextCharacter: 0, nextMark: 0, nextClock: 0, nextNoteCreate: 0, nextNoteMove: 0, nextNoteEdit: 0, written: { retro: '', count: 0 } });
     this.state.people.set(client.sessionId, person);
   }
 
@@ -223,6 +274,19 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   private facilitated(client: Client, action: RetroAction, run: () => number | undefined): void {
     const code = this.state.facilitator === client.sessionId ? run() : REFUSAL.notFacilitator;
     client.send('retroAnswer', code === undefined ? { action, ok: true } : { action, ok: false, code });
+    // What each person may read depends on the retro and its phase, so a change of either tells everybody again.
+    if (code === undefined && (action === 'create' || action === 'move' || action === 'close')) this.notes.reset();
+  }
+
+  /** Makes a note, within what one connection may write in one retro. */
+  private createNote(client: Client, request: NoteRequest<'createNote'>): void {
+    const guest = this.guests.get(client.sessionId);
+    if (!guest) return;
+    if (!this.takeTurn(client, 'nextNoteCreate', NOTE_CREATE_INTERVAL_MS)) return this.notes.refuse(client.sessionId, 'create', 'throttled', request.id);
+    const retro = this.state.retro.id;
+    if (guest.written.retro !== retro) guest.written = { retro, count: 0 };
+    if (guest.written.count >= NOTES_PER_PERSON) return this.notes.refuse(client.sessionId, 'create', 'limitPerson', request.id);
+    if (this.notes.create(client.sessionId, request)) guest.written.count += 1;
   }
 
   private answer(client: Client, action: FacilitatorAction, code?: number): void {
@@ -258,7 +322,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   }
 
   /** Whether enough time has passed since the last action of this kind. */
-  private takeTurn(client: Client, action: 'nextEmote' | 'nextCharacter' | 'nextMark' | 'nextClock', interval: number): boolean {
+  private takeTurn(client: Client, action: Turn, interval: number): boolean {
     const guest = this.guests.get(client.sessionId);
     const now = Date.now();
     if (!guest || now < guest[action]) return false;
