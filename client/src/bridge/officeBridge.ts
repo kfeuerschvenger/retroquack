@@ -7,7 +7,7 @@ export interface ScreenRect {
 }
 
 /** The objects of the office that open a window. */
-export const OBJECT_IDS = ['cabinet', 'wardrobe', 'news'] as const;
+export const OBJECT_IDS = ['board', 'cabinet', 'wardrobe', 'news'] as const;
 export type ObjectId = (typeof OBJECT_IDS)[number];
 
 /** The object that can be used right now, with the Enter key or only with the pointer. */

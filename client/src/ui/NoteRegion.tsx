@@ -2,13 +2,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { es } from './es.ts';
 import type { RegionId } from './pastRetros.ts';
+import { REGION_TONES } from './regionTones.ts';
 
-const TONES: Record<RegionId, { header: string; note: string }> = {
-  well: { header: 'bg-[#2c5e3a]', note: 'bg-[#cfe6a0]' },
-  badly: { header: 'bg-[#9c2a35]', note: 'bg-[#f7b9a8]' },
-  ideas: { header: 'bg-[#8a4a12]', note: 'bg-[#ffe98f]' },
-  actions: { header: 'bg-[#2f4f8f]', note: 'bg-[#c8e8fa]' },
-};
 const TILTS = ['-rotate-1', 'rotate-1', '-rotate-2'];
 /** The width of a note and the gap after it, in CSS pixels. They match the `.note` and `.notes` styles. */
 const NOTE = 132;
@@ -42,7 +37,7 @@ export function NoteRegion({ id, notes }: { id: RegionId; notes: readonly string
 
   return (
     <section aria-label={title} className="min-w-0 border border-[#cdd6e2] bg-[#f2f5f8]">
-      <header className={`flex min-h-11 items-center justify-between gap-3 px-4 py-1.5 text-white ${TONES[id].header}`}>
+      <header className={`flex min-h-11 items-center justify-between gap-3 px-4 py-1.5 text-white ${REGION_TONES[id].header}`}>
         <h3 className="font-display text-lg font-semibold">{title}</h3>
         {pages > 1 && (
           <div className="flex shrink-0 items-center gap-1">
@@ -72,7 +67,7 @@ export function NoteRegion({ id, notes }: { id: RegionId; notes: readonly string
             transition={{ duration: 0.24, ease: 'easeOut' }}
           >
             {notes.slice(page * perPage, (page + 1) * perPage).map((note, index) => (
-              <li key={note} className={`note ${TONES[id].note} ${TILTS[index % TILTS.length]}`}>
+              <li key={note} className={`note ${REGION_TONES[id].note} ${TILTS[index % TILTS.length]}`}>
                 {note}
               </li>
             ))}

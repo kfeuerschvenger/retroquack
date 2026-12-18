@@ -23,9 +23,13 @@ export const WARDROBE_SPOT: Point = { x: 224, y: 146 };
 export const NEWS: Point = { x: 760, y: 342 };
 export const NEWS_SPOT: Point = { x: 760, y: 396 };
 
+/** The retro board hangs on the wall. */
+export const BOARD: Point = { x: 420, y: 80 };
+/** Where a character stands to use the board, on the floor below it. */
+export const BOARD_SPOT: Point = { x: 420, y: 130 };
+
 export const WALL_PROPS: readonly Prop[] = [
   { sprite: 'window', x: 130, y: 74 },
-  { sprite: 'board', x: 420, y: 80 },
   { sprite: 'clock', x: 530, y: 42 },
   { sprite: 'poster', x: 640, y: 66 },
   { sprite: 'window', x: 800, y: 74 },

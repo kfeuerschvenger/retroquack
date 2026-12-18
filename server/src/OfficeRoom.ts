@@ -79,6 +79,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     startTimer: validate(clientMessages.startTimer, (client, { minutes }) => this.facilitated(client, 'timer', () => this.director.startTimer(minutes))),
     addTime: validate(clientMessages.addTime, (client, { minutes }) => this.facilitated(client, 'timer', () => this.director.addTime(minutes))),
     stopTimer: validate(clientMessages.stopTimer, (client) => this.facilitated(client, 'timer', () => this.director.stopTimer())),
+    expandRegion: validate(clientMessages.expandRegion, (client, { region }) => this.facilitated(client, 'expand', () => this.director.expand(region))),
     markReady: validate(clientMessages.markReady, (client, { mark }) => {
       if (this.takeTurn(client, 'nextMark', MARK_INTERVAL_MS)) this.director.mark(client.sessionId, mark);
     }),
@@ -113,7 +114,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   override onCreate(): void {
     this.state.facilitator = '';
     this.state.duck = new DuckState({ ...DUCK_START });
-    this.state.retro = new RetroState({ id: '', title: '', subtitle: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0 });
+    this.state.retro = new RetroState({ id: '', title: '', subtitle: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '' });
     // A retro left open by a previous run resumes in the phase and with the timer that it had.
     this.director = new RetroDirector(this.state, OfficeRoom.storage, Date.now, () => this.publishMarks());
     this.director.load();
@@ -150,7 +151,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
 
   override onLeave(client: Client): void {
     // This runs once the reconnection window is over too, so a lost connection keeps the role for as long as it keeps its place.
-    if (this.state.facilitator === client.sessionId) this.state.facilitator = '';
+    if (this.state.facilitator === client.sessionId) this.setFacilitator('');
     this.state.people.delete(client.sessionId);
     this.guests.delete(client.sessionId);
     this.director.forget(client.sessionId);
@@ -188,16 +189,22 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     const person = this.state.people.get(to);
     if (to === client.sessionId) return this.answer(client, 'handOver', REFUSAL.invalid);
     if (!person?.online) return this.answer(client, 'handOver', REFUSAL.absent);
-    this.state.facilitator = to;
+    this.setFacilitator(to);
     this.publishMarks();
     this.answer(client, 'handOver');
   }
 
   private dropFacilitator(client: Client): void {
     if (this.state.facilitator !== client.sessionId) return this.answer(client, 'drop', REFUSAL.notFacilitator);
-    this.state.facilitator = '';
+    this.setFacilitator('');
     this.publishMarks();
     this.answer(client, 'drop');
+  }
+
+  /** Changes who holds the role. An expanded region is a view that only the facilitator can undo, so it ends with the role of whoever expanded it. */
+  private setFacilitator(id: string): void {
+    this.state.facilitator = id;
+    this.director.collapse();
   }
 
   /**
