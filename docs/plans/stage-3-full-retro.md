@@ -67,6 +67,8 @@ Result: done in 0.3.0. The database uses `node:sqlite`, which runs on Node 24 wi
 
 Done when tests walk a retro through every phase, and a client that is not the facilitator cannot change one.
 
+Result: done in 0.4.0. The facilitator can go back one phase from any phase but preparation, and closing cannot be undone. Everyone receives the counts of ready marks, and only the facilitator receives the names, by a private message that follows the role on a handover. From this task on, every change goes through a pull request into `develop` and a promotion into `main`, with CI on both.
+
 ### 4. Board
 
 - Make the board object open the board by walking to it, by clicking it, or from a button that is always visible. The office stays visible around its edge.

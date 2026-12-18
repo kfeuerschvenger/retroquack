@@ -1,5 +1,5 @@
 import {
-  CABINET, CABINET_SPOT, CHAIR, DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, NEWS, NEWS_SPOT, OBSTACLES, PROPS, RUG, TILE, WALK_SPEED, WALL_HEIGHT, WALL_PROPS, WARDROBE, WARDROBE_SPOT, WORLD,
+  BOARD, BOARD_SPOT, CABINET, CABINET_SPOT, CHAIR, DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, NEWS, NEWS_SPOT, OBSTACLES, PROPS, RUG, TILE, WALK_SPEED, WALL_HEIGHT, WALL_PROPS, WARDROBE, WARDROBE_SPOT, WORLD,
   type Point,
 } from '@retroquack/shared';
 import Phaser from 'phaser';
@@ -13,7 +13,7 @@ import { Track } from './Track.ts';
 
 const SHADOW_DEPTH = 1;
 const OFFICE_SPRITES = [
-  'floor-1', 'floor-2', 'floor-3', 'floor-4', 'wall', 'window', 'board', 'desk', 'computer', 'mug', 'papers',
+  'floor-1', 'floor-2', 'floor-3', 'floor-4', 'wall', 'window', 'board-closed', 'board-open', 'desk', 'computer', 'mug', 'papers',
   'chair-seat', 'chair-back', 'plant', 'cabinet-closed', 'cabinet-open', 'wardrobe-closed', 'wardrobe-open', 'news-closed', 'news-open', 'rug', 'clock',
   'poster', 'bin', 'cooler', 'sofa', 'low-table', 'bookshelf', 'coffee-counter', 'meeting-table', 'arrow',
   ...EMOTES.map((emote) => `emote-${emote}`),
@@ -107,6 +107,7 @@ export class OfficeScene extends Phaser.Scene {
       if (!this.bridge.inputLocked) this.bridge.emit('open', id);
     };
     this.furniture = [
+      new Furniture(this, { id: 'board', at: BOARD, spot: BOARD_SPOT, lift: 0, arrow: 'below', onUse: opener('board') }),
       new Furniture(this, { id: 'cabinet', at: CABINET, spot: CABINET_SPOT, onUse: opener('cabinet') }),
       new Furniture(this, { id: 'wardrobe', at: WARDROBE, spot: WARDROBE_SPOT, onUse: opener('wardrobe') }),
       new Furniture(this, { id: 'news', at: NEWS, spot: NEWS_SPOT, lift: 50, onUse: opener('news') }),

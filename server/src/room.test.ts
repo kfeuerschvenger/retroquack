@@ -519,6 +519,59 @@ describe('the retro', () => {
     expect(retro(luis).id).toBe('');
   });
 
+  it('lets only the facilitator expand a region, shares it with everybody, and shows it to someone who arrives later', async () => {
+    const ana = await enter();
+    const luis = await enter('Luis');
+    await vacant(ana);
+    await claim(ana);
+    expect(await retroAsk(ana, 'expandRegion', { region: 'ideas' })).toEqual({ action: 'expand', ok: false, code: REFUSAL.absent });
+    await retroAsk(ana, 'createRetro', { title: 'Retro' });
+    await vi.waitFor(() => expect(retro(luis).phase).toBe('preparation'));
+    expect(await retroAsk(luis, 'expandRegion', { region: 'ideas' })).toEqual({ action: 'expand', ok: false, code: REFUSAL.notFacilitator });
+    expect(retro(ana).expanded).toBe('');
+    expect(await retroAsk(ana, 'expandRegion', { region: 'ideas' })).toEqual({ action: 'expand', ok: true });
+    await vi.waitFor(() => expect(retro(luis).expanded).toBe('ideas'));
+    const late = await enter('Eva');
+    await vi.waitFor(() => expect(retro(late).expanded).toBe('ideas'));
+    expect(await retroAsk(ana, 'expandRegion', { region: null })).toEqual({ action: 'expand', ok: true });
+    await vi.waitFor(() => expect(retro(late).expanded).toBe(''));
+    await finish(ana);
+  });
+
+  it('puts the whole board back in view when the role is handed over, dropped or lost', async () => {
+    const ana = await enter();
+    const luis = await enter('Luis');
+    await vacant(ana);
+    await claim(ana);
+    await retroAsk(ana, 'createRetro', { title: 'Retro' });
+    await vi.waitFor(() => expect(retro(luis).phase).toBe('preparation'));
+    await retroAsk(ana, 'expandRegion', { region: 'well' });
+    await vi.waitFor(() => expect(retro(luis).expanded).toBe('well'));
+    expect(await ask(ana, 'handOverFacilitator', { to: luis.sessionId })).toEqual({ action: 'handOver', ok: true });
+    await vi.waitFor(() => expect(retro(ana).expanded).toBe(''));
+    await retroAsk(luis, 'expandRegion', { region: 'badly' });
+    await vi.waitFor(() => expect(retro(ana).expanded).toBe('badly'));
+    expect(await ask(luis, 'dropFacilitator')).toEqual({ action: 'drop', ok: true });
+    await vi.waitFor(() => expect(retro(ana).expanded).toBe(''));
+    await claim(ana);
+    await retroAsk(ana, 'expandRegion', { region: 'ideas' });
+    await vi.waitFor(() => expect(retro(luis).expanded).toBe('ideas'));
+    await ana.leave();
+    await vi.waitFor(() => expect(holder(luis)).toBe(''));
+    expect(retro(luis).expanded).toBe('');
+    const next = await enter('Eva');
+    await claim(next);
+    await finish(next);
+  });
+
+  it('removes at once someone who expands a region that does not exist', async () => {
+    const ana = await enter();
+    const luis = await enter('Luis');
+    await vi.waitFor(() => expect(ana.state.people.size).toBe(2));
+    luis.send('expandRegion', { region: 'elsewhere' });
+    await vi.waitFor(() => expect(ana.state.people.size).toBe(1));
+  });
+
   it('tells the time of the server', async () => {
     const ana = await enter();
     const answer = new Promise<ServerMessages['clock']>((resolve) => ana.onMessage('clock', resolve));
