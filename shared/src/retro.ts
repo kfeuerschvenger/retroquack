@@ -33,6 +33,11 @@ export function regionAccess(phase: Phase, region: Region): RegionAccess {
   return phase === 'discussion' && region === 'ideas' ? 'leading' : 'closed';
 }
 
+/** Whether the notes of a retro are turned over for everybody in this phase. Before it, only an author reads their own. */
+export function notesRevealed(phase: Phase): boolean {
+  return PHASES.indexOf(phase) >= PHASES.indexOf('reveal');
+}
+
 export function isRegion(value: string): value is Region {
   return (REGIONS as readonly string[]).includes(value);
 }
@@ -54,12 +59,12 @@ export type ReadyMark = (typeof READY_MARKS)[number];
 export const markSchema = z.enum([...READY_MARKS, 'none']);
 
 /** Plain text with its control characters turned into spaces and its spaces tidied up. */
-function tidy(text: string): string {
+export function tidyText(text: string): string {
   return text.replace(/[\p{C}\p{Zl}\p{Zp}]+/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /** A one line text of at most `max` characters, after tidying it. */
-const lineSchema = (max: number) => z.string().max(max * 4).transform(tidy).pipe(z.string().max(max));
+const lineSchema = (max: number) => z.string().max(max * 4).transform(tidyText).pipe(z.string().max(max));
 
 export const titleSchema = lineSchema(TITLE_MAX_LENGTH).pipe(z.string().min(1));
 /** A subtitle may be empty, which means that there is none. */
@@ -93,7 +98,7 @@ export function documentText(document: unknown): string {
     }
   };
   walk(document);
-  return tidy(parts.join(''));
+  return tidyText(parts.join(''));
 }
 
 export function isPhase(value: string): value is Phase {

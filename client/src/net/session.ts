@@ -1,5 +1,6 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { OfficeRoomState, REFUSAL, ROOM_NAME, type Character, type Emote, type FacilitatorAnswer, type MarksUpdate, type Phase, type Point, type ReadyMark, type Region, type RetroAction, type RetroAnswer, type ServerMessages } from '@retroquack/shared';
+import { NoteBook } from './NoteBook.ts';
 
 /** Why someone could not enter, or had to leave. */
 export type Problem = 'wrongKey' | 'tooManyAttempts' | 'invalid' | 'full' | 'unreachable' | 'lost';
@@ -38,6 +39,8 @@ export class OfficeSession {
   private readonly markListeners = new Set<() => void>();
   /** What the server last said about the marks: the own one, and the names behind the counts when this person facilitates. */
   marks: MarksUpdate = { mine: null };
+  /** The notes of the open retro, with the keys that this browser holds for its own. */
+  readonly notes = new NoteBook((type, payload) => this.room.send(type, payload));
 
   constructor(room: OfficeRoom) {
     this.room = room;
@@ -47,6 +50,9 @@ export class OfficeSession {
     // Messages can arrive while the office is still loading, and they mean nothing until it is there.
     for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer'] satisfies (keyof ServerMessages)[]) room.onMessage(type, () => {});
     room.onMessage('clock', ({ now }: ServerMessages['clock']) => this.measureClock(now));
+    room.onMessage('notes', (update: ServerMessages['notes']) => this.notes.applyNotes(update));
+    room.onMessage('spotlight', (spotlight: ServerMessages['spotlight']) => this.notes.applySpotlight(spotlight));
+    room.onMessage('noteAnswer', (answer: ServerMessages['noteAnswer']) => this.notes.applyAnswer(answer));
     room.onMessage('marks', (update: MarksUpdate) => {
       this.marks = update;
       this.markListeners.forEach((listener) => listener());
@@ -54,7 +60,11 @@ export class OfficeSession {
     this.askForClock();
     const clock = setInterval(() => this.askForClock(), CLOCK_INTERVAL_MS);
     room.onDrop(() => this.change({ online: false }));
-    room.onReconnect(() => this.change({ online: true }));
+    room.onReconnect(() => {
+      this.change({ online: true });
+      // Changes to the notes that arrived while the connection was down are lost, so they are asked for again.
+      this.notes.request();
+    });
     room.onLeave(() => {
       clearInterval(clock);
       this.change({ online: false, ended: true });

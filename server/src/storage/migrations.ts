@@ -29,4 +29,27 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE UNIQUE INDEX one_open_retro ON retro ((1)) WHERE closed_at IS NULL;
     `,
   },
+  {
+    version: 3,
+    name: 'create note',
+    // The note holds no author: only the hash of a key that its author keeps in their browser. The last three columns wait for the actions of the closing review.
+    sql: `
+      CREATE TABLE note (
+        id TEXT PRIMARY KEY,
+        retro_id TEXT NOT NULL REFERENCES retro(id),
+        region TEXT NOT NULL CHECK (region IN ('well', 'badly', 'ideas', 'actions')),
+        content TEXT NOT NULL CHECK (json_valid(content)),
+        owner_key_hash TEXT NOT NULL,
+        stack_id TEXT,
+        x INTEGER NOT NULL,
+        y INTEGER NOT NULL,
+        responsible TEXT,
+        review_status TEXT,
+        times_carried INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      ) STRICT;
+      CREATE INDEX note_by_retro ON note (retro_id, region);
+    `,
+  },
 ];
