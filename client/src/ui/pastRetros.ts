@@ -1,4 +1,6 @@
-export type RegionId = 'well' | 'badly' | 'ideas' | 'actions';
+import type { Region } from '@retroquack/shared';
+
+export type RegionId = Region;
 
 /** A past retro. These are invented, and stand in for the stored ones. */
 export interface PastRetro {

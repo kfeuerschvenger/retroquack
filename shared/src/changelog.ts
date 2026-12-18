@@ -49,6 +49,18 @@ export function hasUnseen(entries: readonly ChangelogEntry[], seen: string | nul
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.5.0',
+    date: '2026-12-18',
+    items: [
+      'El tablero de la pared ahora se usa: acércate y pulsa Enter, haz clic en él o toca el botón "Tablero" de la esquina, y se abre en una ventana grande con la oficina visible alrededor.',
+      'El tablero muestra sus cuatro regiones, con su título y sus preguntas guía: qué salió bien, qué salió mal, ideas y acciones.',
+      'Cada región indica si acepta post-its en la fase actual, y las que todavía no lo hacen se ven cerradas. Los post-its llegan en una próxima versión.',
+      'Si no hay una retro abierta, el tablero lo dice. Con una retro creada, muestra su título, su subtítulo y su fase.',
+      'Quien facilita puede expandir una región para todos y volver al tablero completo. Quien abra el tablero más tarde la ve expandida, y la región se contrae sola al cambiar de fase.',
+      'Consejos en contexto te guían la primera vez: cómo moverte y cómo usar un objeto. Puedes omitirlos y no vuelven a aparecer.',
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2026-12-17',
     items: [

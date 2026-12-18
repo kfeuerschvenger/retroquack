@@ -250,7 +250,7 @@ describe('FacilitatorControl', () => {
 
 describe('RetroBar', () => {
   const names = { ready: ['Ana'], more: ['Luis'], waiting: ['Eva'] };
-  const retro = (patch: Partial<RetroView> = {}): RetroView => ({ id: 'r', title: 'Retro del estanque', subtitle: 'Patos', sprint: 12, nextSprint: 13, phase: 'writing', timerEndsAt: 0, readyCount: 1, moreCount: 1, mine: null, names: null, ...patch });
+  const retro = (patch: Partial<RetroView> = {}): RetroView => ({ id: 'r', title: 'Retro del estanque', subtitle: 'Patos', sprint: 12, nextSprint: 13, phase: 'writing', timerEndsAt: 0, readyCount: 1, moreCount: 1, expanded: null, mine: null, names: null, ...patch });
   const bar = (view: RetroView, extra: Partial<React.ComponentProps<typeof RetroBar>> = {}) => (
     <RetroBar retro={view} now={() => 1_000_000} onMark={() => {}} facilitating={false} {...extra} />
   );
@@ -342,7 +342,7 @@ describe('RetroControls', () => {
     onAddTime: vi.fn(async () => ({ action: 'timer', ok: true }) as const),
     onStopTimer: vi.fn(async () => ({ action: 'timer', ok: true }) as const),
   });
-  const view = (patch: Partial<RetroView> = {}): RetroView => ({ id: 'r', title: 'T', subtitle: '', sprint: 12, nextSprint: 13, phase: 'arrival', timerEndsAt: 0, readyCount: 0, moreCount: 0, mine: null, names: null, ...patch });
+  const view = (patch: Partial<RetroView> = {}): RetroView => ({ id: 'r', title: 'T', subtitle: '', sprint: 12, nextSprint: 13, phase: 'arrival', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: null, mine: null, names: null, ...patch });
 
   it('creates a retro with the suggested sprint, and asks for a title first', async () => {
     const props = handlers();

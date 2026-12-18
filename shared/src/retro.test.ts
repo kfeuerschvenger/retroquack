@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clientMessages } from './protocol.ts';
-import { documentText, neighbourPhase, textDocument, titleSchema, subtitleSchema } from './retro.ts';
+import { documentText, isRegion, neighbourPhase, regionAccess, regionSchema, REGIONS, textDocument, titleSchema, subtitleSchema, type Phase } from './retro.ts';
 
 describe('retro documents', () => {
   it('builds a minimal Tiptap document from plain text and reads it back', () => {
@@ -19,6 +19,31 @@ describe('retro documents', () => {
   it('joins paragraphs and marked text of a richer document', () => {
     const rich = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Uno', marks: [{ type: 'bold' }] }] }, { type: 'paragraph', content: [{ type: 'text', text: 'dos' }] }] };
     expect(documentText(rich)).toBe('Uno dos');
+  });
+});
+
+describe('board regions', () => {
+  it('opens the first three regions to writing, and the actions region once the group discusses', () => {
+    const open = (phase: Phase) => REGIONS.filter((region) => regionAccess(phase, region) === 'open');
+    expect(open('preparation')).toEqual([]);
+    expect(open('arrival')).toEqual([]);
+    expect(open('writing')).toEqual(['well', 'badly', 'ideas']);
+    expect(open('reveal')).toEqual([]);
+    expect(open('discussion')).toEqual(['actions']);
+    expect(open('closing')).toEqual(['actions']);
+  });
+
+  it('lets the ideas region lead the discussion without taking notes', () => {
+    expect(regionAccess('discussion', 'ideas')).toBe('leading');
+    expect(regionAccess('writing', 'ideas')).toBe('open');
+    expect(regionAccess('reveal', 'ideas')).toBe('closed');
+  });
+
+  it('knows its regions and refuses any other', () => {
+    expect(isRegion('badly')).toBe(true);
+    expect(isRegion('elsewhere')).toBe(false);
+    expect(regionSchema.safeParse('actions').success).toBe(true);
+    expect(regionSchema.safeParse('').success).toBe(false);
   });
 });
 

@@ -40,11 +40,48 @@ body {
   }
 
   .hint {
-    @apply absolute bottom-24 left-1/2 w-max max-w-[90vw] px-4 py-2 text-center text-xl;
+    @apply absolute bottom-24 left-1/2 flex w-max max-w-[90vw] flex-col items-center gap-1 px-4 py-2 text-center text-xl;
     translate: -50% 0;
     background: #ffe98f;
     font-family: var(--font-hand);
     box-shadow: 2px 3px 0 rgb(39 25 32 / 0.35);
+  }
+
+  .hint-actions {
+    @apply flex gap-3 text-sm;
+    font-family: var(--font-sans);
+  }
+
+  .hint-actions button {
+    @apply cursor-pointer px-1 underline;
+    color: #4b556b;
+  }
+
+  .hint-actions button:hover {
+    color: var(--ink);
+  }
+
+  /* On the board the hint is a sticky note over the lower edge of the cork. */
+  .hint.hint-board {
+    @apply right-8 bottom-6 left-auto z-10 rotate-1 text-lg;
+    translate: none;
+    max-width: min(22rem, 60%);
+  }
+
+  .board-button {
+    @apply absolute right-3 bottom-10 cursor-pointer px-4 py-1.5 text-base font-semibold;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  .board-button:hover {
+    background: #fff09a;
+  }
+
+  .board-button:active {
+    translate: 0 3px;
+    box-shadow: none;
   }
 
   .version {
@@ -157,6 +194,154 @@ body {
 
   .folder-close:hover {
     background: #fff09a;
+  }
+
+  /* The board: cork inside a wooden frame, with a sheet of paper taped on it for each region. */
+  .board-frame {
+    @apply relative flex flex-col gap-3 overflow-hidden p-4;
+    height: min(46rem, calc(100vh - 170px));
+    background:
+      radial-gradient(rgb(39 25 32 / 0.16) 1px, transparent 1.6px) 0 0 / 7px 7px,
+      radial-gradient(rgb(255 255 255 / 0.18) 1px, transparent 1.6px) 3px 4px / 11px 11px,
+      #c28e55;
+    border: 10px solid #7a4a1c;
+    outline: 2px solid var(--ink);
+    box-shadow:
+      inset 0 0 0 2px var(--ink),
+      0 18px 40px rgb(39 25 32 / 0.45);
+  }
+
+  .board-frame[data-expanded] {
+    height: calc(100vh - 170px);
+  }
+
+  .board-header {
+    @apply flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-2;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 2px 3px 0 rgb(39 25 32 / 0.3);
+  }
+
+  .board-subtitle {
+    @apply text-base;
+    color: #4b556b;
+  }
+
+  .board-chips {
+    @apply ml-auto flex gap-2 text-sm font-semibold;
+  }
+
+  .board-chips span {
+    @apply px-2 py-0.5;
+    background: #fff09a;
+    border: 1px solid var(--ink);
+  }
+
+  .board-notice {
+    @apply self-start px-3 py-1 text-sm font-semibold;
+    background: #ffe98f;
+    border: 2px solid var(--ink);
+  }
+
+  .board-grid {
+    @apply grid min-h-0 flex-1 gap-5 pt-3 md:grid-cols-2 md:grid-rows-2;
+  }
+
+  .board-grid[data-expanded] {
+    @apply md:grid-cols-1 md:grid-rows-1;
+  }
+
+  .board-cell {
+    @apply min-h-0 min-w-0;
+  }
+
+  .board-region {
+    @apply relative flex h-full min-h-0 flex-col;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 2px 4px 0 rgb(39 25 32 / 0.35);
+  }
+
+  /* A strip of tape holds each sheet to the cork. */
+  .board-region::before {
+    content: '';
+    @apply absolute -top-3.5 left-1/2 h-5 w-24 -translate-x-1/2 -rotate-2;
+    background: rgb(255 240 190 / 0.85);
+    border: 1px solid rgb(39 25 32 / 0.25);
+    pointer-events: none;
+  }
+
+  .board-region-head {
+    @apply flex min-h-11 items-center gap-3 px-4 py-1.5 text-white;
+  }
+
+  .board-region-head h3 {
+    @apply mr-auto;
+  }
+
+  .access-pill {
+    @apply px-2 py-0.5 text-xs font-semibold;
+    color: var(--ink);
+    background: #cfe6a0;
+    border: 1px solid var(--ink);
+  }
+
+  .access-pill[data-access='leading'] {
+    background: #ffe98f;
+  }
+
+  .access-pill[data-access='closed'] {
+    background: #dfe4ec;
+    color: #4b556b;
+  }
+
+  .board-expand {
+    @apply grid size-8 cursor-pointer place-items-center;
+    border: 2px solid rgb(255 255 255 / 0.75);
+  }
+
+  .board-expand:hover {
+    color: var(--ink);
+    background: #fff09a;
+  }
+
+  .board-expand[aria-disabled='true'] {
+    @apply cursor-wait opacity-60;
+  }
+
+  .board-notes {
+    @apply relative m-3 min-h-0 flex-1 overflow-y-auto p-2;
+    border: 2px dashed #cdd6e2;
+  }
+
+  /* A region that does not take notes yet looks closed: faded paper with diagonal hatching. */
+  .board-region[data-access='closed'] .board-notes {
+    background: repeating-linear-gradient(135deg, transparent 0 10px, rgb(39 25 32 / 0.07) 10px 12px);
+    border-color: #dfe4ec;
+  }
+
+  .board-region[data-access='closed'] {
+    background: #eef0f3;
+  }
+
+  .board-region[data-access='closed'] .board-region-head {
+    filter: saturate(0.45) brightness(0.9);
+  }
+
+  .board-empty {
+    @apply text-sm italic;
+    color: #717d95;
+  }
+
+  .board-none {
+    @apply m-auto max-w-md p-6 text-center;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 2px 4px 0 rgb(39 25 32 / 0.35);
+  }
+
+  .board-problem {
+    @apply self-start;
   }
 
   .facilitator {

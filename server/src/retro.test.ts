@@ -13,7 +13,7 @@ afterEach(() => {
 
 function office(storage: Storage | undefined, now: () => number = () => 1_000_000) {
   const state = new OfficeRoomState();
-  state.retro = new RetroState({ id: '', title: '', subtitle: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0 });
+  state.retro = new RetroState({ id: '', title: '', subtitle: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '' });
   for (const id of ['ana', 'luis']) state.people.set(id, new Person({ name: id, look: '', x: 0, y: 0, online: true }));
   const changes = vi.fn();
   const director = new RetroDirector(state, storage, now, changes);
@@ -112,6 +112,29 @@ describe('the retro director', () => {
     director.close();
     expect(() => storage.retros.setPhase(id, 'arrival')).toThrow();
     expect(storage.retros.find(id)?.phase).toBe('closing');
+  });
+
+  it('expands a region only while a retro is open, and clears it with a move, a close and a restart', () => {
+    const storage = openStorage(':memory:');
+    const { state, director } = office(storage);
+    expect(director.expand('well')).toBe(REFUSAL.absent);
+    director.create({ title: 'Retro' });
+    expect(director.expand('ideas')).toBeUndefined();
+    expect(state.retro.expanded).toBe('ideas');
+    expect(director.expand('ideas')).toBeUndefined();
+    expect(director.expand(null)).toBeUndefined();
+    expect(state.retro.expanded).toBe('');
+    director.expand('badly');
+    director.move('preparation', 'next');
+    expect(state.retro.expanded).toBe('');
+    director.expand('badly');
+    expect(office(storage).state.retro.expanded).toBe('');
+    director.move('arrival', 'back');
+    expect(state.retro.expanded).toBe('');
+    walkTo(director, 'closing');
+    director.expand('actions');
+    director.close();
+    expect(state.retro.expanded).toBe('');
   });
 
   it('runs the timer in the writing phase only, and clears it when the phase changes', () => {

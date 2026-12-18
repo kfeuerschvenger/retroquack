@@ -1,4 +1,4 @@
-import { documentText, isPhase, neighbourPhase, REFUSAL, SPRINT_MAX, textDocument, type OfficeRoomState, type Phase, type ReadyMark } from '@retroquack/shared';
+import { documentText, isPhase, neighbourPhase, REFUSAL, SPRINT_MAX, textDocument, type OfficeRoomState, type Phase, type ReadyMark, type Region } from '@retroquack/shared';
 import type { RetroRecord, Storage } from './storage/Storage.ts';
 
 const MINUTE_MS = 60_000;
@@ -71,6 +71,7 @@ export class RetroDirector {
       storage.retros.setPhase(this.state.retro.id, target);
       this.state.retro.phase = target;
       this.state.retro.timerEndsAt = 0;
+      this.state.retro.expanded = '';
       this.clearMarks();
     });
   }
@@ -85,6 +86,20 @@ export class RetroDirector {
       storage.retros.close(this.state.retro.id);
       this.showNone();
     });
+  }
+
+  /**
+   * Expands a region to full screen for everybody, or collapses it with `null`. It is a view shared by the room, so it is neither stored nor tied to a phase by the database: a move, a closed retro or a restart clears it, because a region expanded for one moment of the meeting should not keep everyone's view when the facilitator turns to the next.
+   */
+  expand(region: Region | null): number | undefined {
+    if (!this.isOpen) return REFUSAL.absent;
+    this.state.retro.expanded = region ?? '';
+    return undefined;
+  }
+
+  /** Puts the whole board back in view, whatever region was expanded. */
+  collapse(): void {
+    this.state.retro.expanded = '';
   }
 
   /** Starts the timer, or starts it again from now. */
@@ -178,6 +193,7 @@ export class RetroDirector {
     retro.nextSprint = Math.min((record.sprint ?? 0) + 1, SPRINT_MAX);
     retro.phase = isPhase(record.phase) ? record.phase : 'preparation';
     retro.timerEndsAt = record.timerEndsAt ?? 0;
+    retro.expanded = '';
     this.clearMarks();
   }
 
@@ -190,6 +206,7 @@ export class RetroDirector {
     retro.nextSprint = Math.min(this.storage?.retros.nextSprint() ?? 1, SPRINT_MAX);
     retro.phase = '';
     retro.timerEndsAt = 0;
+    retro.expanded = '';
     this.clearMarks();
   }
 
