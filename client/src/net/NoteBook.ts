@@ -1,0 +1,223 @@
+import { documentText, type NoteAction, type NoteAnswer, type NoteRefusal, type NotesUpdate, type NoteView, type Region, type Spotlight } from '@retroquack/shared';
+import { newNoteId, newOwnerKey, recallNoteKeys, rememberNoteKey, forgetNoteKey, type NoteKeys } from './noteKeys.ts';
+
+/** A note as the interface draws it. It has no author, because nothing that reaches the browser names one. */
+export interface NoteItem {
+  id: string;
+  region: Region;
+  x: number;
+  y: number;
+  stackId: string | null;
+  /** The text cannot be read by this person now, so the note is drawn as the incognito duck. */
+  hidden: boolean;
+  text: string;
+  /** This browser holds the key of the note, so it may edit and delete it. */
+  mine: boolean;
+}
+
+/** A refusal that nobody was waiting for, shown until the person dismisses it. `count` makes a repeated refusal a new one. */
+export interface NoteProblem {
+  action: NoteAction;
+  reason: NoteRefusal;
+  count: number;
+}
+
+export interface NoteState {
+  notes: NoteItem[];
+  spotlight: Spotlight | null;
+  problem: NoteProblem | null;
+}
+
+type Send = (type: string, payload: object) => void;
+
+const NO_NOTES: NoteState = { notes: [], spotlight: null, problem: null };
+const ANSWER_TIMEOUT_MS = 10_000;
+
+/**
+ * The notes that this browser holds: what the server sent, with the keys that this browser keeps for its own. It is the other end of the note messages, and it applies them the same way that the server's tests do.
+ */
+export class NoteBook {
+  private readonly send: Send;
+  private views = new Map<string, NoteView>();
+  private spotlighted: Spotlight | null = null;
+  private problem: NoteProblem | null = null;
+  private problems = 0;
+  private retroId = '';
+  private phase: string | null = null;
+  private keys: NoteKeys = {};
+  private readonly listeners = new Set<() => void>();
+  private readonly waiting = new Map<string, (answer: NoteAnswer) => void>();
+  /** The answers that were made here because the server said nothing in time. */
+  private readonly timedOut = new WeakSet<NoteAnswer>();
+  private snapshot: NoteState = NO_NOTES;
+
+  constructor(send: Send) {
+    this.send = send;
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getSnapshot = (): NoteState => this.snapshot;
+
+  /** Asks the server for the notes that this person may read now. The keys are what lets an author read their own text during private writing. */
+  request(): void {
+    this.send('requestNotes', { keys: Object.values(this.keys) });
+  }
+
+  /** Follows the retro: another retro or another phase changes what the server tells us, so the notes are asked for again. */
+  follow(retroId: string, phase: string | null): void {
+    if (retroId === this.retroId && phase === this.phase) return;
+    if (retroId !== this.retroId) {
+      this.retroId = retroId;
+      this.keys = retroId === '' ? {} : recallNoteKeys(retroId);
+      this.views = new Map();
+      this.spotlighted = null;
+      this.publish();
+    }
+    this.phase = phase;
+    this.request();
+  }
+
+  applyNotes({ replace, notes, removed }: NotesUpdate): void {
+    if (replace) {
+      this.views = new Map();
+      this.forgetMissing(notes);
+    }
+    removed.forEach((id) => this.views.delete(id));
+    for (const note of notes) {
+      const before = this.views.get(note.id);
+      // A note that this browser wrote keeps its text when a move or a tidy up arrives without it.
+      this.views.set(note.id, note.hidden && before && !before.hidden && !replace && note.id in this.keys ? { ...before, x: note.x, y: note.y } : note);
+    }
+    this.publish();
+  }
+
+  applySpotlight(spotlight: Spotlight | null): void {
+    this.spotlighted = spotlight;
+    this.publish();
+  }
+
+  applyAnswer(answer: NoteAnswer): void {
+    const waiter = this.waiting.get(this.waitKey(answer.action, answer.id));
+    if (waiter) return waiter(answer);
+    if (!answer.ok) {
+      this.problems += 1;
+      this.problem = { action: answer.action, reason: answer.reason, count: this.problems };
+      this.publish();
+    }
+  }
+
+  dismissProblem(): void {
+    this.problem = null;
+    this.publish();
+  }
+
+  /** Writes a note, and answers with what the server said. */
+  create(region: Region, text: string, at: { x: number; y: number }): Promise<NoteAnswer> {
+    const id = newNoteId();
+    const key = newOwnerKey();
+    // The key is kept before the note exists, so that a note that was made can never be left without its key.
+    this.keys[id] = key;
+    rememberNoteKey(this.retroId, id, key);
+    return this.ask('create', id, () => this.send('createNote', { id, key, region, text, ...at })).then((answer) => {
+      // Only the server's refusal means that the note does not exist. After a timeout it may have been made, and its key is the only way to edit it later.
+      if (!answer.ok && !this.timedOut.has(answer)) this.drop(id);
+      return answer;
+    });
+  }
+
+  edit(id: string, text: string): Promise<NoteAnswer> {
+    return this.ask('edit', id, () => this.send('editNote', { id, text, ...this.proof(id) }));
+  }
+
+  remove(id: string): Promise<NoteAnswer> {
+    return this.ask('delete', id, () => this.send('deleteNote', { id, ...this.proof(id) })).then((answer) => {
+      if (answer.ok) this.drop(id);
+      return answer;
+    });
+  }
+
+  /** Moves a note on this screen at once and tells the server, which has the last word. */
+  move(id: string, x: number, y: number): void {
+    const view = this.views.get(id);
+    if (view) this.views.set(id, { ...view, x, y });
+    this.publish();
+    this.send('moveNote', { id, x, y, ...this.proof(id) });
+  }
+
+  /** Drops a note on another one, which stacks them as similar. */
+  stack(id: string, onto: string): void {
+    this.send('moveNote', { id, x: 0, y: 0, onto, ...this.proof(id) });
+  }
+
+  unstack(id: string): void {
+    this.send('unstackNote', { id });
+  }
+
+  tidy(region: Region): void {
+    this.send('tidyRegion', { region });
+  }
+
+  spotlight(id: string | null, ask: boolean): void {
+    this.send('spotlightNote', { id, ask });
+  }
+
+  private proof(id: string): { key?: string } {
+    const key = this.keys[id];
+    return key === undefined ? {} : { key };
+  }
+
+  /** The keys of notes that the server no longer has are dropped when it sends the whole list, except for a note that is still being made. */
+  private forgetMissing(notes: readonly NoteView[]): void {
+    const present = new Set(notes.map(({ id }) => id));
+    for (const id of Object.keys(this.keys)) {
+      if (!present.has(id) && !this.waiting.has(this.waitKey('create', id))) this.drop(id);
+    }
+  }
+
+  private drop(id: string): void {
+    delete this.keys[id];
+    forgetNoteKey(this.retroId, id);
+  }
+
+  private waitKey(action: NoteAction, id: string | undefined): string {
+    return `${action}:${id ?? ''}`;
+  }
+
+  /** Sends a request and waits for its answer. Without one in time, the answer is that the server is not available. */
+  private ask(action: NoteAction, id: string, send: () => void): Promise<NoteAnswer> {
+    return new Promise((resolve) => {
+      const key = this.waitKey(action, id);
+      const finish = (answer: NoteAnswer) => {
+        clearTimeout(timer);
+        this.waiting.delete(key);
+        resolve(answer);
+      };
+      const timer = setTimeout(() => {
+        const silence: NoteAnswer = { action, id, ok: false, reason: 'unavailable' };
+        this.timedOut.add(silence);
+        finish(silence);
+      }, ANSWER_TIMEOUT_MS);
+      this.waiting.set(key, finish);
+      send();
+    });
+  }
+
+  private publish(): void {
+    const notes: NoteItem[] = [...this.views.values()].map((view) => ({
+      id: view.id,
+      region: view.region,
+      x: view.x,
+      y: view.y,
+      stackId: view.hidden ? null : view.stackId,
+      hidden: view.hidden,
+      text: view.hidden ? '' : documentText(view.content),
+      mine: view.id in this.keys,
+    }));
+    this.snapshot = { notes, spotlight: this.spotlighted, problem: this.problem };
+    this.listeners.forEach((listener) => listener());
+  }
+}

@@ -310,21 +310,21 @@ body {
   }
 
   .board-notes {
-    @apply relative m-3 min-h-0 flex-1 overflow-y-auto p-2;
+    @apply relative isolate m-3 min-h-0 flex-1 overflow-y-auto p-2;
     border: 2px dashed #cdd6e2;
   }
 
-  /* A region that does not take notes yet looks closed: faded paper with diagonal hatching. */
-  .board-region[data-access='closed'] .board-notes {
+  /* A region that has not opened yet looks closed: faded paper with diagonal hatching. A region that took its notes already is read now, so only its pill says that it is closed. */
+  .board-region[data-access='closed'][data-opens-later] .board-notes {
     background: repeating-linear-gradient(135deg, transparent 0 10px, rgb(39 25 32 / 0.07) 10px 12px);
     border-color: #dfe4ec;
   }
 
-  .board-region[data-access='closed'] {
+  .board-region[data-access='closed'][data-opens-later] {
     background: #eef0f3;
   }
 
-  .board-region[data-access='closed'] .board-region-head {
+  .board-region[data-access='closed'][data-opens-later] .board-region-head {
     filter: saturate(0.45) brightness(0.9);
   }
 
@@ -342,6 +342,155 @@ body {
 
   .board-problem {
     @apply self-start;
+  }
+
+  /* The notes of a region sit on a field that scales with the room the region has. Every size in it is a number of units times --s. */
+  .notes-layer {
+    @apply flex flex-col gap-2;
+  }
+
+  .notes-toolbar {
+    @apply flex flex-wrap items-center gap-2;
+  }
+
+  .notes-toolbar .small-button {
+    @apply py-1;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+  }
+
+  .notes-count {
+    @apply ml-auto text-xs font-semibold;
+    color: #4b556b;
+  }
+
+  .note-field {
+    @apply relative w-full;
+    background: radial-gradient(rgb(39 25 32 / 0.12) 1px, transparent 1.4px) 0 0 / 24px 24px;
+  }
+
+  .note-card {
+    @apply absolute cursor-grab overflow-hidden;
+    padding: calc(var(--s) * 8px);
+    font-family: var(--font-hand);
+    /* Never below 14px on screen, whatever the room that the region has. */
+    font-size: max(14px, calc(var(--s) * 21px));
+    line-height: 1.12;
+    box-shadow: 2px 3px 0 rgb(39 25 32 / 0.22);
+    touch-action: none;
+    user-select: none;
+  }
+
+  .note-card:hover,
+  .note-card:focus-visible {
+    height: auto !important;
+    min-height: calc(var(--s) * 100px);
+    overflow: visible;
+    z-index: 4000 !important;
+  }
+
+  .note-card[data-selected] {
+    outline: 3px solid var(--ink);
+    outline-offset: 1px;
+  }
+
+  .note-card[data-spotlit] {
+    outline: 3px dashed #9c2a35;
+    outline-offset: 2px;
+  }
+
+  .note-card[data-dragging] {
+    @apply cursor-grabbing;
+    box-shadow: 6px 10px 0 rgb(39 25 32 / 0.25);
+  }
+
+  .note-stack {
+    @apply absolute top-0 right-0 px-1 text-xs font-bold;
+    font-family: system-ui, sans-serif;
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .note-text {
+    @apply break-words;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+  }
+
+  .note-card:hover .note-text,
+  .note-card:focus-visible .note-text {
+    display: block;
+    overflow: visible;
+  }
+
+  /* A note that this person cannot read yet: the incognito duck, in black and white, on paper that has lost its colour. */
+  .note-card[data-hidden] {
+    @apply grid place-items-center;
+    background: #e9e9e9;
+    filter: grayscale(1);
+  }
+
+  .incognito {
+    @apply pointer-events-none;
+    width: calc(var(--s) * 80px);
+    height: calc(var(--s) * 80px);
+    image-rendering: pixelated;
+  }
+
+  .note-selection {
+    @apply flex flex-wrap items-center gap-2 p-2;
+    background: #fff09a;
+    border: 2px solid var(--ink);
+  }
+
+  .note-selection .small-button {
+    @apply py-1;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+  }
+
+  .note-notice {
+    @apply absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 px-4 py-2 text-sm font-semibold;
+    color: #7d1f2b;
+    background: #fbdcd5;
+    border: 2px solid var(--ink);
+  }
+
+  .spotlight {
+    @apply absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 p-6;
+    background: rgb(39 25 32 / 0.72);
+  }
+
+  .spotlight-note {
+    @apply w-[min(32rem,90%)] -rotate-1 p-8;
+    font-family: var(--font-hand);
+    border: 2px solid var(--ink);
+    box-shadow: 6px 10px 0 rgb(0 0 0 / 0.35);
+  }
+
+  .spotlight-text {
+    @apply text-3xl leading-tight break-words;
+  }
+
+  .spotlight-ask {
+    @apply mt-5 text-xl font-semibold;
+    color: #7d1f2b;
+  }
+
+  .spotlight-actions {
+    @apply flex flex-wrap justify-center gap-3;
+  }
+
+  .spotlight-actions .small-button {
+    background: var(--paper);
+    border: 2px solid var(--ink);
+  }
+
+  .field textarea {
+    @apply w-full resize-none bg-white px-3 py-2 text-lg;
+    border: 2px solid var(--ink);
   }
 
   .facilitator {

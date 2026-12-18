@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { lookSchema } from './look.ts';
+import { noteMessages, type NoteAnswer, type NotesUpdate, type Spotlight } from './notes.ts';
 import { extraMinutesSchema, markSchema, minutesSchema, phaseSchema, regionSchema, sprintSchema, subtitleSchema, titleSchema } from './retro.ts';
 
 export const ROOM_NAME = 'office';
@@ -66,6 +67,7 @@ export const clientMessages = {
   markReady: z.strictObject({ mark: markSchema }),
   /** Asks for the clock of the server, so that a countdown can be drawn from it. */
   clock: z.strictObject({}),
+  ...noteMessages,
 };
 
 export type FacilitatorAction = 'claim' | 'handOver' | 'drop';
@@ -89,6 +91,12 @@ export interface ServerMessages {
   /** The time of the server, in milliseconds since the epoch. */
   clock: { now: number };
   marks: MarksUpdate;
+  /** Notes travel as these messages and never as shared state, so that the text of a hidden note can leave the server only through the code that decides who may read it. */
+  notes: NotesUpdate;
+  /** The note that the facilitator put in front of everybody, or null when there is none. */
+  spotlight: Spotlight | null;
+  /** Only to the person who asked, and for a move, an unstack, a tidy up or a spotlight only when it was refused. */
+  noteAnswer: NoteAnswer;
 }
 
 /** What the server says about the marks of private writing to one person. `ready` and `more` hold session ids, and only the facilitator receives them. */

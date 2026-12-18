@@ -28,10 +28,11 @@ export function BoardRegion({ region, phase, expanded, canExpand, busy, onToggle
   const { title, questions } = es.regions[region];
   const access = regionAccess(phase, region);
   const label = es.board.expand(title);
-  const pill = access === 'closed' ? (opensLater(phase, region) ? es.board.access.notYet : es.board.access.over) : es.board.access[access];
+  const later = access === 'closed' && opensLater(phase, region);
+  const pill = access === 'closed' ? (later ? es.board.access.notYet : es.board.access.over) : es.board.access[access];
 
   return (
-    <section aria-label={title} data-region={region} data-access={access} className="board-region">
+    <section aria-label={title} data-region={region} data-access={access} data-opens-later={later || undefined} className="board-region">
       <header className={`board-region-head ${REGION_TONES[region].header}`}>
         <h3 className="font-display text-lg font-semibold">{title}</h3>
         <span className="access-pill" data-access={access}>
