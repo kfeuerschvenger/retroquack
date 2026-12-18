@@ -49,6 +49,15 @@ export function hasUnseen(entries: readonly ChangelogEntry[], seen: string | nul
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.7.2',
+    date: '2026-12-18',
+    items: [
+      'Tu personaje camina a la misma velocidad desde el primer paso. Antes, al entrar o al volver a la pestaña, avanzaba más lento durante unos segundos si la imagen no llegaba a 60 cuadros por segundo.',
+      'Si la imagen va a tirones, el personaje ya no pierde el tiempo de esos cuadros: recorre la misma distancia y sigue sin atravesar muebles ni paredes.',
+      'Al hacer clic para caminar, la velocidad ya no baja un poco en cada esquina del recorrido.',
+    ],
+  },
+  {
     version: '0.7.1',
     date: '2026-12-18',
     items: [
