@@ -1,8 +1,7 @@
 import { z } from 'zod';
-import { regionSchema, tidyText, type Region, type TextDocument } from './retro.ts';
+import { regionSchema, type Region } from './retro.ts';
+import { noteDocumentSchema, type RichDocument } from './richText.ts';
 
-/** The longest text of a note, in characters. */
-export const NOTE_TEXT_MAX = 200;
 /** How many notes a region, the whole board and one person's connection may hold in a retro. The first keeps the layout of a region able to place every note. */
 export const NOTES_PER_REGION = 30;
 export const NOTES_PER_BOARD = 120;
@@ -28,19 +27,16 @@ export const NUDGE_FAR = 64;
 export const noteIdSchema = z.string().regex(/^[a-f0-9]{24}$/);
 export const ownerKeySchema = z.string().regex(/^[a-f0-9]{48}$/);
 
-/** The plain text of a note, tidied up. It has something to read and is at most `NOTE_TEXT_MAX` characters long. */
-export const noteTextSchema = z.string().max(NOTE_TEXT_MAX * 4).transform(tidyText).pipe(z.string().min(1).max(NOTE_TEXT_MAX));
-
 const coordinate = z.number().min(-100_000).max(100_000);
 
 /** Messages about notes, from a client to the room. */
 export const noteMessages = {
   /** Asks for the notes that this client may see now. The keys are the ones of the notes that this browser wrote, which is how an author gets their own text back during private writing. */
   requestNotes: z.strictObject({ keys: z.array(ownerKeySchema).max(NOTES_PER_BOARD) }),
-  createNote: z.strictObject({ id: noteIdSchema, key: ownerKeySchema, region: regionSchema, text: noteTextSchema, x: coordinate, y: coordinate }),
+  createNote: z.strictObject({ id: noteIdSchema, key: ownerKeySchema, region: regionSchema, content: noteDocumentSchema, x: coordinate, y: coordinate }),
   /** `key` is the proof of the author. After the reveal anyone moves a note, and `onto` stacks it on another one as similar. */
   moveNote: z.strictObject({ id: noteIdSchema, x: coordinate, y: coordinate, key: ownerKeySchema.optional(), onto: noteIdSchema.optional() }),
-  editNote: z.strictObject({ id: noteIdSchema, text: noteTextSchema, key: ownerKeySchema.optional() }),
+  editNote: z.strictObject({ id: noteIdSchema, content: noteDocumentSchema, key: ownerKeySchema.optional() }),
   deleteNote: z.strictObject({ id: noteIdSchema, key: ownerKeySchema.optional() }),
   unstackNote: z.strictObject({ id: noteIdSchema }),
   /** The facilitator arranges the notes of a region in a grid for everybody. */
@@ -66,7 +62,7 @@ export interface ShownNote {
   y: number;
   hidden: false;
   stackId: string | null;
-  content: TextDocument;
+  content: RichDocument;
 }
 
 export type NoteView = HiddenNote | ShownNote;

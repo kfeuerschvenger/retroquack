@@ -7,4 +7,5 @@ export * from './notes.ts';
 export * from './path.ts';
 export * from './protocol.ts';
 export * from './retro.ts';
+export * from './richText.ts';
 export * from './state.ts';

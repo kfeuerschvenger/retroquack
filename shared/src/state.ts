@@ -18,13 +18,15 @@ export const DuckState = schema({ x: t.uint16(), y: t.uint16() }, 'DuckState');
 export type DuckState = SchemaType<typeof DuckState>;
 
 /**
- * The retro that is open. Without one, `id` is an empty text. The title and subtitle are plain text for display. The stored documents live in the database.
+ * The retro that is open. Without one, `id` is an empty text. The title and subtitle come twice: as plain text, for labels and for anything that cannot show formatting, and as the stored document in JSON text, which is what the board draws. A subtitle document is empty text when there is no subtitle.
  */
 export const RetroState = schema(
   {
     id: t.string(),
     title: t.string(),
     subtitle: t.string(),
+    titleDoc: t.string(),
+    subtitleDoc: t.string(),
     sprint: t.uint16(),
     /** The sprint that the next retro suggests. */
     nextSprint: t.uint16(),

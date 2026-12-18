@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { clientMessages } from './protocol.ts';
 import {
-  clampToField, FIELD, findClearSpot, isClear, MAX_OVERLAP, NOTE_SIZE, NOTES_PER_REGION, noteTextSchema, overlapShare, stackOffset, TIDY_CELLS, tidyCell, type Placement,
+  clampToField, FIELD, findClearSpot, isClear, MAX_OVERLAP, NOTE_SIZE, NOTES_PER_REGION, overlapShare, stackOffset, TIDY_CELLS, tidyCell, type Placement,
 } from './notes.ts';
-import { notesRevealed } from './retro.ts';
+import { notesRevealed, textDocument } from './retro.ts';
 
 describe('note geometry', () => {
   it('keeps a whole note inside the field', () => {
@@ -40,13 +40,14 @@ describe('note geometry', () => {
 });
 
 describe('note messages', () => {
-  const create = { id: 'a'.repeat(24), key: 'b'.repeat(48), region: 'well', text: '  Hola \n mundo ', x: 1, y: 2 };
+  const create = { id: 'a'.repeat(24), key: 'b'.repeat(48), region: 'well', content: textDocument('Hola mundo'), x: 1, y: 2 };
 
-  it('tidies the text of a note, and refuses an empty or a long one', () => {
-    expect(clientMessages.createNote.parse(create).text).toBe('Hola mundo');
-    expect(noteTextSchema.safeParse('   ').success).toBe(false);
-    expect(noteTextSchema.safeParse('x'.repeat(201)).success).toBe(false);
-    expect(noteTextSchema.safeParse('x'.repeat(200)).success).toBe(true);
+  it('takes a document for a note, and refuses an empty or a long one', () => {
+    expect(clientMessages.createNote.parse(create).content).toEqual(textDocument('Hola mundo'));
+    expect(clientMessages.createNote.safeParse({ ...create, content: textDocument('   ') }).success).toBe(false);
+    expect(clientMessages.createNote.safeParse({ ...create, content: textDocument('x'.repeat(201)) }).success).toBe(false);
+    expect(clientMessages.createNote.safeParse({ ...create, content: textDocument('x'.repeat(200)) }).success).toBe(true);
+    expect(clientMessages.editNote.safeParse({ id: create.id, content: 'plain text' }).success).toBe(false);
   });
 
   it('refuses ids and keys that are not what the browser makes, and fields that it does not know', () => {

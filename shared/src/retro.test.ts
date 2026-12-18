@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clientMessages } from './protocol.ts';
-import { documentText, isRegion, neighbourPhase, regionAccess, regionSchema, REGIONS, textDocument, titleSchema, subtitleSchema, type Phase } from './retro.ts';
+import { documentText, isRegion, neighbourPhase, regionAccess, regionSchema, REGIONS, textDocument, type Phase } from './retro.ts';
 
 describe('retro documents', () => {
   it('builds a minimal Tiptap document from plain text and reads it back', () => {
@@ -48,24 +48,23 @@ describe('board regions', () => {
 });
 
 describe('retro inputs', () => {
-  it('tidies a title and refuses an empty or long one', () => {
-    expect(titleSchema.parse('  Retro \n  del   estanque ')).toBe('Retro del estanque');
-    expect(titleSchema.safeParse('   ').success).toBe(false);
-    expect(titleSchema.safeParse('x'.repeat(81)).success).toBe(false);
-    expect(titleSchema.safeParse('x'.repeat(80)).success).toBe(true);
-  });
-
-  it('lets a subtitle be empty, within its limit', () => {
-    expect(subtitleSchema.parse('  ')).toBe('');
-    expect(subtitleSchema.safeParse('x'.repeat(121)).success).toBe(false);
+  it('refuses an empty or long title, and lets a subtitle be empty within its limit', () => {
+    const { createRetro } = clientMessages;
+    expect(createRetro.safeParse({ title: textDocument('   ') }).success).toBe(false);
+    expect(createRetro.safeParse({ title: textDocument('x'.repeat(81)) }).success).toBe(false);
+    expect(createRetro.safeParse({ title: textDocument('x'.repeat(80)) }).success).toBe(true);
+    expect(createRetro.safeParse({ title: textDocument('a'), subtitle: textDocument('') }).success).toBe(true);
+    expect(createRetro.safeParse({ title: textDocument('a'), subtitle: textDocument('x'.repeat(121)) }).success).toBe(false);
+    expect(createRetro.safeParse({ title: 'a' }).success).toBe(false);
   });
 
   it('bounds the sprint and the durations of the timer', () => {
     const { createRetro, startTimer, addTime, moveRetro } = clientMessages;
-    expect(createRetro.safeParse({ title: 'a', sprint: 0 }).success).toBe(false);
-    expect(createRetro.safeParse({ title: 'a', sprint: 1000 }).success).toBe(false);
-    expect(createRetro.safeParse({ title: 'a', sprint: 4.5 }).success).toBe(false);
-    expect(createRetro.safeParse({ title: 'a', sprint: 12, subtitle: '' }).success).toBe(true);
+    const title = textDocument('a');
+    expect(createRetro.safeParse({ title, sprint: 0 }).success).toBe(false);
+    expect(createRetro.safeParse({ title, sprint: 1000 }).success).toBe(false);
+    expect(createRetro.safeParse({ title, sprint: 4.5 }).success).toBe(false);
+    expect(createRetro.safeParse({ title, sprint: 12, subtitle: textDocument('') }).success).toBe(true);
     expect([0, 1, 120, 121, 1.5].map((minutes) => startTimer.safeParse({ minutes }).success)).toEqual([false, true, true, false, false]);
     expect([0, 1, 30, 31].map((minutes) => addTime.safeParse({ minutes }).success)).toEqual([false, true, true, false]);
     expect(moveRetro.safeParse({ from: 'nowhere', direction: 'next' }).success).toBe(false);

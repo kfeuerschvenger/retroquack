@@ -1,11 +1,12 @@
-import { documentText, isPhase, neighbourPhase, REFUSAL, SPRINT_MAX, textDocument, type OfficeRoomState, type Phase, type ReadyMark, type Region } from '@retroquack/shared';
+import { documentText, hasVisibleText, isPhase, neighbourPhase, REFUSAL, SPRINT_MAX, type OfficeRoomState, type Phase, type ReadyMark, type Region, type RichDocument } from '@retroquack/shared';
 import type { RetroRecord, Storage } from './storage/Storage.ts';
 
 const MINUTE_MS = 60_000;
 
 export interface NewRetroRequest {
-  title: string;
-  subtitle?: string | undefined;
+  title: RichDocument;
+  /** A subtitle without any text is no subtitle. */
+  subtitle?: RichDocument | undefined;
   sprint?: number | undefined;
 }
 
@@ -54,7 +55,7 @@ export class RetroDirector {
     // The database allows one open retro, so a request that lost a race against another one is a conflict and not a failure.
     return this.persist(() => {
       // Copying the actions that the last retro kept belongs here, once notes and the closing review exist (tasks 5 and 9).
-      const record = storage.retros.create({ title: textDocument(title), subtitle: subtitle ? textDocument(subtitle) : null, sprint: sprint ?? storage.retros.nextSprint() });
+      const record = storage.retros.create({ title, subtitle: subtitle && hasVisibleText(documentText(subtitle)) ? subtitle : null, sprint: sprint ?? storage.retros.nextSprint() });
       this.show(record);
     }, true);
   }
@@ -189,6 +190,8 @@ export class RetroDirector {
     retro.id = record.id;
     retro.title = documentText(record.title);
     retro.subtitle = documentText(record.subtitle);
+    retro.titleDoc = JSON.stringify(record.title);
+    retro.subtitleDoc = record.subtitle === null ? '' : JSON.stringify(record.subtitle);
     retro.sprint = record.sprint ?? 0;
     retro.nextSprint = Math.min((record.sprint ?? 0) + 1, SPRINT_MAX);
     retro.phase = isPhase(record.phase) ? record.phase : 'preparation';
@@ -202,6 +205,8 @@ export class RetroDirector {
     retro.id = '';
     retro.title = '';
     retro.subtitle = '';
+    retro.titleDoc = '';
+    retro.subtitleDoc = '';
     retro.sprint = 0;
     retro.nextSprint = Math.min(this.storage?.retros.nextSprint() ?? 1, SPRINT_MAX);
     retro.phase = '';

@@ -5,8 +5,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { migrate } from './migrate.ts';
 import { SqliteNoteStore, type NoteStore } from './NoteStore.ts';
 
-/** Anything that JSON can hold. Titles are editor documents, which later tasks define. */
-export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+/** Anything that JSON can hold, where a property left undefined is simply not written. Titles and notes are editor documents. */
+export type Json = string | number | boolean | null | Json[] | { [key: string]: Json | undefined };
 
 export interface RetroRecord {
   id: string;

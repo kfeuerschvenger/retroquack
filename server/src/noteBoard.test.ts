@@ -37,7 +37,7 @@ function setup(initial: Phase = 'writing', storage: Storage = openStorage(':memo
     isFacilitator: (session) => session === 'fac',
   };
   const board = new NoteBoard(storage, { retroId: () => retro, phase: () => phase }, link);
-  const create = (session: string, n: number, region: Region, text: string, x = 20, y = 20) => board.create(session, { id: id(n), key: key(n), region, text, x, y });
+  const create = (session: string, n: number, region: Region, text: string, x = 20, y = 20) => board.create(session, { id: id(n), key: key(n), region, content: textDocument(text), x, y });
   const answers = (session: string) => sent.filter((message) => message.to === session && message.type === 'noteAnswer').map((message) => message.payload as ServerMessages['noteAnswer']);
   /** What a client holds after the updates that it received, built the way that the interface builds it. */
   const held = (session: string): Map<string, NoteView> => {
@@ -67,9 +67,9 @@ describe('what each person may read', () => {
     const SECRET = 'cambiemos el plan secreto del pato';
     expect(create('ana', 1, 'well', SECRET, 100, 100)).toBe(true);
     board.move('ana', { id: id(1), x: 300, y: 200, key: key(1) });
-    board.edit('ana', { id: id(1), text: `${SECRET} otra vez`, key: key(1) });
+    board.edit('ana', { id: id(1), content: textDocument(`${SECRET} otra vez`), key: key(1) });
     board.tidy('fac', 'well');
-    board.edit('fac', { id: id(1), text: 'una edicion de quien facilita' });
+    board.edit('fac', { id: id(1), content: textDocument('una edicion de quien facilita') });
     board.spotlight('fac', { id: id(1), ask: true });
     board.request('luis', []);
     board.request('luis', [key(2)]);
@@ -99,7 +99,7 @@ describe('what each person may read', () => {
     const { board, sent, create } = setup();
     create('ana', 1, 'well', 'algo privado');
     const before = sent.filter(({ to, type }) => to === 'luis' && type === 'notes').length;
-    board.edit('ana', { id: id(1), text: 'algo privado, mejor dicho', key: key(1) });
+    board.edit('ana', { id: id(1), content: textDocument('algo privado, mejor dicho'), key: key(1) });
     expect(sent.filter(({ to, type }) => to === 'luis' && type === 'notes')).toHaveLength(before);
     board.move('ana', { id: id(1), x: 400, y: 400, key: key(1) });
     const last = sent.filter(({ to, type }) => to === 'luis' && type === 'notes').at(-1)!.payload as ServerMessages['notes'];
@@ -145,7 +145,7 @@ describe('what each person may read', () => {
     expect(held('ana').size).toBe(0);
     expect(create('ana', 2, 'well', 'dos')).toBe(false);
     expect(answers('ana').at(-1)).toEqual({ action: 'create', id: id(2), ok: false, reason: 'closed' });
-    board.edit('ana', { id: id(1), text: 'x', key: key(1) });
+    board.edit('ana', { id: id(1), content: textDocument('x'), key: key(1) });
     expect(answers('ana').at(-1)).toMatchObject({ action: 'edit', ok: false, reason: 'closed' });
   });
 });
@@ -154,9 +154,9 @@ describe('who may change a note', () => {
   it('lets only the key of the author, or the facilitator, edit and delete', () => {
     const { board, answers, create, stored, held, setPhase } = setup();
     create('ana', 1, 'well', 'mio');
-    board.edit('luis', { id: id(1), text: 'ajeno' });
+    board.edit('luis', { id: id(1), content: textDocument('ajeno') });
     expect(answers('luis').at(-1)).toMatchObject({ action: 'edit', ok: false, reason: 'foreign' });
-    board.edit('luis', { id: id(1), text: 'ajeno', key: key(2) });
+    board.edit('luis', { id: id(1), content: textDocument('ajeno'), key: key(2) });
     expect(answers('luis').at(-1)).toMatchObject({ ok: false, reason: 'foreign' });
     board.remove('luis', { id: id(1), key: key(2) });
     expect(answers('luis').at(-1)).toMatchObject({ action: 'delete', ok: false, reason: 'foreign' });
@@ -164,15 +164,15 @@ describe('who may change a note', () => {
 
     // The same holds after the reveal: moving is for everybody, and the text is not.
     setPhase('reveal');
-    board.edit('luis', { id: id(1), text: 'ajeno', key: key(2) });
+    board.edit('luis', { id: id(1), content: textDocument('ajeno'), key: key(2) });
     expect(documentText(stored(1).content)).toBe('mio');
 
-    board.edit('ana', { id: id(1), text: 'mio, corregido', key: key(1) });
+    board.edit('ana', { id: id(1), content: textDocument('mio, corregido'), key: key(1) });
     expect(documentText(stored(1).content)).toBe('mio, corregido');
     expect(answers('ana').at(-1)).toEqual({ action: 'edit', id: id(1), ok: true });
     for (const person of ['ana', 'luis', 'eva', 'fac']) expect(documentText((held(person).get(id(1)) as { content: unknown }).content)).toBe('mio, corregido');
 
-    board.edit('fac', { id: id(1), text: 'moderado' });
+    board.edit('fac', { id: id(1), content: textDocument('moderado') });
     expect(documentText(stored(1).content)).toBe('moderado');
     board.remove('fac', { id: id(1) });
     expect(stored(1)).toBeUndefined();
@@ -192,9 +192,9 @@ describe('who may change a note', () => {
   it('keeps a note for whoever cleared their storage, who cannot prove it, while the facilitator still can', () => {
     const { board, answers, create, stored } = setup();
     create('ana', 1, 'well', 'uno');
-    board.edit('ana', { id: id(1), text: 'sin clave' });
+    board.edit('ana', { id: id(1), content: textDocument('sin clave') });
     expect(answers('ana').at(-1)).toMatchObject({ ok: false, reason: 'foreign' });
-    board.edit('fac', { id: id(1), text: 'con el rol' });
+    board.edit('fac', { id: id(1), content: textDocument('con el rol') });
     expect(documentText(stored(1).content)).toBe('con el rol');
   });
 
@@ -219,7 +219,7 @@ describe('who may change a note', () => {
     first.create('ana', 1, 'well', 'viejo');
     storage.retros.close(first.retro);
     const second = setup('writing', storage);
-    second.board.edit('fac', { id: id(1), text: 'nuevo' });
+    second.board.edit('fac', { id: id(1), content: textDocument('nuevo') });
     expect(second.answers('fac').at(-1)).toMatchObject({ ok: false, reason: 'absent' });
     second.board.remove('fac', { id: id(1) });
     expect(second.stored(1)).toBeDefined();
@@ -486,7 +486,7 @@ describe('keeping a client in step with the server', () => {
   it('gives the author the new text of a note that the facilitator edited during private writing, the next time they ask', () => {
     const { board, held, create } = setup();
     create('ana', 1, 'well', 'mi texto');
-    board.edit('fac', { id: id(1), text: 'texto moderado' });
+    board.edit('fac', { id: id(1), content: textDocument('texto moderado') });
     expect(documentText((held('ana').get(id(1)) as { content: unknown }).content)).toBe('mi texto');
     board.request('ana', [key(1)]);
     expect(documentText((held('ana').get(id(1)) as { content: unknown }).content)).toBe('texto moderado');

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
-  clampToField, findClearSpot, NOTE_SIZE, NOTES_PER_BOARD, NOTES_PER_REGION, notesRevealed, regionAccess, stackOffset, textDocument, tidyCell,
+  clampToField, findClearSpot, NOTE_SIZE, NOTES_PER_BOARD, NOTES_PER_REGION, notesRevealed, regionAccess, stackOffset, tidyCell,
   type NoteAction, type NoteRefusal, type NoteRequest as Request, type Phase, type Placement, type Region, type ServerMessages, type Spotlight,
 } from '@retroquack/shared';
 import { viewOf } from './noteViews.ts';
@@ -65,7 +65,7 @@ export class NoteBoard {
   }
 
   /** Whether the request made a note, which the room counts against the person's limit. */
-  create(session: string, { id, key, region, text, x, y }: Request<'createNote'>): boolean {
+  create(session: string, { id, key, region, content, x, y }: Request<'createNote'>): boolean {
     const open = this.open(session, 'create', id);
     if (!open) return false;
     const { storage, retroId, phase } = open;
@@ -76,7 +76,7 @@ export class NoteBoard {
     const spot = findClearSpot({ x, y }, storage.notes.list(retroId).filter((note) => note.region === region));
     if (!spot) return this.refused(session, 'create', 'noSpace', id);
     return this.attempt(session, 'create', id, () => {
-      const note = storage.notes.create({ id, retroId, region, content: textDocument(text), ownerKeyHash: hashOwnerKey(key), ...spot });
+      const note = storage.notes.create({ id, retroId, region, content, ownerKeyHash: hashOwnerKey(key), ...spot });
       this.publish([note], { session, id });
       this.answer(session, 'create', id);
       return true;
@@ -112,7 +112,7 @@ export class NoteBoard {
   }
 
   /** Changes the text of a note. Only the key of its author, or the facilitator, may. */
-  edit(session: string, { id, text, key }: Request<'editNote'>): void {
+  edit(session: string, { id, content, key }: Request<'editNote'>): void {
     const open = this.open(session, 'edit', id);
     if (!open) return;
     const { storage, retroId, phase } = open;
@@ -121,7 +121,7 @@ export class NoteBoard {
     const proof = this.proof(session, note, key);
     if (!proof && !this.link.isFacilitator(session)) return void this.refuse(session, 'edit', 'foreign', id);
     this.attempt(session, 'edit', id, () => {
-      storage.notes.setContent(id, textDocument(text));
+      storage.notes.setContent(id, content);
       const changed = storage.notes.find(id)!;
       // Before the reveal an edit is nobody else's business, and telling everybody that it happened would say that somebody is writing.
       if (notesRevealed(phase)) this.publish([changed], proof);

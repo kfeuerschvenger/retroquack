@@ -2,6 +2,7 @@ import type { Spotlight } from '@retroquack/shared';
 import type { NoteItem } from '../net/NoteBook.ts';
 import { es } from './es.ts';
 import { REGION_TONES } from './regionTones.ts';
+import { RichText } from './RichText.tsx';
 
 interface Props {
   spotlight: Spotlight;
@@ -18,7 +19,7 @@ export function SpotlightNote({ spotlight, note, facilitating, onAsk, onClose }:
     <section className="spotlight" aria-label={es.notes.spotlight.title}>
       <div className={`spotlight-note ${REGION_TONES[note.region].note}`}>
         <p className="sr-only">{es.notes.spotlight.description}</p>
-        <p className="spotlight-text">{note.text}</p>
+        {note.content && <RichText className="spotlight-text" document={note.content} />}
         <p role="status" className="spotlight-ask empty:hidden">
           {spotlight.ask ? es.notes.spotlight.ask : ''}
         </p>
