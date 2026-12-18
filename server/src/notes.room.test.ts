@@ -129,10 +129,10 @@ describe('notes over the wire', () => {
     const SECRET = 'el patito feo se queja del despliegue';
     ana.send('createNote', { id: id(1), key: key(1), region: 'badly', content: textDocument(SECRET), x: 50, y: 50 });
     await vi.waitFor(() => expect(answers(ana)).toEqual([{ action: 'create', id: id(1), ok: true }]));
-    await sleep(120);
+    await sleep(250);
     ana.send('moveNote', { id: id(1), x: 400, y: 300, key: key(1) });
     await vi.waitFor(() => expect(held(luis).get(id(1))).toMatchObject({ x: 400, y: 300, hidden: true }));
-    await sleep(120);
+    await sleep(250);
     ana.send('editNote', { id: id(1), content: textDocument(`${SECRET}, otra vez`), key: key(1) });
     await vi.waitFor(() => expect(answers(ana)).toHaveLength(2));
     boss.send('tidyRegion', { region: 'badly' });
@@ -192,12 +192,12 @@ describe('notes over the wire', () => {
     expect(answers(ana)[1]).toMatchObject({ ok: false, reason: 'throttled' });
     // Every honest note needs the time that a throttle leaves, and the limit comes after that many.
     for (let n = 2; n <= NOTES_PER_PERSON; n += 1) {
-      await sleep(320);
+      await sleep(400);
       const region = (['well', 'badly', 'ideas'] as const)[n % 3]!;
       ana.send('createNote', { id: id(n + 10), key: key(n + 10), region, content: textDocument(`nota ${n}`), x: Math.floor(n / 3) * 170, y: Math.floor(n / 3) * 120 });
       await vi.waitFor(() => expect(answers(ana)).toHaveLength(n + 1));
     }
-    await sleep(320);
+    await sleep(400);
     ana.send('createNote', { id: id(99), key: key(99), region: 'well', content: textDocument('de mas'), x: 700, y: 700 });
     await vi.waitFor(() => expect(answers(ana).at(-1)).toMatchObject({ ok: false, reason: 'limitPerson' }));
     await finish(boss);
@@ -253,7 +253,7 @@ describe('notes over the wire', () => {
     const note = richNote(SECRET);
     ana.send('createNote', { id: id(1), key: key(1), region: 'badly', content: note, x: 50, y: 50 });
     await vi.waitFor(() => expect(answers(ana)).toEqual([{ action: 'create', id: id(1), ok: true }]));
-    await sleep(120);
+    await sleep(250);
     ana.send('moveNote', { id: id(1), x: 300, y: 200, key: key(1) });
     boss.send('tidyRegion', { region: 'badly' });
     const late = await enter('Max');

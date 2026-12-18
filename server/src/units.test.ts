@@ -1,4 +1,4 @@
-import { DUCK_START, Floor, FLOOR_BOUNDS, OBSTACLES, WALK_SPEED, type DuckEvent } from '@retroquack/shared';
+import { DUCK_START, Floor, FLOOR_BOUNDS, MAX_FRAME_SECONDS, OBSTACLES, reportRoute, WALK_SPEED, walkKeys, type DuckEvent, type Point } from '@retroquack/shared';
 import { describe, expect, it } from 'vitest';
 import { AttemptLimiter } from './AttemptLimiter.ts';
 import { DuckBrain } from './DuckBrain.ts';
@@ -75,6 +75,21 @@ describe('MoveGuard', () => {
 
   it('rejects a short jump through a wall', () => {
     expect(new MoveGuard(floor, start, 0).accept({ x: 330, y: 50 }, 5000)).toBe(false);
+  });
+
+  it('accepts a long frame that slid around a corner when its stretches are reported one by one', () => {
+    const corner = new Floor({ left: 0, top: 0, right: 400, bottom: 400 }, [{ x: 100, y: 100, width: 50, height: 50 }]);
+    const from = { x: 80, y: 137 };
+    const trail: Point[] = [];
+    const end = walkKeys(corner, from, 1, 1, MAX_FRAME_SECONDS, trail);
+    // The straight line to the end cuts the corner of the furniture, and is longer than a step that needs no path.
+    expect(corner.isClear(from, end)).toBe(false);
+    expect(Math.hypot(end.x - from.x, end.y - from.y)).toBeGreaterThan(12);
+    const route = reportRoute(corner, from, trail, end);
+    expect(route.length).toBeGreaterThan(1);
+    const guard = new MoveGuard(corner, from, 0);
+    for (const point of route) expect(guard.accept(point, MAX_FRAME_SECONDS * 1000)).toBe(true);
+    expect(guard.position).toEqual(end);
   });
 
   it('rejects someone who keeps running too fast', () => {

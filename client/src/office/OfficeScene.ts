@@ -1,5 +1,5 @@
 import {
-  BOARD, BOARD_SPOT, CABINET, CABINET_SPOT, CHAIR, DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, NEWS, NEWS_SPOT, OBSTACLES, PROPS, RUG, TILE, WALK_SPEED, WALL_HEIGHT, WALL_PROPS, WARDROBE, WARDROBE_SPOT, WORLD,
+  BOARD, BOARD_SPOT, CABINET, CABINET_SPOT, CHAIR, DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, NEWS, NEWS_SPOT, OBSTACLES, PROPS, RUG, TILE, WALL_HEIGHT, WALL_PROPS, WARDROBE, WARDROBE_SPOT, WORLD, frameSeconds, reportRoute, walkKeys, walkPath,
   type Point,
 } from '@retroquack/shared';
 import Phaser from 'phaser';
@@ -41,6 +41,8 @@ export class OfficeScene extends Phaser.Scene {
   private keys!: Keys;
   private path: Point[] = [];
   private lastSent: Point = { x: 0, y: 0 };
+  /** The stretches walked since the last report, which the server checks when the straight line to the end would cut a corner. */
+  private trail: Point[] = [];
   private lastSentAt = 0;
   private focused: ObjectId | null = null;
   private unsubscribe: (() => void)[] = [];
@@ -71,9 +73,9 @@ export class OfficeScene extends Phaser.Scene {
     this.fitCamera();
   }
 
-  update(_time: number, delta: number): void {
-    // A tab in the background can report a huge step, which would carry a character through a wall.
-    const seconds = Math.min(Math.max(delta, 1), 50) / 1000;
+  update(): void {
+    // The loop's own delta is smoothed, and it is cut to one 60 Hz frame for the first 120 frames and after every return to the tab, which would slow every walk then. The raw time is walked in short stretches instead.
+    const seconds = frameSeconds(this.game.loop.rawDelta);
     const now = performance.now();
     this.moveMe(seconds);
     this.reportMove(now);
@@ -187,6 +189,7 @@ export class OfficeScene extends Phaser.Scene {
       this.session.onState(() => this.syncState()),
       this.session.on('correct', (point) => {
         this.path = [];
+        this.trail = [];
         this.lastSent = point;
         this.me.place(point);
       }),
@@ -251,24 +254,17 @@ export class OfficeScene extends Phaser.Scene {
     const held = (a: Phaser.Input.Keyboard.Key, b: Phaser.Input.Keyboard.Key) => (active && (a.isDown || b.isDown) ? 1 : 0);
     let dx = held(keys.right, keys.d) - held(keys.left, keys.a);
     let dy = held(keys.down, keys.s) - held(keys.up, keys.w);
-    const step = WALK_SPEED * seconds;
     const before = { x: me.x, y: me.y };
     let next: Point = before;
     if (dx !== 0 || dy !== 0) {
       this.path = [];
-      const length = Math.hypot(dx, dy);
-      next = this.floor.slide(before, (dx / length) * step, (dy / length) * step);
+      next = walkKeys(this.floor, before, dx, dy, seconds, this.trail);
     } else if (this.path.length > 0 && this.session.getConnection().online) {
-      const target = this.path[0];
-      dx = target.x - before.x;
-      dy = target.y - before.y;
-      const distance = Math.hypot(dx, dy);
-      if (distance > step) {
-        next = { x: before.x + (dx / distance) * step, y: before.y + (dy / distance) * step };
-      } else {
-        next = target;
-        this.path.shift();
-      }
+      const walk = walkPath(before, this.path, seconds, this.trail);
+      next = walk.position;
+      this.path = walk.path;
+      dx = next.x - before.x;
+      dy = next.y - before.y;
     }
     const moved = next.x !== before.x || next.y !== before.y;
     me.direction = facing(dx, dy, me.direction);
@@ -282,9 +278,11 @@ export class OfficeScene extends Phaser.Scene {
     const { x, y } = this.me;
     if (now - this.lastSentAt < MOVE_INTERVAL_MS || (x === this.lastSent.x && y === this.lastSent.y)) return;
     if (!this.session.getConnection().online) return;
+    const route = reportRoute(this.floor, this.lastSent, this.trail, { x, y });
+    this.trail = [];
     this.lastSent = { x, y };
     this.lastSentAt = now;
-    this.session.move(this.lastSent);
+    for (const point of route) this.session.move(point);
   }
 
   private nearFurniture(): Furniture | undefined {
