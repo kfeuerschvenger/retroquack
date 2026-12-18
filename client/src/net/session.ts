@@ -1,5 +1,5 @@
 import { Client, type Room } from '@colyseus/sdk';
-import { OfficeRoomState, REFUSAL, ROOM_NAME, type Character, type Emote, type FacilitatorAnswer, type MarksUpdate, type Phase, type Point, type ReadyMark, type RetroAction, type RetroAnswer, type ServerMessages } from '@retroquack/shared';
+import { OfficeRoomState, REFUSAL, ROOM_NAME, type Character, type Emote, type FacilitatorAnswer, type MarksUpdate, type Phase, type Point, type ReadyMark, type Region, type RetroAction, type RetroAnswer, type ServerMessages } from '@retroquack/shared';
 
 /** Why someone could not enter, or had to leave. */
 export type Problem = 'wrongKey' | 'tooManyAttempts' | 'invalid' | 'full' | 'unreachable' | 'lost';
@@ -160,6 +160,11 @@ export class OfficeSession {
 
   stopTimer(): Promise<RetroAnswer> {
     return this.askAboutRetro('timer', () => this.room.send('stopTimer', {}));
+  }
+
+  /** The facilitator expands a region to full screen for everybody, or collapses it. */
+  expandRegion(region: Region | null): Promise<RetroAnswer> {
+    return this.askAboutRetro('expand', () => this.room.send('expandRegion', { region }));
   }
 
   /** Tells the room whether this person is done with their private writing. */

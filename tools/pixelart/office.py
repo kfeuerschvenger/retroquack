@@ -70,8 +70,8 @@ def window() -> Image.Image:
     return c.image()
 
 
-def board() -> Image.Image:
-    """The retro board: four coloured regions with notes, in a wooden frame, 160x62."""
+def board(opened: bool) -> Image.Image:
+    """The retro board: four coloured regions with notes, in a wooden frame, 160x62. The open one has lost its notes, which are on screen."""
     c = Canvas(160, 62)
     c.panel(1, 1, 158, 56, [WOOD[1], WOOD[2], WOOD[4]])
     c.rect(4, 4, 152, 50, METAL[2])
@@ -83,6 +83,10 @@ def board() -> Image.Image:
         c.rect(x + 4, 7, 20 + index % 3 * 3, 2, WHITE)
         for n in range(6 - index % 2):
             nx, ny = x + 3 + n % 3 * 11, 15 + n // 3 * 17 + (n * 7 + index * 3) % 4
+            if opened and n % 2 == 0:
+                # The pale mark of a note that is not there.
+                c.rect(nx, ny, 9, 10, METAL[4])
+                continue
             c.rect(nx + 1, ny + 1, 9, 10, METAL[3])
             c.rect(nx, ny, 9, 10, note)
             c.rect(nx + 1, ny + 3, 6, 1, ink)
@@ -580,7 +584,8 @@ SPRITES = {
     "floor-4": lambda: floor(3),
     "wall": wall,
     "window": window,
-    "board": board,
+    "board-closed": lambda: board(False),
+    "board-open": lambda: board(True),
     "desk": desk,
     "computer": computer,
     "mug": mug,

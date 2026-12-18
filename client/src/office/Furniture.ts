@@ -14,6 +14,8 @@ interface Options {
   onUse: () => void;
   /** How far in front of the things at its height it is drawn, for an object that lies on a piece of furniture. Those have no shadow of their own. */
   lift?: number;
+  /** Which side of the object the arrow of a pending object sits on. An object at the top of the wall has no room above it. */
+  arrow?: 'above' | 'below';
 }
 
 /** An object that opens a window. It glows when it can be used, and pulses under an arrow until its first use, so that nobody has to guess. */
@@ -23,20 +25,22 @@ export class Furniture {
   hovered = false;
   private used = false;
   private readonly at: Point;
+  private readonly below: boolean;
   private readonly image: Phaser.GameObjects.Image;
   private readonly glow: Phaser.GameObjects.Image;
   private readonly arrow: Phaser.GameObjects.Image;
 
-  constructor(scene: Phaser.Scene, { id, at, spot, onUse, lift }: Options) {
+  constructor(scene: Phaser.Scene, { id, at, spot, onUse, lift, arrow }: Options) {
     this.id = id;
     this.at = at;
+    this.below = arrow === 'below';
     this.spot = spot;
     if (lift === undefined) scene.add.image(at.x, at.y - 1, shadowTexture(scene, 46)).setDepth(1);
     const depth = at.y + (lift ?? 0);
     this.image = scene.add.image(at.x, at.y, `${id}-closed`).setOrigin(0.5, 1).setDepth(depth).setInteractive({ useHandCursor: true });
     createGlow(scene, `${id}-glow`, `${id}-closed`, this.image.width, this.image.height);
     this.glow = scene.add.image(at.x, at.y - this.image.height / 2, `${id}-glow`, 0).setDepth(depth - 0.5).setAlpha(0);
-    this.arrow = scene.add.image(at.x, 0, 'arrow').setOrigin(0.5, 1).setDepth(940);
+    this.arrow = scene.add.image(at.x, 0, 'arrow').setOrigin(0.5, this.below ? 0 : 1).setFlipY(this.below).setDepth(940);
     this.image.on('pointerover', () => (this.hovered = true));
     this.image.on('pointerout', () => (this.hovered = false));
     this.image.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, event: Phaser.Types.Input.EventData) => {
@@ -65,7 +69,8 @@ export class Furniture {
 
   /** Updates the glow. The wave goes from 0 to 1 and moves the pulse and the arrow. A pending object pulses under its arrow, and `pending` is whether it still has something to show. */
   update(highlighted: boolean, wave: number, pending: boolean): void {
-    this.arrow.setVisible(pending && !highlighted).setY(this.at.y - this.image.height - 8 - Math.round(wave * 6));
+    const bounce = Math.round(wave * 6);
+    this.arrow.setVisible(pending && !highlighted).setY(this.below ? this.at.y + 6 + bounce : this.at.y - this.image.height - 8 - bounce);
     const target = highlighted ? 1 : pending ? 0.45 + 0.55 * wave : 0;
     this.glow.setAlpha(Phaser.Math.Linear(this.glow.alpha, target, 0.2));
   }

@@ -1,6 +1,6 @@
-import { CHANGELOG, type Character, type Emote } from '@retroquack/shared';
-import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { CHANGELOG, type Character, type Emote, type Region } from '@retroquack/shared';
+import { AnimatePresence } from 'motion/react';
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { OBJECT_IDS, OfficeBridge, type ObjectId } from './bridge/officeBridge.ts';
 import { EntryScreen } from './editor/EntryScreen.tsx';
 import { WardrobeWindow } from './editor/WardrobeWindow.tsx';
@@ -11,13 +11,17 @@ import { recallEntry, rememberEntry, type Entry } from './net/remembered.ts';
 import { enterOffice, type OfficeSession, type Problem } from './net/session.ts';
 import { Office } from './office/Office.tsx';
 import { ArchiveFolder } from './ui/ArchiveFolder.tsx';
+import { BoardButton } from './ui/BoardButton.tsx';
+import { BoardWindow } from './ui/BoardWindow.tsx';
 import { EmoteBar } from './ui/EmoteBar.tsx';
 import { FacilitatorControl } from './ui/FacilitatorControl.tsx';
 import { es } from './ui/es.ts';
+import { HintCard } from './ui/HintCard.tsx';
 import { NewsBoard } from './ui/NewsBoard.tsx';
 import { ObjectLabel } from './ui/ObjectLabel.tsx';
 import { RetroBar } from './ui/RetroBar.tsx';
 import { RetroControls } from './ui/RetroControls.tsx';
+import { useHints } from './ui/useHints.ts';
 import { useNews } from './ui/useNews.ts';
 
 /** The entry screen, and then the office. */
@@ -53,12 +57,19 @@ interface SharedOfficeProps {
   onLost: () => void;
 }
 
+/** Draws the notes of a region on the board. */
+type NotesRenderer = (region: Region) => ReactNode;
+
+/** Notes do not exist yet. Giving the board a renderer here turns the notes on, and the note hint with them. */
+const renderNotes = undefined as NotesRenderer | undefined;
+
 /** The office with its interface on top. */
 function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeProps) {
   const [bridge] = useState(() => new OfficeBridge());
   // Objects move on screen with the camera. Only their labels follow every step, and the rest renders once they exist.
   const ready = useSyncExternalStore(bridge.subscribe, () => bridge.getState().objects.cabinet !== undefined);
   const hasMoved = useSyncExternalStore(bridge.subscribe, () => bridge.getState().hasMoved);
+  const nearObject = useSyncExternalStore(bridge.subscribe, () => bridge.getState().highlight !== null);
   const { online, ended } = useSyncExternalStore(session.subscribe, session.getConnection);
   const [open, setOpen] = useState<ObjectId | null>(null);
   const [facilitating, setFacilitating] = useState(false);
@@ -69,6 +80,7 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
   const version = useAppVersion();
   const news = useNews();
   const { unseen, markSeen } = news;
+  const hints = useHints({ ready, hasMoved, nearObject, windowOpen: open !== null, boardWriting: open === 'board' && retro.phase === 'writing', notesEnabled: renderNotes !== undefined });
 
   useEffect(
     () =>
@@ -93,7 +105,8 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
   };
 
   return (
-    <main className="fixed inset-0 overflow-hidden">
+    // Phaser listens to the mouse on the whole window, so a click on a button of the interface would also reach the objects and the floor behind it.
+    <main className="fixed inset-0 overflow-hidden" onMouseDown={(event) => event.stopPropagation()}>
       <Office bridge={bridge} session={session} label={es.office.label} />
       {OBJECT_IDS.map((id) => (
         <ObjectLabel key={id} bridge={bridge} id={id} />
@@ -125,16 +138,24 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
         )}
       </RetroBar>
       {ready && <EmoteBar bridge={bridge} onEmote={emote} />}
+      <BoardButton bridge={bridge} />
       <AnimatePresence>
-        {ready && !hasMoved && (
-          <motion.p className="hint" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.6 } }} exit={{ opacity: 0, y: 12 }}>
-            {es.hint.move}
-          </motion.p>
-        )}
+        {hints.current && hints.current !== 'note' && <HintCard key={hints.current} id={hints.current} placement="office" onSkip={hints.dismiss} onSkipAll={hints.skipAll} />}
       </AnimatePresence>
       <p role="status" className="connection empty:hidden">
         {!online && !ended && es.connection.reconnecting}
       </p>
+      <BoardWindow
+        open={open === 'board'}
+        board={bridge.getState().objects.board}
+        retro={retro}
+        facilitating={facilitator}
+        onExpand={(region) => session.expandRegion(region)}
+        renderNotes={renderNotes}
+        hint={<AnimatePresence>{hints.current === 'note' && <HintCard key="note" id="note" placement="board" onSkip={hints.dismiss} onSkipAll={hints.skipAll} />}</AnimatePresence>}
+        onClose={close}
+        onFiled={() => bridge.emit('filed', 'board')}
+      />
       <ArchiveFolder open={open === 'cabinet'} cabinet={bridge.getState().objects.cabinet} onClose={close} onFiled={() => bridge.emit('filed', 'cabinet')} />
       <NewsBoard open={open === 'news'} news={bridge.getState().objects.news} entries={CHANGELOG} since={news.since} onClose={close} onFiled={() => bridge.emit('filed', 'news')} />
       <WardrobeWindow
