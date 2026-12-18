@@ -9,3 +9,4 @@ export * from './protocol.ts';
 export * from './retro.ts';
 export * from './richText.ts';
 export * from './state.ts';
+export * from './walk.ts';
