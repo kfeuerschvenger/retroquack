@@ -1,4 +1,4 @@
-import type { Phase, Region } from '@retroquack/shared';
+import type { Phase, Region, RichDocument } from '@retroquack/shared';
 import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -23,6 +23,8 @@ const view = (patch: Partial<RetroView> = {}): RetroView => ({
   id: 'r',
   title: 'Retro del estanque',
   subtitle: 'Patos al agua',
+  titleDoc: null,
+  subtitleDoc: null,
   sprint: 12,
   nextSprint: 13,
   phase: 'writing',
@@ -126,6 +128,18 @@ describe('BoardWindow', () => {
     expect(screen.getByText('Patos al agua')).toBeTruthy();
     expect(screen.getByText(es.retro.phases.preparation)).toBeTruthy();
     expect(screen.getAllByRole('region').map((region) => region.getAttribute('data-access'))).toEqual(['closed', 'closed', 'closed', 'closed']);
+  });
+
+  it('draws the formatted title and subtitle, and names the window by their plain text', () => {
+    const titleDoc = {
+      type: 'doc',
+      content: [{ type: 'heading', attrs: { level: 1, textAlign: 'center' }, content: [{ type: 'text', text: 'Retro ', marks: [{ type: 'bold' }] }, { type: 'text', text: 'del estanque' }] }],
+    } as RichDocument;
+    const subtitleDoc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Patos al agua', marks: [{ type: 'italic' }] }] }] } as RichDocument;
+    render(window_(view({ phase: 'preparation', titleDoc, subtitleDoc })));
+    const dialog = screen.getByRole('dialog', { name: 'Retro del estanque' });
+    expect(dialog.querySelector('.rich-heading[data-level="1"][data-align="center"] strong')?.textContent).toBe('Retro ');
+    expect(dialog.querySelector('.board-subtitle em')?.textContent).toBe('Patos al agua');
   });
 
   it('shows which regions take notes in each phase', () => {

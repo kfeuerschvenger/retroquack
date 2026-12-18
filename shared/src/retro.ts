@@ -58,23 +58,16 @@ export const READY_MARKS = ['ready', 'more'] as const;
 export type ReadyMark = (typeof READY_MARKS)[number];
 export const markSchema = z.enum([...READY_MARKS, 'none']);
 
-/** Plain text with its control characters turned into spaces and its spaces tidied up. */
+/** Plain text with its control characters turned into spaces and its spaces tidied up. The character that joins emoji stays, so that a family or a flag keeps its shape. */
 export function tidyText(text: string): string {
-  return text.replace(/[\p{C}\p{Zl}\p{Zp}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  return text.replace(/(?:(?!\u200D)[\p{C}\p{Zl}\p{Zp}])+/gu, ' ').replace(/\s+/g, ' ').trim();
 }
-
-/** A one line text of at most `max` characters, after tidying it. */
-const lineSchema = (max: number) => z.string().max(max * 4).transform(tidyText).pipe(z.string().max(max));
-
-export const titleSchema = lineSchema(TITLE_MAX_LENGTH).pipe(z.string().min(1));
-/** A subtitle may be empty, which means that there is none. */
-export const subtitleSchema = lineSchema(SUBTITLE_MAX_LENGTH);
 
 export const sprintSchema = z.number().int().min(1).max(SPRINT_MAX);
 export const minutesSchema = z.number().int().min(TIMER_MIN_MINUTES).max(TIMER_MAX_MINUTES);
 export const extraMinutesSchema = z.number().int().min(1).max(TIMER_ADD_MAX_MINUTES);
 
-/** A minimal Tiptap document, which the rich text of task 6 reads without a migration. */
+/** A document of one plain paragraph: the simplest document that the rich text accepts. */
 export type TextDocument = {
   type: 'doc';
   content: { type: 'paragraph'; content?: { type: 'text'; text: string }[] }[];
@@ -85,16 +78,26 @@ export function textDocument(text: string): TextDocument {
   return { type: 'doc', content: [{ type: 'paragraph', ...(text === '' ? {} : { content: [{ type: 'text', text }] }) }] };
 }
 
-/** The plain text of a stored document: its text nodes, with a space between paragraphs. Anything that is not a document gives an empty text. */
+/** Characters that take no room or draw nothing: joiners, variation selectors, fillers such as the Hangul and braille blanks. */
+const FILLER = /[\p{Default_Ignorable_Code_Point}\u2800]/gu;
+const VISIBLE = /[\p{L}\p{N}\p{P}\p{S}]/u;
+
+/** Whether a text has anything to see: a letter, a digit, a punctuation mark or a symbol, an emoji included, once the fillers are set aside. */
+export function hasVisibleText(text: string): boolean {
+  return VISIBLE.test(text.replace(FILLER, ''));
+}
+
+/** The plain text of a stored document: its text nodes, with a space for every line break and between blocks. Anything that is not a document gives an empty text. */
 export function documentText(document: unknown): string {
   const parts: string[] = [];
   const walk = (node: unknown): void => {
     if (typeof node !== 'object' || node === null) return;
     const { type, text, content } = node as { type?: unknown; text?: unknown; content?: unknown };
     if (type === 'text' && typeof text === 'string') parts.push(text);
+    if (type === 'hardBreak') parts.push(' ');
     if (Array.isArray(content)) {
       content.forEach(walk);
-      if (type === 'paragraph') parts.push(' ');
+      if (type === 'paragraph' || type === 'heading') parts.push(' ');
     }
   };
   walk(document);

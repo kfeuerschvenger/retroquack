@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import type { NoteItem } from '../net/NoteBook.ts';
 import { es } from './es.ts';
 import { REGION_TONES } from './regionTones.ts';
+import { RichText } from './RichText.tsx';
 
 /** How far the pointer moves before a press becomes a drag, in screen pixels. A plain click selects. */
 const DRAG_THRESHOLD = 5;
@@ -141,7 +142,7 @@ export function NoteCard({ note, region, scale, stackSize, selected, movable, ed
       onFocus={() => onSelect(id)}
       onKeyDown={key}
     >
-      {hidden ? <img className="incognito" src="/assets/office/incognito-duck.png" alt="" draggable={false} /> : <p className="note-text">{note.text}</p>}
+      {hidden ? <img className="incognito" src="/assets/office/incognito-duck.png" alt="" draggable={false} /> : note.content && <RichText className="note-text" document={note.content} />}
       {stackSize > 1 && (
         <span className="note-stack" aria-hidden>
           {stackSize}

@@ -1,15 +1,17 @@
 import {
-  neighbourPhase, REFUSAL, SPRINT_MAX, SUBTITLE_MAX_LENGTH, TIMER_ADD_PRESETS, TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, TIMER_PRESETS, TITLE_MAX_LENGTH,
-  type Phase, type RetroAnswer,
+  documentText, hasVisibleText, neighbourPhase, REFUSAL, SPRINT_MAX, SUBTITLE_MAX_LENGTH, TIMER_ADD_PRESETS, TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, TIMER_PRESETS, TITLE_MAX_LENGTH,
+  type Phase, type RetroAnswer, type RichDocument,
 } from '@retroquack/shared';
+import type { Editor } from '@tiptap/react';
 import { AlertDialog, Dialog } from 'radix-ui';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import type { RetroView } from '../net/useRetro.ts';
 import { es } from './es.ts';
+import { LazyRichEditor } from './LazyRichEditor.tsx';
 
 /** What the facilitator can ask of the retro. Each request answers with what the server said. */
 export interface RetroActions {
-  onCreate: (title: string, subtitle: string, sprint: number) => Promise<RetroAnswer>;
+  onCreate: (title: RichDocument, subtitle: RichDocument | null, sprint: number) => Promise<RetroAnswer>;
   onMove: (from: Phase, direction: 'next' | 'back') => Promise<RetroAnswer>;
   onClose: () => Promise<RetroAnswer>;
   onStartTimer: (minutes: number) => Promise<RetroAnswer>;
@@ -47,6 +49,7 @@ export function RetroControls({ retro, onBusy, onCreate, onMove, onClose, onStar
   const [dialog, setDialog] = useState<Dialogue>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [pending, setPending] = useState(false);
+  const titleEditorRef = useRef<Editor | null>(null);
   useEffect(() => onBusy(dialog !== null), [dialog, onBusy]);
   // The role can be lost with a dialog open, which unmounts this component and must not leave the office locked.
   useEffect(() => () => onBusy(false), [onBusy]);
@@ -118,8 +121,16 @@ export function RetroControls({ retro, onBusy, onCreate, onMove, onClose, onStar
       <Dialog.Root open={dialog === 'create'} onOpenChange={(open) => !open && setDialog(null)}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 bg-[#271920]/45" />
-          <Dialog.Content className="small-card" aria-describedby="create-retro-description">
-            <CreateForm nextSprint={retro.nextSprint} onCreate={onCreate} onDone={() => setDialog(null)} />
+          <Dialog.Content
+            className="small-card create-card"
+            aria-describedby="create-retro-description"
+            // The title takes the focus, and not the first button of its toolbar.
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              titleEditorRef.current?.commands.focus('end');
+            }}
+          >
+            <CreateForm nextSprint={retro.nextSprint} titleEditorRef={titleEditorRef} onCreate={onCreate} onDone={() => setDialog(null)} />
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -160,9 +171,9 @@ export function RetroControls({ retro, onBusy, onCreate, onMove, onClose, onStar
   );
 }
 
-function CreateForm({ nextSprint, onCreate, onDone }: { nextSprint: number; onCreate: RetroActions['onCreate']; onDone: () => void }) {
-  const [title, setTitle] = useState('');
-  const [subtitle, setSubtitle] = useState('');
+function CreateForm({ nextSprint, titleEditorRef, onCreate, onDone }: { nextSprint: number; titleEditorRef: RefObject<Editor | null>; onCreate: RetroActions['onCreate']; onDone: () => void }) {
+  const [title, setTitle] = useState<RichDocument | null>(null);
+  const [subtitle, setSubtitle] = useState<RichDocument | null>(null);
   const [sprint, setSprint] = useState(String(nextSprint));
   const [problem, setProblem] = useState<Problem | null>(null);
   const [creating, setCreating] = useState(false);
@@ -171,11 +182,11 @@ function CreateForm({ nextSprint, onCreate, onDone }: { nextSprint: number; onCr
     event.preventDefault();
     if (creating) return;
     const number = Number(sprint);
-    if (!title.trim()) return setProblem('noTitle');
+    if (!title || !hasVisibleText(documentText(title))) return setProblem('noTitle');
     if (!Number.isInteger(number) || number < 1 || number > SPRINT_MAX) return setProblem('badSprint');
     setProblem(null);
     setCreating(true);
-    const answer = await onCreate(title.trim(), subtitle.trim(), number);
+    const answer = await onCreate(title, subtitle, number);
     setCreating(false);
     if (answer.ok) onDone();
     else setProblem(problemOf(answer));
@@ -187,14 +198,12 @@ function CreateForm({ nextSprint, onCreate, onDone }: { nextSprint: number; onCr
       <Dialog.Description id="create-retro-description" className="text-[#4b556b]">
         {es.retro.create.description}
       </Dialog.Description>
-      <label className="field">
-        <span>{es.retro.create.titleField}</span>
-        <input type="text" value={title} maxLength={TITLE_MAX_LENGTH} autoComplete="off" autoFocus onChange={(event) => setTitle(event.target.value)} />
-      </label>
-      <label className="field">
-        <span>{es.retro.create.subtitleField}</span>
-        <input type="text" value={subtitle} maxLength={SUBTITLE_MAX_LENGTH} autoComplete="off" onChange={(event) => setSubtitle(event.target.value)} />
-      </label>
+      <LazyRichEditor kind="title" label={es.retro.create.titleField} initial={null} max={TITLE_MAX_LENGTH} autoFocus counter onChange={setTitle} onReady={(editor) => {
+          titleEditorRef.current = editor;
+        }}
+      />
+      <LazyRichEditor kind="subtitle" label={es.retro.create.subtitleField} initial={null} max={SUBTITLE_MAX_LENGTH} counter onChange={setSubtitle} />
+      <small className="text-[#4b556b]">{es.rich.emojiHint}</small>
       <div>
         <label className="field">
           <span>{es.retro.create.sprintField}</span>

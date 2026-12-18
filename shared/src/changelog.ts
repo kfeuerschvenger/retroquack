@@ -49,6 +49,17 @@ export function hasUnseen(entries: readonly ChangelogEntry[], seen: string | nul
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.7.0',
+    date: '2026-12-18',
+    items: [
+      'Ahora puedes dar formato al texto de un post-it: negrita, cursiva, subrayado, tachado, listas con viñetas o numeradas y saltos de línea.',
+      'Aplica el formato con los botones, con atajos como Ctrl+B, Ctrl+I y Ctrl+U, o escribiendo Markdown: **negrita**, ~~tachado~~ o un guion al inicio de la línea para una lista.',
+      'Los emojis se escriben con el selector de tu sistema, y el límite de 200 caracteres cuenta solo el texto, no el formato.',
+      'El título y el subtítulo de la retro aceptan el mismo formato y se pueden alinear a la izquierda, al centro o a la derecha. El título además tiene cuatro tamaños, y así se ven en el tablero.',
+      'Mientras se escribe en privado, nadie recibe el texto ni el formato de un post-it ajeno. Los post-its que ya existían se ven igual.',
+    ],
+  },
+  {
     version: '0.6.0',
     date: '2026-12-18',
     items: [

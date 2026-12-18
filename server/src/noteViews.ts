@@ -1,5 +1,7 @@
-import { notesRevealed, type NoteView, type Phase, type TextDocument } from '@retroquack/shared';
+import { notesRevealed, readDocument, type NoteView, type Phase, type RichDocument } from '@retroquack/shared';
 import type { NoteRecord } from './storage/NoteStore.ts';
+
+const EMPTY: RichDocument = { type: 'doc', content: [{ type: 'paragraph' }] };
 
 /**
  * What one person may be told about a note, and the only place where the text of a note is put into anything that leaves the server. Before the reveal everybody but the author gets the region and the place of a note, never its text and never its stack. The author gets the text of their own note but not its stack either, because a cluster would tell what the others wrote. After the reveal everybody gets the text and the stack. The result never says who wrote the note.
@@ -10,6 +12,7 @@ export function viewOf(note: NoteRecord, phase: Phase | undefined, owns: boolean
   const { id, region, x, y } = note;
   if (phase === undefined) return { id, region, x, y, hidden: true };
   const revealed = notesRevealed(phase);
-  if (revealed || owns) return { id, region, x, y, hidden: false, stackId: revealed ? note.stackId : null, content: note.content as TextDocument };
+  // What leaves the server is checked against the allow list again, so that a stored document that was edited by hand never reaches a browser.
+  if (revealed || owns) return { id, region, x, y, hidden: false, stackId: revealed ? note.stackId : null, content: readDocument(note.content, 'note') ?? EMPTY };
   return { id, region, x, y, hidden: true };
 }

@@ -1,6 +1,6 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { matchMaker, type Server } from '@colyseus/core';
-import { DEFAULT_LOOK, documentText, NOTES_PER_PERSON, OfficeRoomState, ROOM_NAME, type NoteAnswer, type NoteView, type Phase, type RetroAnswer, type ServerMessages } from '@retroquack/shared';
+import { DEFAULT_LOOK, documentText, NOTES_PER_PERSON, OfficeRoomState, ROOM_NAME, textDocument, type NoteAnswer, type NoteView, type Phase, type RetroAnswer, type ServerMessages } from '@retroquack/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startServer } from './createServer.ts';
 import { openStorage, type Storage } from './storage/Storage.ts';
@@ -70,6 +70,19 @@ function held(room: Office, mine: readonly string[] = []): Map<string, NoteView>
   }
   return notes;
 }
+const text = (value: string, ...marks: string[]) => ({ type: 'text', text: value, ...(marks.length > 0 && { marks: marks.map((type) => ({ type })) }) });
+const paragraph = (...content: unknown[]) => ({ type: 'paragraph', content });
+const item = (...content: unknown[]) => ({ type: 'listItem', content: [paragraph(...content)] });
+/** A note that uses every format that notes allow, with a secret that only the hidden view must keep out. */
+const richNote = (secret: string) => ({
+  type: 'doc',
+  content: [
+    paragraph(text(secret, 'bold'), text(' en '), text('cursiva', 'italic'), text(' y '), text('subrayado', 'underline'), text(' o '), text('tachado', 'strike', 'bold')),
+    paragraph(text('con salto'), { type: 'hardBreak' }, text('de linea \u{1F986}')),
+    { type: 'bulletList', content: [item(text('una vineta')), item(text('otra', 'italic'))] },
+    { type: 'orderedList', attrs: { start: 2 }, content: [item(text('segunda'))] },
+  ],
+});
 const answers = (room: Office) => log.get(room)!.filter(({ type }) => type === 'noteAnswer').map(({ payload }) => payload as NoteAnswer);
 const everything = (room: Office) => JSON.stringify(log.get(room)!);
 
@@ -94,7 +107,7 @@ async function writingRetro(...names: string[]): Promise<{ boss: Office; people:
   await vi.waitFor(() => expect(boss.state.facilitator).toBe(''));
   boss.send('claimFacilitator', { key: FACILITATOR_KEY });
   await vi.waitFor(() => expect(boss.state.facilitator).toBe(boss.sessionId));
-  await retroAsk(boss, 'createRetro', { title: 'Retro' });
+  await retroAsk(boss, 'createRetro', { title: textDocument('Retro') });
   for (const from of ['preparation', 'arrival'] as const) await move(boss, from);
   await vi.waitFor(() => expect(phaseOf(people[0]!)).toBe('writing'));
   return { boss, people };
@@ -114,13 +127,13 @@ describe('notes over the wire', () => {
     const { boss, people } = await writingRetro('Ana', 'Luis');
     const [ana, luis] = people as [Office, Office];
     const SECRET = 'el patito feo se queja del despliegue';
-    ana.send('createNote', { id: id(1), key: key(1), region: 'badly', text: SECRET, x: 50, y: 50 });
+    ana.send('createNote', { id: id(1), key: key(1), region: 'badly', content: textDocument(SECRET), x: 50, y: 50 });
     await vi.waitFor(() => expect(answers(ana)).toEqual([{ action: 'create', id: id(1), ok: true }]));
     await sleep(120);
     ana.send('moveNote', { id: id(1), x: 400, y: 300, key: key(1) });
     await vi.waitFor(() => expect(held(luis).get(id(1))).toMatchObject({ x: 400, y: 300, hidden: true }));
     await sleep(120);
-    ana.send('editNote', { id: id(1), text: `${SECRET}, otra vez`, key: key(1) });
+    ana.send('editNote', { id: id(1), content: textDocument(`${SECRET}, otra vez`), key: key(1) });
     await vi.waitFor(() => expect(answers(ana)).toHaveLength(2));
     boss.send('tidyRegion', { region: 'badly' });
 
@@ -159,7 +172,7 @@ describe('notes over the wire', () => {
   it('lets only the facilitator spotlight a note, and shows it to everybody without saying who wrote it', async () => {
     const { boss, people } = await writingRetro('Ana', 'Luis');
     const [ana, luis] = people as [Office, Office];
-    ana.send('createNote', { id: id(1), key: key(1), region: 'well', text: 'una buena', x: 10, y: 10 });
+    ana.send('createNote', { id: id(1), key: key(1), region: 'well', content: textDocument('una buena'), x: 10, y: 10 });
     await vi.waitFor(() => expect(answers(ana)).toHaveLength(1));
     await move(boss, 'writing');
     await vi.waitFor(() => expect(held(luis).get(id(1))).toMatchObject({ hidden: false }));
@@ -173,19 +186,19 @@ describe('notes over the wire', () => {
   it('limits how many notes one connection writes, and how fast', async () => {
     const { boss, people } = await writingRetro('Ana');
     const [ana] = people as [Office];
-    ana.send('createNote', { id: id(1), key: key(1), region: 'well', text: 'uno', x: 0, y: 0 });
-    ana.send('createNote', { id: id(2), key: key(2), region: 'well', text: 'dos', x: 300, y: 0 });
+    ana.send('createNote', { id: id(1), key: key(1), region: 'well', content: textDocument('uno'), x: 0, y: 0 });
+    ana.send('createNote', { id: id(2), key: key(2), region: 'well', content: textDocument('dos'), x: 300, y: 0 });
     await vi.waitFor(() => expect(answers(ana)).toHaveLength(2));
     expect(answers(ana)[1]).toMatchObject({ ok: false, reason: 'throttled' });
     // Every honest note needs the time that a throttle leaves, and the limit comes after that many.
     for (let n = 2; n <= NOTES_PER_PERSON; n += 1) {
       await sleep(320);
       const region = (['well', 'badly', 'ideas'] as const)[n % 3]!;
-      ana.send('createNote', { id: id(n + 10), key: key(n + 10), region, text: `nota ${n}`, x: Math.floor(n / 3) * 170, y: Math.floor(n / 3) * 120 });
+      ana.send('createNote', { id: id(n + 10), key: key(n + 10), region, content: textDocument(`nota ${n}`), x: Math.floor(n / 3) * 170, y: Math.floor(n / 3) * 120 });
       await vi.waitFor(() => expect(answers(ana)).toHaveLength(n + 1));
     }
     await sleep(320);
-    ana.send('createNote', { id: id(99), key: key(99), region: 'well', text: 'de mas', x: 700, y: 700 });
+    ana.send('createNote', { id: id(99), key: key(99), region: 'well', content: textDocument('de mas'), x: 700, y: 700 });
     await vi.waitFor(() => expect(answers(ana).at(-1)).toMatchObject({ ok: false, reason: 'limitPerson' }));
     await finish(boss);
   }, 30_000);
@@ -193,7 +206,7 @@ describe('notes over the wire', () => {
   it('answers every request for the notes, however close together, and puts a throttled mover back where the note is', async () => {
     const { boss, people } = await writingRetro('Ana');
     const [ana] = people as [Office];
-    ana.send('createNote', { id: id(1), key: key(1), region: 'well', text: 'uno', x: 100, y: 100 });
+    ana.send('createNote', { id: id(1), key: key(1), region: 'well', content: textDocument('uno'), x: 100, y: 100 });
     await vi.waitFor(() => expect(answers(ana)).toHaveLength(1));
     const count = () => log.get(ana)!.filter(({ type }) => type === 'notes').length;
     const before = count();
@@ -211,8 +224,66 @@ describe('notes over the wire', () => {
     const { boss, people } = await writingRetro('Ana', 'Luis');
     const [ana, luis] = people as [Office, Office];
     await vi.waitFor(() => expect(luis.state.people.size).toBe(3));
-    ana.send('createNote', { id: 'nope', key: 'nope', region: 'well', text: 'x', x: 0, y: 0 });
+    ana.send('createNote', { id: 'nope', key: 'nope', region: 'well', content: textDocument('x'), x: 0, y: 0 });
     await vi.waitFor(() => expect(luis.state.people.size).toBe(2));
     await finish(boss);
   });
+
+  it('removes someone who sends a note with a node, a mark or an attribute that is not allowed, and keeps nothing of it', async () => {
+    const { boss, people } = await writingRetro('Ana', 'Luis', 'Eva2', 'Max');
+    const [ana, luis, eva, max] = people as [Office, Office, Office, Office];
+    await vi.waitFor(() => expect(boss.state.people.size).toBe(5));
+    const forbidden = [
+      { type: 'doc', content: [{ type: 'image', attrs: { src: 'https://example.com/x.png' } }] },
+      { type: 'doc', content: [paragraph(text('con enlace', 'link'))] },
+      { type: 'doc', content: [{ type: 'paragraph', attrs: { style: 'color:red' }, content: [text('x')] }] },
+    ];
+    const senders = [ana, luis, eva];
+    senders.forEach((room, index) => room.send('createNote', { id: id(index + 1), key: key(index + 1), region: 'well', content: forbidden[index], x: 0, y: 0 }));
+    await vi.waitFor(() => expect(boss.state.people.size).toBe(2));
+    expect([...boss.state.people.keys()]).toContain(max.sessionId);
+    expect([1, 2, 3].map((n) => storage.notes.find(id(n)))).toEqual([undefined, undefined, undefined]);
+    await finish(boss);
+  }, 20_000);
+
+  it('keeps every format of a note through the server and the database, and shows it to everybody at the reveal', async () => {
+    const { boss, people } = await writingRetro('Ana', 'Luis');
+    const [ana, luis] = people as [Office, Office];
+    const SECRET = 'conspiracion del estanque';
+    const note = richNote(SECRET);
+    ana.send('createNote', { id: id(1), key: key(1), region: 'badly', content: note, x: 50, y: 50 });
+    await vi.waitFor(() => expect(answers(ana)).toEqual([{ action: 'create', id: id(1), ok: true }]));
+    await sleep(120);
+    ana.send('moveNote', { id: id(1), x: 300, y: 200, key: key(1) });
+    boss.send('tidyRegion', { region: 'badly' });
+    const late = await enter('Max');
+    late.send('requestNotes', { keys: [key(9)] });
+    await vi.waitFor(() => expect(held(late).get(id(1))).toBeDefined());
+    await vi.waitFor(() => expect(held(luis).get(id(1))).toMatchObject({ hidden: true }));
+
+    // What is stored is the document that was sent. What the author is sent is the same, and nobody else is sent anything derived from it.
+    expect(storage.notes.find(id(1))?.content).toEqual(note);
+    for (const room of [luis, boss, late]) {
+      expect(everything(room)).not.toContain(SECRET);
+      for (const word of ['bulletList', 'orderedList', 'listItem', 'hardBreak', 'paragraph', 'bold', 'italic', 'underline', 'strike', 'vineta', 'segunda']) expect(everything(room)).not.toContain(word);
+      for (const message of log.get(room)!.filter(({ type }) => type === 'notes')) {
+        for (const view of (message.payload as ServerMessages['notes']).notes.filter(({ id: noteId }) => noteId === id(1))) expect(Object.keys(view).sort()).toEqual(['hidden', 'id', 'region', 'x', 'y']);
+      }
+    }
+    expect(held(ana, [id(1)]).get(id(1))).toMatchObject({ hidden: false, content: note });
+
+    await move(boss, 'writing');
+    for (const room of [ana, luis, boss, late]) {
+      await vi.waitFor(() => expect(held(room).get(id(1))).toMatchObject({ hidden: false }));
+      expect(held(room).get(id(1))).toMatchObject({ content: note });
+    }
+
+    // Editing it keeps the format too, and a document of the same note with the formatting removed still has the same words.
+    const second = richNote('otra conspiracion');
+    ana.send('editNote', { id: id(1), content: second, key: key(1) });
+    await vi.waitFor(() => expect(held(luis).get(id(1))).toMatchObject({ content: second }));
+    expect(storage.notes.find(id(1))?.content).toEqual(second);
+    expect(documentText(second)).toContain('otra conspiracion');
+    await finish(boss);
+  }, 25_000);
 });

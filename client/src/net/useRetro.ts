@@ -1,4 +1,4 @@
-import { isPhase, isRegion, type MarksUpdate, type OfficeRoomState, type Phase, type ReadyMark, type Region } from '@retroquack/shared';
+import { isPhase, isRegion, readDocument, type MarksUpdate, type OfficeRoomState, type Phase, type ReadyMark, type Region, type RichDocument } from '@retroquack/shared';
 import { useEffect, useReducer, useState } from 'react';
 import type { OfficeSession } from './session.ts';
 
@@ -15,6 +15,9 @@ export interface RetroView {
   id: string;
   title: string;
   subtitle: string;
+  /** The formatted title and subtitle, or null when the room has none that this browser can read. Then the plain text is shown. */
+  titleDoc: RichDocument | null;
+  subtitleDoc: RichDocument | null;
   sprint: number;
   /** The sprint that a new retro suggests. */
   nextSprint: number;
@@ -30,6 +33,16 @@ export interface RetroView {
   mine: ReadyMark | null;
   /** Who said what, for the facilitator. Everybody else gets null. */
   names: MarkNames | null;
+}
+
+/** The document that the room holds as JSON text, or null when it is empty or is not a document that titles accept. */
+function readStored(json: string): RichDocument | null {
+  if (json === '') return null;
+  try {
+    return readDocument(JSON.parse(json), 'title');
+  } catch {
+    return null;
+  }
 }
 
 export function readRetro(state: OfficeRoomState, marks: MarksUpdate = { mine: null }): RetroView {
@@ -52,6 +65,8 @@ export function readRetro(state: OfficeRoomState, marks: MarksUpdate = { mine: n
     id: retro.id,
     title: retro.title,
     subtitle: retro.subtitle,
+    titleDoc: readStored(retro.titleDoc),
+    subtitleDoc: readStored(retro.subtitleDoc),
     sprint: retro.sprint,
     nextSprint: retro.nextSprint,
     phase: isPhase(retro.phase) ? retro.phase : null,

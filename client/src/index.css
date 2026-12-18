@@ -222,6 +222,12 @@ body {
     box-shadow: 2px 3px 0 rgb(39 25 32 / 0.3);
   }
 
+  /* The title takes the width of the header, so that its alignment has room to show. */
+  .board-title {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
   .board-subtitle {
     @apply text-base;
     color: #4b556b;
@@ -488,9 +494,130 @@ body {
     border: 2px solid var(--ink);
   }
 
-  .field textarea {
-    @apply w-full resize-none bg-white px-3 py-2 text-lg;
+  /* The text that people format, drawn from a stored document and edited in place. Tailwind's reset takes the margins and the markers off every list, so they come back here. */
+  .rich p,
+  .rich-editor p {
+    margin: 0;
+  }
+
+  .rich ul,
+  .rich-editor ul {
+    margin: 0;
+    padding-left: 1.25em;
+    list-style: disc;
+  }
+
+  .rich ol,
+  .rich-editor ol {
+    margin: 0;
+    padding-left: 1.5em;
+    list-style: decimal;
+  }
+
+  .rich li > p,
+  .rich-editor li > p {
+    margin: 0;
+  }
+
+  .rich [data-align='center'],
+  .rich-editor [data-align='center'] {
+    text-align: center;
+  }
+
+  .rich [data-align='right'],
+  .rich-editor [data-align='right'] {
+    text-align: right;
+  }
+
+  /* The sizes of a title are steps of its own size, so that a subtitle or a smaller window scales them with the text. */
+  .rich-heading[data-level='1'],
+  .rich-editor h1 {
+    font-size: 1.5em;
+    line-height: 1.15;
+  }
+
+  .rich-heading[data-level='2'],
+  .rich-editor h2 {
+    font-size: 1.25em;
+    line-height: 1.2;
+  }
+
+  .rich-heading[data-level='3'],
+  .rich-editor h3 {
+    font-size: 0.8em;
+    line-height: 1.25;
+  }
+
+  .rich strong,
+  .rich-editor strong {
+    font-weight: 800;
+  }
+
+  .rich-field {
+    @apply flex flex-col gap-1.5;
+  }
+
+  .rich-label {
+    @apply text-sm font-semibold;
+  }
+
+  .rich-toolbar {
+    @apply flex flex-wrap gap-x-3 gap-y-1;
+  }
+
+  .rich-group {
+    @apply flex;
+  }
+
+  .rich-button {
+    @apply cursor-pointer px-2 py-1 text-xs font-semibold;
+    background: white;
     border: 2px solid var(--ink);
+  }
+
+  .rich-group > .rich-button + .rich-button {
+    margin-left: -2px;
+  }
+
+  .rich-button:hover {
+    background: #fff09a;
+  }
+
+  .rich-button[aria-pressed='true'] {
+    background: #fff09a;
+    box-shadow: inset 0 -3px 0 var(--ink);
+  }
+
+  .rich-editor {
+    @apply w-full overflow-y-auto bg-white px-3 py-2 text-lg;
+    border: 2px solid var(--ink);
+    min-height: 6.5rem;
+    max-height: 13rem;
+  }
+
+  .rich-editor-title,
+  .rich-editor-subtitle {
+    min-height: 3rem;
+    max-height: 9rem;
+  }
+
+  .rich-editor-title {
+    @apply font-display text-2xl leading-tight font-semibold;
+  }
+
+  .rich-editor-subtitle {
+    @apply text-base;
+  }
+
+  /* The window of a title is wider than the others, so that its toolbar does not take four rows. */
+  .small-card.create-card {
+    @apply w-[min(36rem,calc(100vw-3rem))];
+    max-height: calc(100vh - 3rem);
+    overflow-y: auto;
+  }
+
+  .small-card.note-dialog {
+    @apply w-[min(30rem,calc(100vw-3rem))];
   }
 
   .facilitator {

@@ -30,7 +30,7 @@ function book(retroId = 'retro') {
 describe('the notes that a browser holds', () => {
   it('keeps the text of its own note when a move arrives without it, and drops it when the notes are replaced', () => {
     const { notes } = book();
-    void notes.create('well', 'mi idea', { x: 0, y: 0 });
+    void notes.create('well', textDocument('mi idea'), { x: 0, y: 0 });
     const [id] = Object.keys(recallNoteKeys('retro'));
     notes.applyNotes(update([shownNote(id!, 'mi idea')]));
     notes.applyNotes(update([hiddenNote(id!, 300, 200)], false));
@@ -41,14 +41,14 @@ describe('the notes that a browser holds', () => {
 
   it('sends the key of its own notes and never one for the notes of others', () => {
     const { notes, send } = book();
-    void notes.create('well', 'mia', { x: 0, y: 0 });
+    void notes.create('well', textDocument('mia'), { x: 0, y: 0 });
     const [mine] = Object.entries(recallNoteKeys('retro'));
-    expect(send).toHaveBeenLastCalledWith('createNote', expect.objectContaining({ id: mine![0], key: mine![1], text: 'mia' }));
+    expect(send).toHaveBeenLastCalledWith('createNote', expect.objectContaining({ id: mine![0], key: mine![1], content: textDocument('mia') }));
     notes.applyNotes(update([hiddenNote(ID)]));
-    void notes.edit(ID, 'ajena');
-    expect(send).toHaveBeenLastCalledWith('editNote', { id: ID, text: 'ajena' });
-    void notes.edit(mine![0], 'mejor');
-    expect(send).toHaveBeenLastCalledWith('editNote', { id: mine![0], text: 'mejor', key: mine![1] });
+    void notes.edit(ID, textDocument('ajena'));
+    expect(send).toHaveBeenLastCalledWith('editNote', { id: ID, content: textDocument('ajena') });
+    void notes.edit(mine![0], textDocument('mejor'));
+    expect(send).toHaveBeenLastCalledWith('editNote', { id: mine![0], content: textDocument('mejor'), key: mine![1] });
     notes.request();
     expect(send).toHaveBeenLastCalledWith('requestNotes', { keys: [mine![1]] });
   });
@@ -58,11 +58,11 @@ describe('the notes that a browser holds', () => {
       throw new Error('blocked');
     });
     const blocked = book('blocked');
-    void blocked.notes.create('well', 'uno', { x: 0, y: 0 });
+    void blocked.notes.create('well', textDocument('uno'), { x: 0, y: 0 });
     expect(Object.keys(recallNoteKeys('blocked'))).toHaveLength(1);
     vi.restoreAllMocks();
     const stored = book('stored');
-    void stored.notes.create('well', 'dos', { x: 0, y: 0 });
+    void stored.notes.create('well', textDocument('dos'), { x: 0, y: 0 });
     expect(JSON.parse(localStorage.getItem('retroquack.noteKeys')!).stored).toBeDefined();
     const reloaded = new NoteBook(vi.fn());
     reloaded.follow('stored', 'writing');
@@ -73,13 +73,13 @@ describe('the notes that a browser holds', () => {
     vi.useFakeTimers();
     try {
       const { notes } = book();
-      const refused = notes.create('well', 'uno', { x: 0, y: 0 });
+      const refused = notes.create('well', textDocument('uno'), { x: 0, y: 0 });
       const [first] = Object.keys(recallNoteKeys('retro'));
       notes.applyAnswer({ action: 'create', id: first!, ok: false, reason: 'limitRegion' });
       expect((await refused).ok).toBe(false);
       expect(Object.keys(recallNoteKeys('retro'))).toHaveLength(0);
 
-      const silent = notes.create('well', 'dos', { x: 0, y: 0 });
+      const silent = notes.create('well', textDocument('dos'), { x: 0, y: 0 });
       const [second] = Object.keys(recallNoteKeys('retro'));
       await vi.advanceTimersByTimeAsync(10_001);
       expect(await silent).toMatchObject({ ok: false, reason: 'unavailable' });
@@ -98,7 +98,7 @@ describe('the notes that a browser holds', () => {
 
   it('keeps the key of a note that is still being made when a full list arrives without it', () => {
     const { notes } = book();
-    void notes.create('well', 'tres', { x: 0, y: 0 });
+    void notes.create('well', textDocument('tres'), { x: 0, y: 0 });
     notes.applyNotes(update([]));
     expect(Object.keys(recallNoteKeys('retro'))).toHaveLength(1);
   });
@@ -148,7 +148,7 @@ describe('the notes of a region', () => {
 
   it('moves a note of its own with the arrow keys, and sends one move once the keys stop', async () => {
     const { notes, send } = book();
-    void notes.create('well', 'mia', { x: 100, y: 100 });
+    void notes.create('well', textDocument('mia'), { x: 100, y: 100 });
     const [id] = Object.keys(recallNoteKeys('retro'));
     notes.applyNotes(update([shownNote(id!, 'mia', 100, 100)]));
     setup(notes);
@@ -173,7 +173,7 @@ describe('the notes of a region', () => {
 
   it('asks before deleting a note', async () => {
     const { notes, send } = book();
-    void notes.create('well', 'mia', { x: 100, y: 100 });
+    void notes.create('well', textDocument('mia'), { x: 100, y: 100 });
     const [id] = Object.keys(recallNoteKeys('retro'));
     notes.applyNotes(update([shownNote(id!, 'mia', 100, 100)]));
     setup(notes);
