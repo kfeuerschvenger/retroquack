@@ -301,9 +301,10 @@ describe('RetroBar', () => {
   it('keeps the counts out of the live regions, and announces the phase once', () => {
     const { rerender } = render(bar(retro({ phase: 'arrival' })));
     const live = () => screen.getAllByRole('status');
-    expect(live().map((region) => region.textContent)).toEqual([`${es.retro.step(2, 6)}: ${es.retro.phases.arrival}`]);
+    const texts = () => live().map((region) => region.textContent).filter(Boolean);
+    expect(texts()).toEqual([`${es.retro.step(2, 6)}: ${es.retro.phases.arrival}`]);
     rerender(bar(retro()));
-    expect(live().map((region) => region.textContent)).toEqual([`${es.retro.step(3, 6)}: ${es.retro.phases.writing}`]);
+    expect(texts()).toEqual([`${es.retro.step(3, 6)}: ${es.retro.phases.writing}`]);
     rerender(bar(retro({ readyCount: 5, moreCount: 2 })));
     expect(live().every((region) => !region.textContent?.includes(es.retro.marks.readyCount(5)))).toBe(true);
     expect(screen.getByText(es.retro.marks.readyCount(5)).closest('[role="status"]')).toBeNull();
@@ -314,8 +315,132 @@ describe('RetroBar', () => {
     expect(screen.getByRole('timer').textContent).toBe('02:05');
     rerender(bar(retro({ timerEndsAt: 1_000_000 - 1000 })));
     expect(screen.getByRole('timer').textContent).toBe('00:00');
-    expect(screen.getByText(es.retro.timer.over)).toBeTruthy();
+    expect(screen.getByText(es.retro.timer.over, { selector: '.retro-over' })).toBeTruthy();
+    expect(screen.getByText(es.retro.timer.over, { selector: '[role="status"]' })).toBeTruthy();
     expect(screen.getByRole('button', { name: es.retro.marks.ready }).getAttribute('aria-disabled')).toBeNull();
+  });
+
+  describe('minimising', () => {
+    const KEY = 'retroquack.retroBarCollapsed';
+    const toggle = () => screen.getByRole('button', { name: es.retro.panel.toggle });
+    afterEach(() => localStorage.clear());
+
+    it('starts expanded, with an accessible toggle that reports its state', async () => {
+      render(bar(retro()));
+      expect(toggle().getAttribute('aria-expanded')).toBe('true');
+      expect(screen.getByRole('heading', { level: 2 })).toBeTruthy();
+      expect(screen.queryByText(es.retro.panel.noRetro)).toBeNull();
+    });
+
+    it('collapses to a pill with the phase and the running timer, and expands again, keeping the focus on the button', async () => {
+      render(bar(retro({ timerEndsAt: 1_000_000 + 125_000 })));
+      toggle().focus();
+      await userEvent.keyboard('{Enter}');
+      expect(toggle().getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(toggle());
+      expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+      expect(screen.queryByRole('button', { name: es.retro.marks.ready })).toBeNull();
+      const pill = document.querySelector('.retro-pill')!;
+      expect(pill.textContent).toContain(es.retro.phases.writing);
+      expect(pill.textContent).toContain('02:05');
+      await userEvent.keyboard(' ');
+      expect(toggle().getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(toggle());
+      expect(screen.getByRole('heading', { level: 2 })).toBeTruthy();
+      expect(document.querySelector('.retro-pill')).toBeNull();
+    });
+
+    it('remembers the choice for the next visit', async () => {
+      const first = render(bar(retro()));
+      await userEvent.click(toggle());
+      expect(localStorage.getItem(KEY)).toBe('true');
+      first.unmount();
+      render(bar(retro()));
+      expect(toggle().getAttribute('aria-expanded')).toBe('false');
+      await userEvent.click(toggle());
+      expect(localStorage.getItem(KEY)).toBe('false');
+    });
+
+    it.each(['yes', '1', '{"collapsed":true}', ''])('opens expanded when the stored value is %j', (value) => {
+      localStorage.setItem(KEY, value);
+      render(bar(retro()));
+      expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('works when the browser refuses storage', async () => {
+      const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      try {
+        render(bar(retro()));
+        expect(toggle().getAttribute('aria-expanded')).toBe('true');
+        await userEvent.click(toggle());
+        expect(toggle().getAttribute('aria-expanded')).toBe('false');
+      } finally {
+        get.mockRestore();
+        set.mockRestore();
+      }
+    });
+
+    it('keeps announcing the phase and the end of the timer while collapsed, without expanding', () => {
+      localStorage.setItem(KEY, 'true');
+      const { rerender } = render(bar(retro({ phase: 'arrival' })));
+      const live = () => screen.getAllByRole('status').map((region) => region.textContent);
+      expect(live()).toContain(`${es.retro.step(2, 6)}: ${es.retro.phases.arrival}`);
+      rerender(bar(retro({ timerEndsAt: 1_000_000 + 5000 })));
+      expect(live()).toContain(`${es.retro.step(3, 6)}: ${es.retro.phases.writing}`);
+      expect(toggle().getAttribute('aria-expanded')).toBe('false');
+      expect(document.querySelector('.retro-pill')!.textContent).toContain(es.retro.phases.writing);
+      rerender(bar(retro({ timerEndsAt: 1_000_000 - 1000 })));
+      expect(live()).toContain(es.retro.timer.over);
+    });
+
+    it('does not change the live regions when the card is folded while the time is over', async () => {
+      render(bar(retro({ timerEndsAt: 1_000_000 - 1000 })));
+      const before = screen.getAllByRole('status').map((region) => region.textContent);
+      const regions = screen.getAllByRole('status');
+      expect(before).toContain(es.retro.timer.over);
+      await userEvent.click(toggle());
+      expect(screen.getAllByRole('status')).toEqual(regions);
+      expect(screen.getAllByRole('status').map((region) => region.textContent)).toEqual(before);
+      expect(screen.getAllByText(es.retro.timer.over, { selector: '[role="status"]' })).toHaveLength(1);
+    });
+
+    it('highlights the pill only when the phase changes, and drops the highlight after a few seconds', () => {
+      vi.useFakeTimers();
+      try {
+        localStorage.setItem(KEY, 'true');
+        const { rerender } = render(bar(retro({ phase: 'arrival' })));
+        const pill = () => document.querySelector('.retro-pill')!;
+        expect(pill().hasAttribute('data-changed')).toBe(false);
+        rerender(bar(retro({ phase: 'arrival', readyCount: 4 })));
+        expect(pill().hasAttribute('data-changed')).toBe(false);
+        rerender(bar(retro()));
+        expect(pill().hasAttribute('data-changed')).toBe(true);
+        act(() => {
+          vi.advanceTimersByTime(5000);
+        });
+        expect(pill().hasAttribute('data-changed')).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not highlight the pill when it appears by folding the card', async () => {
+      render(bar(retro()));
+      await userEvent.click(toggle());
+      expect(document.querySelector('.retro-pill')!.hasAttribute('data-changed')).toBe(false);
+    });
+
+    it('collapses the controls of the facilitator when there is no retro', async () => {
+      render(bar(retro({ phase: null }), { children: <p>controles</p> }));
+      await userEvent.click(toggle());
+      expect(screen.getByText('controles').closest('[hidden]')).not.toBeNull();
+      expect(document.querySelector('.retro-pill')!.textContent).toBe(es.retro.panel.noRetro);
+    });
   });
 
   it('hides the timer and the marks outside private writing', () => {

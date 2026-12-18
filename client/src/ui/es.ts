@@ -89,6 +89,10 @@ export const es = {
   },
   retro: {
     label: 'Retro en curso',
+    panel: {
+      toggle: 'Panel de la retro',
+      noRetro: 'Sin retro abierta',
+    },
     phases: {
       preparation: 'Preparación',
       arrival: 'Llegada',

@@ -47,6 +47,11 @@ body {
     box-shadow: 2px 3px 0 rgb(39 25 32 / 0.35);
   }
 
+  /* Centred, so it keeps the width of the retro panel free on each side and wraps instead of running under it. */
+  .hint:not(.hint-board) {
+    max-width: calc(100vw - 2 * (min(26rem, 50vw - 12.5rem) + 1.75rem));
+  }
+
   .hint-actions {
     @apply flex gap-3 text-sm;
     font-family: var(--font-sans);
@@ -643,10 +648,83 @@ body {
   }
 
   .retro-bar {
-    @apply absolute top-3 left-3 flex w-[min(30rem,calc(100vw-22rem))] min-w-64 flex-col gap-1 px-4 py-3;
+    /* Bottom left, above the version label, so it stays clear of the wardrobe at the top left of the office. The body scrolls when the screen is short, so the toggle of the card never scrolls away. */
+    @apply absolute bottom-9 left-3 w-[min(26rem,calc(50vw-12.5rem))] min-w-64 px-4 py-3 pr-10;
     background: var(--paper);
     border: 2px solid var(--ink);
     box-shadow: 0 3px 0 var(--ink);
+  }
+
+  .retro-bar[data-collapsed] {
+    @apply flex w-auto min-w-0 items-center gap-3 overflow-hidden py-1.5 pr-2;
+    max-width: calc(50vw - 12.5rem);
+  }
+
+  .retro-body {
+    @apply flex flex-col gap-1 overflow-y-auto;
+    /* The viewport less the offset of the card, its border and its padding. */
+    max-height: calc(100dvh - 6rem - 1.75rem);
+  }
+
+  .retro-pill {
+    @apply flex min-w-0 items-center gap-3 text-base font-semibold;
+  }
+
+  /* A change of phase: a highlight that fades, and an outline that holds for a few seconds and needs no motion. */
+  .retro-pill[data-changed] {
+    outline: 3px solid #9a5b00;
+    outline-offset: 3px;
+    animation: retro-pill-change 1.2s ease-out;
+  }
+
+  .retro-pill-phase {
+    @apply font-display truncate;
+  }
+
+  .retro-pill-time {
+    @apply shrink-0 px-2;
+    font-family: var(--font-pixel);
+    background: #e8f1e4;
+    border: 2px solid #2c5e3a;
+  }
+
+  .retro-pill[data-over] .retro-pill-time {
+    background: #ffe98f;
+    border-color: #9a5b00;
+  }
+
+  @keyframes retro-pill-change {
+    from {
+      background: #ffd36b;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .retro-pill[data-changed] {
+      animation: none;
+    }
+  }
+
+  .retro-toggle {
+    @apply absolute top-1.5 right-1.5 flex size-7 cursor-pointer items-center justify-center;
+    background: white;
+    border: 2px solid var(--ink);
+  }
+
+  .retro-bar[data-collapsed] .retro-toggle {
+    @apply static shrink-0;
+  }
+
+  .retro-toggle:hover {
+    background: #fff09a;
+  }
+
+  .retro-toggle-icon {
+    transform: rotate(180deg);
+  }
+
+  .retro-bar[data-collapsed] .retro-toggle-icon {
+    transform: none;
   }
 
   .retro-step {
