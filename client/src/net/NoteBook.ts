@@ -1,4 +1,4 @@
-import { documentText, type NoteAction, type NoteAnswer, type NoteRefusal, type NotesUpdate, type NoteView, type Region, type RichDocument, type Spotlight } from '@retroquack/shared';
+import { documentText, imageHashes, type NoteAction, type NoteAnswer, type NoteRefusal, type NotesUpdate, type NoteView, type Region, type RichDocument, type Spotlight } from '@retroquack/shared';
 import { newNoteId, newOwnerKey, recallNoteKeys, rememberNoteKey, forgetNoteKey, type NoteKeys } from './noteKeys.ts';
 
 /** A note as the interface draws it. It has no author, because nothing that reaches the browser names one. */
@@ -33,6 +33,13 @@ export interface NoteState {
 
 type Send = (type: string, payload: object) => void;
 
+/** The description of the image of a note, or a plain word for it when it has none. */
+function imageLabel(content: RichDocument): string {
+  const image = content.content.find((node) => node.type === 'image');
+  const alt = image?.attrs?.alt;
+  return typeof alt === 'string' && alt !== '' ? alt : 'Imagen';
+}
+
 const NO_NOTES: NoteState = { notes: [], spotlight: null, problem: null };
 const ANSWER_TIMEOUT_MS = 10_000;
 
@@ -53,6 +60,9 @@ export class NoteBook {
   /** The answers that were made here because the server said nothing in time. */
   private readonly timedOut = new WeakSet<NoteAnswer>();
   private snapshot: NoteState = NO_NOTES;
+  private ticket: string | null = null;
+  private ticketRequest: Promise<string> | null = null;
+  private ticketWaiter: ((ticket: string) => void) | null = null;
 
   constructor(send: Send) {
     this.send = send;
@@ -96,6 +106,30 @@ export class NoteBook {
       this.views.set(note.id, note.hidden && before && !before.hidden && !replace && note.id in this.keys ? { ...before, x: note.x, y: note.y } : note);
     }
     this.publish();
+  }
+
+  /** The ticket that lets this connection send images, asked for when the first one is sent and kept for as long as the connection lasts. */
+  imageTicket(): Promise<string> {
+    if (this.ticket) return Promise.resolve(this.ticket);
+    this.ticketRequest ??= new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.ticketRequest = null;
+        this.ticketWaiter = null;
+        reject(new Error('The server did not send a ticket'));
+      }, ANSWER_TIMEOUT_MS);
+      this.ticketWaiter = (ticket) => {
+        clearTimeout(timer);
+        resolve(ticket);
+      };
+      this.send('requestImageTicket', {});
+    });
+    return this.ticketRequest;
+  }
+
+  applyTicket(ticket: string): void {
+    this.ticket = ticket;
+    this.ticketWaiter?.(ticket);
+    this.ticketWaiter = null;
   }
 
   applySpotlight(spotlight: Spotlight | null): void {
@@ -217,7 +251,8 @@ export class NoteBook {
       y: view.y,
       stackId: view.hidden ? null : view.stackId,
       hidden: view.hidden,
-      text: view.hidden ? '' : documentText(view.content),
+      // A note that is only an image is read by its description, or just as an image.
+      text: view.hidden ? '' : documentText(view.content) || (imageHashes(view.content).length > 0 ? imageLabel(view.content) : ''),
       content: view.hidden ? null : view.content,
       mine: view.id in this.keys,
     }));

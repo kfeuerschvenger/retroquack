@@ -1,5 +1,6 @@
 import { hashKey, isKeyHash } from './teamKey.ts';
-import { startServer } from './createServer.ts';
+import { startServer, sweepQuietly } from './createServer.ts';
+import { createImages, imagesPath } from './images/index.ts';
 import { OfficeRoom } from './OfficeRoom.ts';
 import { databasePath, dataDir } from './storage/dataDir.ts';
 import { openStorage } from './storage/Storage.ts';
@@ -28,11 +29,17 @@ const team = await readKeyHash('TEAM_KEY_HASH', 'team', 'cuac', 'npm run hash-ke
 const facilitator = await readKeyHash('FACILITATOR_KEY_HASH', 'facilitator', 'pato', 'npm run hash-facilitator-key --workspace server');
 const directory = dataDir();
 const storage = openStorage(databasePath(directory));
+const images = createImages(imagesPath(directory), { pool: { workers: Number(process.env.IMAGE_WORKERS) || 1 } });
 console.log(`The data lives in ${directory}`);
+// Images that nobody shows, left by a note that was never saved or by a retro that was deleted while the server was down.
+sweepQuietly(images, storage);
 
 const port = Number(process.env.PORT ?? DEFAULT_PORT);
-const server = await startServer(port, { team, facilitator }, storage);
+const server = await startServer(port, { team, facilitator }, storage, images);
 console.log(`RetroQuack is listening on port ${port}`);
 
-// Colyseus stops on SIGTERM, which is what Docker sends. The database closes after the room, so no write is cut in half.
-server.onShutdown(() => storage.close());
+// Colyseus stops on SIGTERM, which is what Docker sends. The workers stop first and the database closes after the room, so no write is cut in half.
+server.onShutdown(async () => {
+  await images.close();
+  storage.close();
+});

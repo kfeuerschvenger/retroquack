@@ -1,4 +1,4 @@
-import type { RichNode } from '@retroquack/shared';
+import { imagePath, isImageHash, type RichNode } from '@retroquack/shared';
 import type { ReactNode } from 'react';
 
 const MARKS: Record<string, (children: ReactNode) => ReactNode> = {
@@ -40,6 +40,12 @@ function RichNodeView({ node }: { node: RichNode }): ReactNode {
       return <ol start={typeof node.attrs?.start === 'number' ? node.attrs.start : undefined}>{children(node)}</ol>;
     case 'listItem':
       return <li>{children(node)}</li>;
+    case 'image': {
+      // The address is built here from a hash that is checked again, so a document can never point the page anywhere else.
+      const { hash, alt } = node.attrs ?? {};
+      if (!isImageHash(hash)) return null;
+      return <img className="rich-image" src={imagePath(hash)} alt={typeof alt === 'string' ? alt : ''} loading="lazy" decoding="async" draggable={false} />;
+    }
     default:
       return children(node);
   }

@@ -11,7 +11,7 @@ services:
       # nginx-proxy-manager overwrites X-Real-IP with the address of the visitor, so a client cannot forge it.
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-x-real-ip}
     volumes:
-      # The database, and later the images. A named volume survives `docker compose up -d --build` and the removal of the container.
+      # The database and the images. A named volume survives `docker compose up -d --build` and the removal of the container.
       - retroquack-data:/app/data
     expose:
       - "2567"

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { IMAGE_ALT_MAX, IMAGES_PER_NOTE, isImageHash } from './images.ts';
 import { documentText, hasVisibleText, SUBTITLE_MAX_LENGTH, TITLE_MAX_LENGTH } from './retro.ts';
 
 /** The formatting that a piece of text may carry. Notes and titles share it. */
@@ -29,6 +30,8 @@ interface NodeRule {
   /** The node holds at least one child. */
   needsChildren?: boolean;
   attrs?: Record<string, (value: unknown) => boolean>;
+  /** Attributes that the node cannot do without. */
+  required?: readonly string[];
 }
 
 /** What a kind of document may hold. Everything that is not named here is refused. */
@@ -37,6 +40,8 @@ interface Profile {
   maxDepth: number;
   maxNodes: number;
   maxText: number;
+  /** How many images the whole document may hold. */
+  maxImages: number;
 }
 
 const oneOf = (allowed: readonly unknown[]) => (value: unknown) => allowed.includes(value);
@@ -45,10 +50,14 @@ const isNull = (value: unknown) => value === null;
 const alignment = { textAlign: oneOf([...TEXT_ALIGNMENTS, null]) };
 const ordered = { start: (value: unknown) => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 9999, type: isNull };
 
-/** Notes: paragraphs, hard line breaks and flat bulleted or numbered lists. */
+/** An image is kept by the hash of its file, with a short description for people who cannot see it. The attributes hold no address, so a note cannot point anywhere outside the server's own files. */
+const imageAlt = (value: unknown) => typeof value === 'string' && value.length <= IMAGE_ALT_MAX && !CONTROL_TEST.test(value);
+
+/** Notes: paragraphs, hard line breaks, flat bulleted or numbered lists, and one image. */
 export const NOTE_PROFILE: Profile = {
   nodes: {
-    doc: { children: ['paragraph', 'bulletList', 'orderedList'], needsChildren: true },
+    doc: { children: ['paragraph', 'bulletList', 'orderedList', 'image'], needsChildren: true },
+    image: { attrs: { hash: isImageHash, alt: imageAlt }, required: ['hash'] },
     paragraph: { children: ['text', 'hardBreak'] },
     bulletList: { children: ['listItem'], needsChildren: true },
     orderedList: { children: ['listItem'], needsChildren: true, attrs: ordered },
@@ -59,6 +68,7 @@ export const NOTE_PROFILE: Profile = {
   maxDepth: 5,
   maxNodes: 400,
   maxText: 800,
+  maxImages: IMAGES_PER_NOTE,
 };
 
 /** Titles and subtitles: paragraphs and headings of three sizes, aligned, with hard line breaks. No lists. */
@@ -73,6 +83,7 @@ export const TITLE_PROFILE: Profile = {
   maxDepth: 3,
   maxNodes: 200,
   maxText: 480,
+  maxImages: 0,
 };
 
 export const NOTE_NODE_TYPES = Object.keys(NOTE_PROFILE.nodes);
@@ -81,10 +92,24 @@ export const TITLE_NODE_TYPES = Object.keys(TITLE_PROFILE.nodes);
 const NODE_KEYS = new Set(['type', 'attrs', 'content', 'text', 'marks']);
 /** Control and invisible characters turn into spaces, except the one that joins emoji. */
 const CONTROL = /(?:(?!\u200D)[\p{C}\p{Zl}\p{Zp}])+/gu;
+/** The same characters that the text sanitizer replaces, and with the same exception: the joiner that holds an emoji together is allowed. */
+const CONTROL_TEST = /(?!\u200D)[\p{C}\p{Zl}\p{Zp}]/u;
+
+/** A description as it is saved: control and invisible characters turned into spaces, except the joiner of emoji, trimmed and cut to its limit. */
+export function cleanImageAlt(alt: string): string {
+  let kept = '';
+  // Counted the way that the validator counts, in UTF-16 units, and cut between characters, never inside an emoji's surrogate pair.
+  for (const character of alt.replace(CONTROL, ' ').trim()) {
+    if (kept.length + character.length > IMAGE_ALT_MAX) break;
+    kept += character;
+  }
+  return kept.trim();
+}
 
 interface Budget {
   nodes: number;
   text: number;
+  images: number;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -136,6 +161,8 @@ function cleanNode(raw: unknown, profile: Profile, allowed: readonly string[], d
   if (raw.text !== undefined || marks === null) return null;
   const attrs = cleanAttrs(raw.attrs, rule);
   if (attrs === null) return null;
+  if (rule.required?.some((name) => attrs === undefined || !Object.hasOwn(attrs, name))) return null;
+  if (type === 'image' && (budget.images -= 1) < 0) return null;
   const content: RichNode[] = [];
   if (raw.content !== undefined) {
     if (!Array.isArray(raw.content) || !rule.children) return null;
@@ -154,7 +181,7 @@ function cleanNode(raw: unknown, profile: Profile, allowed: readonly string[], d
  */
 export function cleanDocument(value: unknown, profile: Profile): RichDocument | null {
   try {
-    return cleanNode(value, profile, ['doc'], 1, { nodes: profile.maxNodes, text: profile.maxText }) as RichDocument | null;
+    return cleanNode(value, profile, ['doc'], 1, { nodes: profile.maxNodes, text: profile.maxText, images: profile.maxImages }) as RichDocument | null;
   } catch {
     // Hostile input is a refusal, never a failure of the caller.
     return null;
@@ -166,12 +193,27 @@ export function readDocument(value: unknown, kind: 'note' | 'title'): RichDocume
   return cleanDocument(value, kind === 'note' ? NOTE_PROFILE : TITLE_PROFILE);
 }
 
+/** The hash of every image that a document holds, in the order that they appear. It reads any shape and never throws. */
+export function imageHashes(document: unknown): string[] {
+  const found: string[] = [];
+  const walk = (node: unknown, depth: number): void => {
+    if (typeof node !== 'object' || node === null || depth > 8) return;
+    const { type, attrs, content } = node as { type?: unknown; attrs?: { hash?: unknown }; content?: unknown };
+    if (type === 'image' && isImageHash(attrs?.hash)) found.push(attrs.hash);
+    if (Array.isArray(content)) content.forEach((child) => walk(child, depth + 1));
+  };
+  walk(document, 0);
+  return found;
+}
+
 /** A document of one profile, with the length of its plain text held between `min` and `max` characters. */
 function documentSchema(profile: Profile, min: number, max: number) {
   return z.unknown().transform((value, context): RichDocument => {
     const clean = cleanDocument(value, profile);
     const plain = clean ? documentText(clean) : '';
-    if (!clean || plain.length < min || plain.length > max || (min > 0 && !hasVisibleText(plain))) {
+    // A note may be only an image: the image is what there is to read.
+    const needsText = min > 0 && !(clean && imageHashes(clean).length > 0);
+    if (!clean || plain.length > max || (needsText && (plain.length < min || !hasVisibleText(plain)))) {
       context.addIssue({ code: 'custom', message: 'The document is not an allowed one' });
       return z.NEVER;
     }

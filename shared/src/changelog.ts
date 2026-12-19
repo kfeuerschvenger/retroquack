@@ -49,6 +49,20 @@ export function hasUnseen(entries: readonly ChangelogEntry[], seen: string | nul
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.8.0',
+    date: '2026-12-18',
+    items: [
+      'Ahora puedes poner una imagen en un post-it: subes un archivo, lo arrastras a la ventana del post-it, lo pegas desde el portapapeles o das el enlace de un GIF de Giphy o Tenor.',
+      'La imagen se reduce a unos 1200 píxeles de lado y se guarda como WebP, animado si era un GIF. El original se descarta junto con sus metadatos, como los datos de la cámara.',
+      'Cada post-it lleva como máximo una imagen, y un tablero puede tener hasta 40 post-its con imagen. Puedes escribir una descripción para quien no la ve, y un post-it puede ser solo una imagen.',
+      'El límite de 200 caracteres sigue contando solo el texto.',
+      'La imagen de un post-it privado no sale del servidor hasta que se revelan los post-its, igual que su texto.',
+      'Un GIF largo se prepara aparte y no frena el movimiento de la oficina. Si llegan demasiadas imágenes a la vez, el servidor te avisa para que pruebes de nuevo en un momento.',
+      'Con un enlace, el servidor solo descarga de los sitios de Giphy y Tenor de la lista, y solo sigue redirecciones entre ellos. Cualquier otro enlace se rechaza.',
+      'Las imágenes que ningún post-it usa se borran solas pasadas 24 horas. Si el espacio se agota, se borran antes las más antiguas, nunca las que un post-it muestra.',
+    ],
+  },
+  {
     version: '0.7.2',
     date: '2026-12-18',
     items: [
