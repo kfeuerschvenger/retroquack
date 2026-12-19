@@ -149,8 +149,16 @@ export class OfficeSession {
     return this.askAboutRole('drop', () => this.room.send('dropFacilitator', {}));
   }
 
-  createRetro(title: RichDocument, subtitle: RichDocument | null, sprint: number): Promise<RetroAnswer> {
-    return this.askAboutRetro('create', () => this.room.send('createRetro', { title, ...(subtitle && { subtitle }), sprint }));
+  createRetro(): Promise<RetroAnswer> {
+    return this.askAboutRetro('create', () => this.room.send('createRetro', {}));
+  }
+
+  editRetro(title: RichDocument, subtitle: RichDocument | null, sprint: number): Promise<RetroAnswer> {
+    return this.askAboutRetro('edit', () => this.room.send('editRetro', { title, subtitle, sprint }));
+  }
+
+  discardRetro(): Promise<RetroAnswer> {
+    return this.askAboutRetro('discard', () => this.room.send('discardRetro', {}));
   }
 
   moveRetro(from: Phase, direction: 'next' | 'back'): Promise<RetroAnswer> {

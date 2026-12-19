@@ -46,6 +46,7 @@ export const es = {
       lost: 'Se perdió la conexión con la oficina. Puedes volver a entrar.',
     },
   },
+  newVersion: { message: 'Hay una versión nueva de RetroQuack.', reload: 'Recargar', dismiss: 'Ahora no' },
   connection: { reconnecting: 'Se cortó la conexión. Reconectando...' },
   wardrobe: {
     title: 'Ropero',
@@ -94,8 +95,7 @@ export const es = {
       noRetro: 'Sin retro abierta',
     },
     phases: {
-      preparation: 'Preparación',
-      arrival: 'Llegada',
+      waiting: 'En espera',
       writing: 'Escritura privada',
       reveal: 'Revelar y leer',
       discussion: 'Discutir ideas y escribir acciones',
@@ -122,20 +122,22 @@ export const es = {
     controls: {
       label: 'Controles de la retro',
       none: 'No hay una retro abierta.',
-      create: 'Crear retro',
+      create: 'Nueva retro',
+      edit: 'Editar título y sprint',
+      discard: 'Descartar retro',
+      openFailed: 'No se pudo abrir la retro. Prueba con "Nueva retro".',
       next: (phase: string) => `Siguiente: ${phase}`,
       back: (phase: string) => `Volver a: ${phase}`,
       close: 'Cerrar la retro',
     },
-    create: {
-      title: 'Crear una retro',
-      description: 'Ponle un título y, si quieres, un subtítulo. Todo el equipo los verá.',
+    edit: {
+      title: 'Editar la retro',
+      description: 'Cambia el título, el subtítulo y el número de sprint mientras la retro espera. Todo el equipo los verá.',
       titleField: 'Título',
       subtitleField: 'Subtítulo (opcional)',
       sprintField: 'Número de sprint',
-      suggested: (sprint: number) => `Sugerido: el sprint ${sprint}, el que sigue al de la última retro.`,
-      submit: 'Crear retro',
-      creating: 'Creando...',
+      submit: 'Guardar',
+      saving: 'Guardando...',
       cancel: 'Cancelar',
     },
     timerDialog: {
@@ -148,6 +150,12 @@ export const es = {
       cancel: 'Cancelar',
       add: (minutes: number) => `+${minutes} min`,
       stop: 'Detener',
+    },
+    confirmDiscard: {
+      title: 'Descartar la retro',
+      description: 'La retro se borra como si nunca se hubiera abierto y no queda en el archivo. Conservas el rol y puedes abrir otra con "Nueva retro".',
+      confirm: 'Descartar',
+      cancel: 'Todavía no',
     },
     confirmClose: {
       title: 'Cerrar la retro',
@@ -172,7 +180,7 @@ export const es = {
     open: 'Tablero',
     close: 'Cerrar el tablero',
     noRetro: 'No hay una retro abierta.',
-    noRetroHelp: 'Cuando quien facilita cree una retro, aquí verás sus cuatro regiones.',
+    noRetroHelp: 'Cuando quien facilita abra una retro, aquí verás sus cuatro regiones.',
     empty: 'Todavía no hay post-its.',
     access: {
       open: 'Acepta post-its',

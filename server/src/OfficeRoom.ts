@@ -94,6 +94,8 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     handOverFacilitator: validate(clientMessages.handOverFacilitator, (client, { to }) => this.handOverFacilitator(client, to)),
     dropFacilitator: validate(clientMessages.dropFacilitator, (client) => this.dropFacilitator(client)),
     createRetro: validate(clientMessages.createRetro, (client, request) => this.facilitated(client, 'create', () => this.director.create(request))),
+    editRetro: validate(clientMessages.editRetro, (client, request) => this.facilitated(client, 'edit', () => this.director.edit(request))),
+    discardRetro: validate(clientMessages.discardRetro, (client) => this.facilitated(client, 'discard', () => this.director.discard())),
     moveRetro: validate(clientMessages.moveRetro, (client, { from, direction }) => this.facilitated(client, 'move', () => this.director.move(from, direction))),
     closeRetro: validate(clientMessages.closeRetro, (client) => this.facilitated(client, 'close', () => this.director.close())),
     startTimer: validate(clientMessages.startTimer, (client, { minutes }) => this.facilitated(client, 'timer', () => this.director.startTimer(minutes))),
@@ -244,8 +246,18 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     if (!this.state.people.has(client.sessionId)) return;
     if (this.state.facilitator !== '') return this.answer(client, 'claim', REFUSAL.taken);
     this.state.facilitator = client.sessionId;
+    // A retro is there from the moment that somebody facilitates, waiting for them to set it up. An open one is left as it is.
+    let retroFailed = false;
+    if (!this.director.isOpen) {
+      const code = this.director.create();
+      if (code === undefined) this.notes.reset();
+      else {
+        retroFailed = true;
+        console.error(`The retro of a new facilitator could not be opened (code ${code})`);
+      }
+    }
     this.publishMarks();
-    this.answer(client, 'claim');
+    this.answer(client, 'claim', undefined, retroFailed);
   }
 
   /** Only the facilitator gives the role, and only to somebody who is in the room with a live connection. */
@@ -289,7 +301,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     const code = this.state.facilitator === client.sessionId ? run() : REFUSAL.notFacilitator;
     client.send('retroAnswer', code === undefined ? { action, ok: true } : { action, ok: false, code });
     // What each person may read depends on the retro and its phase, so a change of either tells everybody again.
-    if (code === undefined && (action === 'create' || action === 'move' || action === 'close')) this.notes.reset();
+    if (code === undefined && (action === 'create' || action === 'discard' || action === 'move' || action === 'close')) this.notes.reset();
     if (code === undefined && action === 'close') OfficeRoom.afterClose?.();
   }
 
@@ -304,8 +316,8 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     if (this.notes.create(client.sessionId, request)) guest.written.count += 1;
   }
 
-  private answer(client: Client, action: FacilitatorAction, code?: number): void {
-    client.send('facilitatorAnswer', code === undefined ? { action, ok: true } : { action, ok: false, code });
+  private answer(client: Client, action: FacilitatorAction, code?: number, retroFailed = false): void {
+    client.send('facilitatorAnswer', code === undefined ? { action, ok: true, ...(retroFailed && { retroFailed: true }) } : { action, ok: false, code });
   }
 
   private tick(seconds: number): void {

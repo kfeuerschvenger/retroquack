@@ -49,6 +49,19 @@ export function hasUnseen(entries: readonly ChangelogEntry[], seen: string | nul
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.9.0',
+    date: '2026-12-18',
+    items: [
+      'La retro tiene ahora cinco fases: En espera, Escritura privada, Revelar y leer, Discutir ideas y escribir acciones, y Revisión de cierre. Preparación y Llegada se unieron en En espera.',
+      'Al tomar el rol de quien facilita, la retro se crea sola, en espera, con el título "Retro" y el número de sprint que sigue al de la última. Si ya había una retro abierta, solo tomas el rol.',
+      'Mientras la retro espera, quien facilita cambia el título, el subtítulo y el sprint con "Editar título y sprint". El tablero todavía no acepta post-its.',
+      'Desde la escritura privada puedes volver a En espera. Al cerrar una retro, "Nueva retro" abre la siguiente directamente en espera.',
+      'Si abriste una retro sin querer, "Descartar retro" la borra mientras espera, sin dejar rastro en el archivo, y conservas el rol. Si no se pudo abrir la retro, te lo avisa.',
+      'Las retros que estaban en Preparación o Llegada pasan solas a En espera.',
+      'Si dejas la pestaña abierta y sale una versión nueva, aparece un aviso con un botón "Recargar". Nunca recarga solo, así que no pierdes lo que estés escribiendo.',
+    ],
+  },
+  {
     version: '0.8.0',
     date: '2026-12-18',
     items: [

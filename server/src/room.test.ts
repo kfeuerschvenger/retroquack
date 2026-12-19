@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { AttemptLimiter } from './AttemptLimiter.ts';
 import { startServer } from './createServer.ts';
 import { OfficeRoom } from './OfficeRoom.ts';
+import type { RetroDirector } from './RetroDirector.ts';
 import { openStorage, type Storage } from './storage/Storage.ts';
 import { hashKey } from './teamKey.ts';
 
@@ -37,6 +38,12 @@ afterEach(async () => {
   await Promise.all(leaving.map((room) => room.leave()));
   // The server finishes with the people that left a moment later, and the next test must start with an empty office.
   if (roomId) await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));
+  // Taking the role opens a retro that outlives the person, so the next test would find it open.
+  const director = roomId ? (matchMaker.getLocalRoomById(roomId) as unknown as { director?: RetroDirector } | undefined)?.director : undefined;
+  while (director?.isOpen) {
+    if (director.phase === 'closing') director.close();
+    else director.move(director.phase!, 'next');
+  }
 });
 
 async function enter(name = 'Ana', key = KEY, look: object = DEFAULT_LOOK): Promise<Office> {
@@ -385,7 +392,7 @@ const move = (room: Office, from: Phase, direction: 'next' | 'back' = 'next') =>
 
 /** Closes the open retro from the phase it is in, so that the next test starts without one. */
 async function finish(facilitator: Office): Promise<void> {
-  const phases: Phase[] = ['preparation', 'arrival', 'writing', 'reveal', 'discussion', 'closing'];
+  const phases: Phase[] = ['waiting', 'writing', 'reveal', 'discussion', 'closing'];
   for (const from of phases.slice(phases.indexOf(retro(facilitator).phase as Phase))) await move(facilitator, from);
   await retroAsk(facilitator, 'closeRetro');
   await vi.waitFor(() => expect(retro(facilitator).id).toBe(''));
@@ -398,18 +405,18 @@ describe('the retro', () => {
     await vacant(ana);
     await claim(ana);
     const refused = { ok: false, code: REFUSAL.notFacilitator };
+    await vi.waitFor(() => expect(retro(luis).phase).toBe('waiting'));
     expect(await retroAsk(luis, 'createRetro', { title: textDocument('Retro') })).toMatchObject({ action: 'create', ...refused });
-    expect(retro(ana).id).toBe('');
-    expect(await retroAsk(ana, 'createRetro', { title: textDocument('Retro') })).toEqual({ action: 'create', ok: true });
-    await vi.waitFor(() => expect(retro(luis).phase).toBe('preparation'));
-    expect(await move(luis, 'preparation')).toMatchObject({ action: 'move', ...refused });
+    expect(await retroAsk(luis, 'editRetro', { title: textDocument('Otra'), subtitle: null, sprint: 3 })).toMatchObject({ action: 'edit', ...refused });
+    expect(retro(ana).title).toBe('Retro');
+    expect(await retroAsk(ana, 'createRetro', { title: textDocument('Retro') })).toEqual({ action: 'create', ok: false, code: REFUSAL.conflict });
+    expect(await move(luis, 'waiting')).toMatchObject({ action: 'move', ...refused });
     expect(await retroAsk(luis, 'closeRetro')).toMatchObject({ action: 'close', ...refused });
     expect(await retroAsk(luis, 'startTimer', { minutes: 5 })).toMatchObject({ action: 'timer', ...refused });
     expect(await retroAsk(luis, 'addTime', { minutes: 5 })).toMatchObject(refused);
     expect(await retroAsk(luis, 'stopTimer')).toMatchObject(refused);
-    expect(retro(ana).phase).toBe('preparation');
-    await move(ana, 'preparation');
-    await move(ana, 'arrival');
+    expect(retro(ana).phase).toBe('waiting');
+    await move(ana, 'waiting');
     await move(ana, 'writing');
     await move(ana, 'reveal');
     await move(ana, 'discussion');
@@ -421,16 +428,17 @@ describe('the retro', () => {
     const luis = await enter('Luis');
     await vacant(ana);
     await claim(ana);
-    expect(await retroAsk(ana, 'createRetro', { title: textDocument('  Retro   del estanque '), subtitle: textDocument('Patos'), sprint: 12 })).toEqual({ action: 'create', ok: true });
+    await vi.waitFor(() => expect(retro(luis)).toMatchObject({ title: 'Retro', subtitle: '', phase: 'waiting' }));
+    expect(await retroAsk(ana, 'editRetro', { title: textDocument('  Retro   del estanque '), subtitle: textDocument('Patos'), sprint: 12 })).toEqual({ action: 'edit', ok: true });
     expect(await retroAsk(ana, 'createRetro', { title: textDocument('Otra') })).toEqual({ action: 'create', ok: false, code: REFUSAL.conflict });
-    await vi.waitFor(() => expect(retro(luis)).toMatchObject({ title: 'Retro del estanque', subtitle: 'Patos', sprint: 12, phase: 'preparation' }));
+    await vi.waitFor(() => expect(retro(luis)).toMatchObject({ title: 'Retro del estanque', subtitle: 'Patos', sprint: 12, phase: 'waiting' }));
 
     const late = await enter('Eva');
     await vi.waitFor(() => expect(retro(late).title).toBe('Retro del estanque'));
 
-    expect(await move(ana, 'preparation')).toMatchObject({ ok: true });
-    expect(await move(ana, 'arrival')).toMatchObject({ ok: true });
-    expect(await move(ana, 'arrival')).toMatchObject({ ok: false, code: REFUSAL.conflict });
+    expect(await move(ana, 'waiting')).toMatchObject({ ok: true });
+    expect(await move(ana, 'waiting')).toMatchObject({ ok: false, code: REFUSAL.conflict });
+    expect(await retroAsk(ana, 'editRetro', { title: textDocument('Tarde'), subtitle: null, sprint: 13 })).toEqual({ action: 'edit', ok: false, code: REFUSAL.conflict });
     await vi.waitFor(() => expect(retro(luis).phase).toBe('writing'));
     expect(await retroAsk(ana, 'startTimer', { minutes: 10 })).toEqual({ action: 'timer', ok: true });
     await vi.waitFor(() => expect(retro(luis).timerEndsAt).toBeGreaterThan(Date.now()));
@@ -451,9 +459,87 @@ describe('the retro', () => {
     await vi.waitFor(() => expect(retro(luis)).toMatchObject({ id: '', phase: '', nextSprint: 13 }));
     expect(await retroAsk(ana, 'createRetro', { title: textDocument('Siguiente') })).toEqual({ action: 'create', ok: true });
     await vi.waitFor(() => expect(retro(luis).sprint).toBe(13));
-    for (const from of ['preparation', 'arrival', 'writing', 'reveal', 'discussion'] as const) await move(ana, from);
+    expect(retro(luis).phase).toBe('waiting');
+    for (const from of ['waiting', 'writing', 'reveal', 'discussion'] as const) await move(ana, from);
     await retroAsk(ana, 'closeRetro');
     await vi.waitFor(() => expect(retro(luis).id).toBe(''));
+  });
+
+  it('opens a retro in waiting when somebody takes the role, and leaves an open one as it is', async () => {
+    const ana = await enter();
+    const luis = await enter('Luis');
+    await vacant(ana);
+    expect(retro(ana).id).toBe('');
+    await claim(ana);
+    await vi.waitFor(() => expect(retro(luis)).toMatchObject({ phase: 'waiting', title: 'Retro' }));
+    expect(retro(luis).sprint).toBeGreaterThan(0);
+    const { id } = retro(luis);
+    expect(storage.retros.list().filter(({ closedAt }) => closedAt === null)).toHaveLength(1);
+    const count = storage.retros.list().length;
+
+    // Handing the role over, dropping it and taking it again opens nothing.
+    expect(await ask(ana, 'dropFacilitator')).toEqual({ action: 'drop', ok: true });
+    expect(await claim(luis)).toEqual({ action: 'claim', ok: true });
+    expect(retro(luis).id).toBe(id);
+    expect(storage.retros.list()).toHaveLength(count);
+
+    expect(await move(luis, 'waiting')).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(retro(ana).phase).toBe('writing'));
+    expect(await move(luis, 'writing', 'back')).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(retro(ana).phase).toBe('waiting'));
+    await finish(luis);
+  });
+
+  it('discards a waiting retro for the facilitator only, who keeps the role and can open another', async () => {
+    const ana = await enter();
+    const luis = await enter('Luis');
+    await vacant(ana);
+    await claim(ana);
+    await vi.waitFor(() => expect(retro(luis).phase).toBe('waiting'));
+    const count = storage.retros.list().length;
+    expect(await retroAsk(luis, 'discardRetro')).toMatchObject({ action: 'discard', ok: false, code: REFUSAL.notFacilitator });
+    expect(await retroAsk(ana, 'discardRetro')).toEqual({ action: 'discard', ok: true });
+    await vi.waitFor(() => expect(retro(luis).id).toBe(''));
+    expect(storage.retros.list()).toHaveLength(count - 1);
+    expect(holder(luis)).toBe(ana.sessionId);
+    expect(await retroAsk(ana, 'discardRetro')).toMatchObject({ ok: false, code: REFUSAL.absent });
+    expect(await retroAsk(ana, 'createRetro')).toEqual({ action: 'create', ok: true });
+    await vi.waitFor(() => expect(retro(luis).phase).toBe('waiting'));
+    await move(ana, 'waiting');
+    expect(await retroAsk(ana, 'discardRetro')).toMatchObject({ ok: false, code: REFUSAL.conflict });
+    await finish(ana);
+  });
+
+  it('takes the role even when no retro could be opened, and says so', async () => {
+    const ana = await enter();
+    await vacant(ana);
+    const director = (matchMaker.getLocalRoomById(ana.roomId) as unknown as { director: RetroDirector }).director;
+    const create = vi.spyOn(director, 'create').mockReturnValue(REFUSAL.unavailable);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(await claim(ana)).toEqual({ action: 'claim', ok: true, retroFailed: true });
+      expect(retro(ana).id).toBe('');
+      expect(error).toHaveBeenCalledOnce();
+      expect(String(error.mock.calls[0]?.[0])).not.toContain('Ana');
+    } finally {
+      create.mockRestore();
+      error.mockRestore();
+    }
+    expect(await retroAsk(ana, 'createRetro')).toEqual({ action: 'create', ok: true });
+    await finish(ana);
+  });
+
+  it('gives no ready mark while the retro waits', async () => {
+    const ana = await enter();
+    const luis = await enter('Luis');
+    await vacant(ana);
+    await claim(ana);
+    await vi.waitFor(() => expect(retro(luis).phase).toBe('waiting'));
+    luis.send('markReady', { mark: 'ready' });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(retro(ana)).toMatchObject({ readyCount: 0, moreCount: 0 });
+    expect(await retroAsk(ana, 'startTimer', { minutes: 5 })).toEqual({ action: 'timer', ok: false, code: REFUSAL.conflict });
+    await finish(ana);
   });
 
   it('gives everybody the counts of the marks and only the facilitator the names behind them', async () => {
@@ -462,8 +548,7 @@ describe('the retro', () => {
     const eva = await enter('Eva');
     await vacant(ana);
     await claim(ana);
-    await retroAsk(ana, 'createRetro', { title: textDocument('Retro') });
-    for (const from of ['preparation', 'arrival'] as const) await move(ana, from);
+    await move(ana, 'waiting');
     await vi.waitFor(() => expect(retro(eva).phase).toBe('writing'));
     luis.send('markReady', { mark: 'more' });
     await vi.waitFor(() => expect(lastMarks(ana)).toEqual({ mine: null, ready: [], more: [luis.sessionId] }));
@@ -493,8 +578,7 @@ describe('the retro', () => {
     const luis = await enter('Luis');
     await vacant(ana);
     await claim(ana);
-    await retroAsk(ana, 'createRetro', { title: textDocument('Retro') });
-    for (const from of ['preparation', 'arrival'] as const) await move(ana, from);
+    await move(ana, 'waiting');
     const times: number[] = [];
     ana.onMessage('clock', ({ now }: ServerMessages['clock']) => times.push(now));
     for (let count = 0; count < 5; count += 1) ana.send('clock', {});
@@ -524,9 +608,7 @@ describe('the retro', () => {
     const luis = await enter('Luis');
     await vacant(ana);
     await claim(ana);
-    expect(await retroAsk(ana, 'expandRegion', { region: 'ideas' })).toEqual({ action: 'expand', ok: false, code: REFUSAL.absent });
-    await retroAsk(ana, 'createRetro', { title: textDocument('Retro') });
-    await vi.waitFor(() => expect(retro(luis).phase).toBe('preparation'));
+    await vi.waitFor(() => expect(retro(luis).phase).toBe('waiting'));
     expect(await retroAsk(luis, 'expandRegion', { region: 'ideas' })).toEqual({ action: 'expand', ok: false, code: REFUSAL.notFacilitator });
     expect(retro(ana).expanded).toBe('');
     expect(await retroAsk(ana, 'expandRegion', { region: 'ideas' })).toEqual({ action: 'expand', ok: true });
@@ -543,8 +625,7 @@ describe('the retro', () => {
     const luis = await enter('Luis');
     await vacant(ana);
     await claim(ana);
-    await retroAsk(ana, 'createRetro', { title: textDocument('Retro') });
-    await vi.waitFor(() => expect(retro(luis).phase).toBe('preparation'));
+    await vi.waitFor(() => expect(retro(luis).phase).toBe('waiting'));
     await retroAsk(ana, 'expandRegion', { region: 'well' });
     await vi.waitFor(() => expect(retro(luis).expanded).toBe('well'));
     expect(await ask(ana, 'handOverFacilitator', { to: luis.sessionId })).toEqual({ action: 'handOver', ok: true });

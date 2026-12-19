@@ -52,8 +52,12 @@ export const clientMessages = {
   handOverFacilitator: z.strictObject({ to: z.string().min(1).max(64) }),
   /** The facilitator leaves the role vacant. */
   dropFacilitator: z.strictObject({}),
-  /** The facilitator opens a retro. The sprint is the one after the last retro when it is left out. */
-  createRetro: z.strictObject({ title: titleDocumentSchema, subtitle: subtitleDocumentSchema.optional(), sprint: sprintSchema.optional() }),
+  /** The facilitator opens the next retro, which waits. What is left out is the default title and the sprint that follows the last one. Taking the role does the same when no retro is open. */
+  createRetro: z.strictObject({ title: titleDocumentSchema.optional(), subtitle: subtitleDocumentSchema.optional(), sprint: sprintSchema.optional() }),
+  /** The facilitator changes the title, the subtitle and the sprint of a retro that is waiting. A `null` subtitle takes it away. */
+  editRetro: z.strictObject({ title: titleDocumentSchema, subtitle: subtitleDocumentSchema.nullable(), sprint: sprintSchema }),
+  /** The facilitator throws away a retro that still waits. */
+  discardRetro: z.strictObject({}),
   /** The facilitator moves one phase forward or back. `from` is the phase that they see, so a repeated click never moves twice. */
   moveRetro: z.strictObject({ from: phaseSchema, direction: z.enum(['next', 'back']) }),
   /** The facilitator closes the retro, which is possible in the last phase only. */
@@ -76,9 +80,9 @@ export const clientMessages = {
 export type FacilitatorAction = 'claim' | 'handOver' | 'drop';
 
 /** What the server tells the person who asked for something about the role. A refusal carries the code of REFUSAL. */
-export type FacilitatorAnswer = { action: FacilitatorAction; ok: true } | { action: FacilitatorAction; ok: false; code: number };
+export type FacilitatorAnswer = { action: FacilitatorAction; ok: true; /** The role was taken, but the retro that goes with it could not be opened. */ retroFailed?: true } | { action: FacilitatorAction; ok: false; code: number };
 
-export type RetroAction = 'create' | 'move' | 'close' | 'timer' | 'expand';
+export type RetroAction = 'create' | 'edit' | 'discard' | 'move' | 'close' | 'timer' | 'expand';
 
 /** What the server tells the facilitator about a request on the retro. A refusal carries the code of REFUSAL. */
 export type RetroAnswer = { action: RetroAction; ok: true } | { action: RetroAction; ok: false; code: number };

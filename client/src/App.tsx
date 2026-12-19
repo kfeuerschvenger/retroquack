@@ -18,6 +18,7 @@ import { FacilitatorControl } from './ui/FacilitatorControl.tsx';
 import { es } from './ui/es.ts';
 import { HintCard } from './ui/HintCard.tsx';
 import { NewsBoard } from './ui/NewsBoard.tsx';
+import { NewVersionNotice } from './ui/NewVersionNotice.tsx';
 import { NoteNotice } from './ui/NoteNotice.tsx';
 import { NotesLayer } from './ui/NotesLayer.tsx';
 import { SpotlightNote } from './ui/SpotlightNote.tsx';
@@ -71,10 +72,11 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
   const [open, setOpen] = useState<ObjectId | null>(null);
   const [facilitating, setFacilitating] = useState(false);
   const [retroBusy, setRetroBusy] = useState(false);
+  const [openFailed, setOpenFailed] = useState(false);
   const roster = useRoster(session);
   const retro = useRetro(session);
   const facilitator = roster.facilitator === session.id;
-  const version = useAppVersion();
+  const version = useAppVersion(online);
   const news = useNews();
   const { unseen, markSeen } = news;
   const noteState = useSyncExternalStore(session.notes.subscribe, session.notes.getSnapshot);
@@ -82,6 +84,9 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
   const { dismiss } = hints;
   const { phase: retroPhase } = retro;
   const spotlit = noteState.spotlight && noteState.notes.find((note) => note.id === noteState.spotlight?.id);
+
+  // The notice about a retro that did not open is only true until one does.
+  if (retroPhase && openFailed) setOpenFailed(false);
 
   // Another retro or phase changes what each person may read, so the notes are asked for again.
   useEffect(() => session.notes.follow(retro.id, retroPhase), [session, retro.id, retroPhase]);
@@ -135,7 +140,11 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
       <FacilitatorControl
         roster={roster}
         myId={session.id}
-        onClaim={(key) => session.claimFacilitator(key)}
+        onClaim={async (key) => {
+          const answer = await session.claimFacilitator(key);
+          setOpenFailed(answer.ok && answer.retroFailed === true);
+          return answer;
+        }}
         onHandOver={(to) => session.handOverFacilitator(to)}
         onDrop={() => session.dropFacilitator()}
         onBusy={setFacilitating}
@@ -145,7 +154,10 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
           <RetroControls
             retro={retro}
             onBusy={setRetroBusy}
-            onCreate={(title, subtitle, sprint) => session.createRetro(title, subtitle, sprint)}
+            onCreate={() => session.createRetro()}
+            onEdit={(title, subtitle, sprint) => session.editRetro(title, subtitle, sprint)}
+            onDiscard={() => session.discardRetro()}
+            openFailed={openFailed}
             onMove={(from, direction) => session.moveRetro(from, direction)}
             onClose={() => session.closeRetro()}
             onStartTimer={(minutes) => session.startTimer(minutes)}
@@ -159,9 +171,13 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
       <AnimatePresence>
         {hints.current && hints.current !== 'note' && <HintCard key={hints.current} id={hints.current} placement="office" onSkip={hints.dismiss} onSkipAll={hints.skipAll} />}
       </AnimatePresence>
-      <p role="status" className="connection empty:hidden">
-        {!online && !ended && es.connection.reconnecting}
-      </p>
+      {/* One column for the notices at the top, so that a long one that wraps pushes the next down and never covers it. */}
+      <div className="top-notices">
+        <p role="status" className="connection empty:hidden">
+          {!online && !ended && es.connection.reconnecting}
+        </p>
+        <NewVersionNotice server={version} />
+      </div>
       <BoardWindow
         open={open === 'board'}
         board={bridge.getState().objects.board}
