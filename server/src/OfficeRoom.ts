@@ -7,6 +7,7 @@ import { AttemptLimiter } from './AttemptLimiter.ts';
 import { DuckBrain } from './DuckBrain.ts';
 import { MoveGuard } from './MoveGuard.ts';
 import { NoteBoard } from './NoteBoard.ts';
+import type { UploadTickets } from './images/UploadTickets.ts';
 import { RetroDirector } from './RetroDirector.ts';
 import type { Storage } from './storage/Storage.ts';
 import { matchesKey } from './teamKey.ts';
@@ -27,6 +28,7 @@ const CLOCK_INTERVAL_MS = 500;
 const NOTE_CREATE_INTERVAL_MS = 300;
 const NOTE_MOVE_INTERVAL_MS = 100;
 const NOTE_EDIT_INTERVAL_MS = 250;
+const TICKET_INTERVAL_MS = 1000;
 /** What the server sees when the network fails. A closed or reloaded page says goodbye with another code, and so does someone that the server expels. */
 const LOST_CODES: readonly number[] = [CloseCode.NO_STATUS_RECEIVED, CloseCode.ABNORMAL_CLOSURE, CloseCode.MAY_TRY_RECONNECT];
 /** The address of everybody when no header tells them apart. */
@@ -43,11 +45,12 @@ interface Guest {
   nextNoteCreate: number;
   nextNoteMove: number;
   nextNoteEdit: number;
+  nextTicket: number;
   /** How many notes this connection made in a retro. It is only a number: no note is tied to it, and it goes with the connection. */
   written: { retro: string; count: number };
 }
 
-type Turn = 'nextEmote' | 'nextCharacter' | 'nextMark' | 'nextClock' | 'nextNoteCreate' | 'nextNoteMove' | 'nextNoteEdit';
+type Turn = 'nextEmote' | 'nextCharacter' | 'nextMark' | 'nextClock' | 'nextNoteCreate' | 'nextNoteMove' | 'nextNoteEdit' | 'nextTicket';
 
 /** The shared office: who is in it, where they are, and the duck. */
 export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
@@ -64,6 +67,11 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   static storage: Storage | undefined;
   /** The header where the proxy writes the address of the client. Any other header can be invented by the client, so it is never read. */
   static addressHeader: string | undefined;
+  /** Where images are kept and who may send them. Without them the office has no images, and a note that names one is refused. */
+  static images: { has(hash: string): boolean } | undefined;
+  static tickets: UploadTickets | undefined;
+  /** Runs after a retro is closed. */
+  static afterClose: (() => void) | undefined;
 
   override maxClients = MAX_PEOPLE;
   override patchRate = PATCH_INTERVAL_MS;
@@ -97,6 +105,10 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     }),
     clock: validate(clientMessages.clock, (client) => {
       if (this.takeTurn(client, 'nextClock', CLOCK_INTERVAL_MS)) client.send('clock', { now: Date.now() } satisfies ServerMessages['clock']);
+    }),
+    requestImageTicket: validate(clientMessages.requestImageTicket, (client) => {
+      const { tickets } = OfficeRoom;
+      if (tickets && this.takeTurn(client, 'nextTicket', TICKET_INTERVAL_MS)) client.send('imageTicket', { ticket: tickets.issue(client.sessionId) } satisfies ServerMessages['imageTicket']);
     }),
     // Never throttled: a request that is dropped leaves the author on the incognito duck after a reconnection, and nothing waits to ask again. It is cheap, it answers only the person who asked, and the limit of messages per second of the room bounds it.
     requestNotes: validate(clientMessages.requestNotes, (client, { keys }) => this.notes.request(client.sessionId, keys)),
@@ -168,6 +180,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
         send: (session, type, payload) => this.clients.getById(session)?.send(type, payload),
         isFacilitator: (session) => this.state.facilitator === session,
       },
+      OfficeRoom.images,
     );
     this.setSimulationInterval((elapsed) => this.tick(elapsed / 1000), TICK_MS);
   }
@@ -177,7 +190,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     const start = this.spawnPoint();
     const person = new Person({ name: '', look: '', ...start, online: true });
     dress(person, character);
-    this.guests.set(client.sessionId, { guard: new MoveGuard(this.floor, start, Date.now()), address: auth?.address ?? SHARED_ADDRESS, nextEmote: 0, nextCharacter: 0, nextMark: 0, nextClock: 0, nextNoteCreate: 0, nextNoteMove: 0, nextNoteEdit: 0, written: { retro: '', count: 0 } });
+    this.guests.set(client.sessionId, { guard: new MoveGuard(this.floor, start, Date.now()), address: auth?.address ?? SHARED_ADDRESS, nextEmote: 0, nextCharacter: 0, nextMark: 0, nextClock: 0, nextNoteCreate: 0, nextNoteMove: 0, nextNoteEdit: 0, nextTicket: 0, written: { retro: '', count: 0 } });
     this.state.people.set(client.sessionId, person);
   }
 
@@ -205,6 +218,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     if (this.state.facilitator === client.sessionId) this.setFacilitator('');
     this.state.people.delete(client.sessionId);
     this.guests.delete(client.sessionId);
+    OfficeRoom.tickets?.revoke(client.sessionId);
     this.director.forget(client.sessionId);
     this.director.recount();
   }
@@ -276,6 +290,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     client.send('retroAnswer', code === undefined ? { action, ok: true } : { action, ok: false, code });
     // What each person may read depends on the retro and its phase, so a change of either tells everybody again.
     if (code === undefined && (action === 'create' || action === 'move' || action === 'close')) this.notes.reset();
+    if (code === undefined && action === 'close') OfficeRoom.afterClose?.();
   }
 
   /** Makes a note, within what one connection may write in one retro. */

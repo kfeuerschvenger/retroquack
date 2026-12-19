@@ -68,6 +68,8 @@ export const clientMessages = {
   markReady: z.strictObject({ mark: markSchema }),
   /** Asks for the clock of the server, so that a countdown can be drawn from it. */
   clock: z.strictObject({}),
+  /** Asks for the ticket that lets this connection send images over HTTP. */
+  requestImageTicket: z.strictObject({}),
   ...noteMessages,
 };
 
@@ -91,6 +93,8 @@ export interface ServerMessages {
   retroAnswer: RetroAnswer;
   /** The time of the server, in milliseconds since the epoch. */
   clock: { now: number };
+  /** The ticket of this connection for sending images. It proves that the sender is in the office, and it is never stored with an image. */
+  imageTicket: { ticket: string };
   marks: MarksUpdate;
   /** Notes travel as these messages and never as shared state, so that the text of a hidden note can leave the server only through the code that decides who may read it. */
   notes: NotesUpdate;

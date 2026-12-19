@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clientMessages } from './protocol.ts';
 import { documentText, hasVisibleText, textDocument } from './retro.ts';
-import { cleanDocument, NOTE_PROFILE, NOTE_TEXT_MAX, noteDocumentSchema, readDocument, subtitleDocumentSchema, TITLE_PROFILE, titleDocumentSchema } from './richText.ts';
+import { cleanDocument, cleanImageAlt, imageHashes, NOTE_PROFILE, NOTE_TEXT_MAX, noteDocumentSchema, readDocument, subtitleDocumentSchema, TITLE_PROFILE, titleDocumentSchema } from './richText.ts';
 
 const text = (value: string, ...marks: string[]) => ({ type: 'text', text: value, ...(marks.length > 0 && { marks: marks.map((type) => ({ type })) }) });
 const paragraph = (...content: unknown[]) => ({ type: 'paragraph', ...(content.length > 0 && { content }) });
@@ -219,5 +219,77 @@ describe('the formats that titles allow', () => {
     expect(titleDocumentSchema.safeParse(doc({ type: 'heading', attrs: { level: 1 }, content: [text('x'.repeat(40), 'bold'), text('y'.repeat(40))] })).success).toBe(true);
     expect(titleDocumentSchema.safeParse(doc({ type: 'heading', attrs: { level: 1 }, content: [text('x'.repeat(40), 'bold'), text('y'.repeat(41))] })).success).toBe(false);
     expect(subtitleDocumentSchema.safeParse(doc(paragraph(text('x'.repeat(121))))).success).toBe(false);
+  });
+});
+
+describe('images in notes', () => {
+  const hash = 'a1'.repeat(32);
+  const image = (attrs: Record<string, unknown>) => ({ type: 'image', attrs });
+
+  it('keeps an image with its hash and its description, at any place among the blocks', () => {
+    const written = doc(image({ hash, alt: 'Un patito' }), paragraph(text('hola')));
+    expect(cleanDocument(written, NOTE_PROFILE)).toEqual(written);
+    expect(noteDocumentSchema.parse(written)).toEqual(written);
+    expect(imageHashes(written)).toEqual([hash]);
+    // The description may be left out.
+    expect(cleanDocument(doc(paragraph(text('hola')), image({ hash })), NOTE_PROFILE)).toEqual(doc(paragraph(text('hola')), image({ hash })));
+  });
+
+  it('lets a note be only an image, and still asks for text in any other note', () => {
+    expect(noteDocumentSchema.safeParse(doc(image({ hash }))).success).toBe(true);
+    expect(noteDocumentSchema.safeParse(doc(image({ hash }), paragraph())).success).toBe(true);
+    expect(noteDocumentSchema.safeParse(doc(paragraph())).success).toBe(false);
+  });
+
+  it('keeps the limit of 200 characters on the text, and never counts the image as text', () => {
+    expect(documentText(doc(image({ hash, alt: 'x'.repeat(100) }), paragraph(text('uno'))))).toBe('uno');
+    expect(noteDocumentSchema.safeParse(doc(image({ hash }), paragraph(text('x'.repeat(NOTE_TEXT_MAX))))).success).toBe(true);
+    expect(noteDocumentSchema.safeParse(doc(image({ hash }), paragraph(text('x'.repeat(NOTE_TEXT_MAX + 1))))).success).toBe(false);
+  });
+
+  it('accepts a description with an emoji that is joined, and cleans one that has control characters', () => {
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467} \u2764\uFE0F';
+    expect(noteDocumentSchema.safeParse(doc(image({ hash, alt: family }))).success).toBe(true);
+    expect(cleanImageAlt('a\u0000b\nc\u200Bd')).toBe('a b c d');
+    expect(cleanImageAlt(family)).toBe(family);
+    expect(cleanImageAlt('x'.repeat(200)).length).toBe(120);
+    expect(cleanImageAlt('\u{1F986}'.repeat(100)).length).toBeLessThanOrEqual(120);
+    expect(noteDocumentSchema.safeParse(doc(image({ hash, alt: cleanImageAlt('\u{1F986}'.repeat(100)) }))).success).toBe(true);
+  });
+
+  it.each([
+    ['a hash that is too short', doc(image({ hash: 'abc' }))],
+    ['a hash in capitals', doc(image({ hash: hash.toUpperCase() }))],
+    ['a path where the hash goes', doc(image({ hash: '../../etc/passwd' }))],
+    ['an address where the hash goes', doc(image({ hash: 'https://example.com/a.png' }))],
+    ['a hash that is not a text', doc(image({ hash: 12 }))],
+    ['no hash', doc(image({ alt: 'sin archivo' }))],
+    ['an image without attributes', doc({ type: 'image' })],
+    ['an attribute that is not on the list', doc(image({ hash, src: 'https://example.com/a.png' }))],
+    ['a title attribute', doc(image({ hash, title: 'x' }))],
+    ['a description that is too long', doc(image({ hash, alt: 'x'.repeat(121) }))],
+    ['a description with a control character', doc(image({ hash, alt: 'a\u0000b' }))],
+    ['a description that is not a text', doc(image({ hash, alt: 5 }))],
+    ['two images', doc(image({ hash }), image({ hash: 'b2'.repeat(32) }))],
+    ['two images, one of them inside a list', doc(image({ hash }), { type: 'bulletList', content: [{ type: 'listItem', content: [image({ hash })] }] })],
+    ['an image with content', doc({ type: 'image', attrs: { hash }, content: [paragraph(text('x'))] })],
+    ['an image with marks', doc({ type: 'image', attrs: { hash }, marks: [{ type: 'bold' }] })],
+    ['an image inside a paragraph', doc(paragraph({ type: 'image', attrs: { hash } }))],
+    ['a prototype key as an attribute', doc(image(JSON.parse('{"hash":"' + hash + '","__proto__":{"x":1}}')))],
+  ])('refuses %s', (_name, value) => {
+    expect(cleanDocument(value, NOTE_PROFILE)).toBeNull();
+    expect(noteDocumentSchema.safeParse(value).success).toBe(false);
+  });
+
+  it('refuses an image in a title or a subtitle', () => {
+    expect(cleanDocument(doc(image({ hash }), paragraph(text('x'))), TITLE_PROFILE)).toBeNull();
+    expect(titleDocumentSchema.safeParse(doc(image({ hash }), paragraph(text('x')))).success).toBe(false);
+  });
+
+  it('finds the images of any shape of document without failing', () => {
+    expect(imageHashes(null)).toEqual([]);
+    expect(imageHashes('image')).toEqual([]);
+    expect(imageHashes({ type: 'image', attrs: { hash: 'nope' } })).toEqual([]);
+    expect(imageHashes(doc(image({ hash })))).toEqual([hash]);
   });
 });
