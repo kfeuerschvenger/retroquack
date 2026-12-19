@@ -122,11 +122,11 @@ describe('BoardWindow', () => {
     expect(screen.queryByRole('region')).toBeNull();
   });
 
-  it('shows the title, the subtitle and the phase of the retro in preparation, with every region closed', () => {
-    render(window_(view({ phase: 'preparation' })));
+  it('shows the title, the subtitle and the phase of the retro while it waits, with every region closed', () => {
+    render(window_(view({ phase: 'waiting' })));
     expect(screen.getByRole('dialog', { name: 'Retro del estanque' })).toBeTruthy();
     expect(screen.getByText('Patos al agua')).toBeTruthy();
-    expect(screen.getByText(es.retro.phases.preparation)).toBeTruthy();
+    expect(screen.getByText(es.retro.phases.waiting)).toBeTruthy();
     expect(screen.getAllByRole('region').map((region) => region.getAttribute('data-access'))).toEqual(['closed', 'closed', 'closed', 'closed']);
   });
 
@@ -136,7 +136,7 @@ describe('BoardWindow', () => {
       content: [{ type: 'heading', attrs: { level: 1, textAlign: 'center' }, content: [{ type: 'text', text: 'Retro ', marks: [{ type: 'bold' }] }, { type: 'text', text: 'del estanque' }] }],
     } as RichDocument;
     const subtitleDoc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Patos al agua', marks: [{ type: 'italic' }] }] }] } as RichDocument;
-    render(window_(view({ phase: 'preparation', titleDoc, subtitleDoc })));
+    render(window_(view({ phase: 'waiting', titleDoc, subtitleDoc })));
     const dialog = screen.getByRole('dialog', { name: 'Retro del estanque' });
     expect(dialog.querySelector('.rich-heading[data-level="1"][data-align="center"] strong')?.textContent).toBe('Retro ');
     expect(dialog.querySelector('.board-subtitle em')?.textContent).toBe('Patos al agua');
@@ -149,6 +149,7 @@ describe('BoardWindow', () => {
       unmount();
       return result;
     };
+    expect(access('waiting')).toEqual(['closed', 'closed', 'closed', 'closed']);
     expect(access('writing')).toEqual(['open', 'open', 'open', 'closed']);
     expect(access('reveal')).toEqual(['closed', 'closed', 'closed', 'closed']);
     expect(access('discussion')).toEqual(['closed', 'closed', 'leading', 'open']);
@@ -199,7 +200,7 @@ describe('BoardWindow', () => {
       return result;
     };
     const { notYet, over, open, leading } = es.board.access;
-    expect(pills('preparation')).toEqual([notYet, notYet, notYet, notYet]);
+    expect(pills('waiting')).toEqual([notYet, notYet, notYet, notYet]);
     expect(pills('writing')).toEqual([open, open, open, notYet]);
     expect(pills('reveal')).toEqual([over, over, over, notYet]);
     expect(pills('discussion')).toEqual([over, over, leading, open]);

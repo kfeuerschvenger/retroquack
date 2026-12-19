@@ -33,11 +33,82 @@ describe('the retro director', () => {
     expect(state.retro).toMatchObject({ id: '', phase: '', nextSprint: 1 });
   });
 
-  it('opens a retro in preparation, with its title and subtitle as plain text and documents in the storage', () => {
+  it('opens a retro with nothing but the defaults: waiting, titled "Retro", on the sprint after the last one', () => {
+    const storage = openStorage(':memory:');
+    const { state, director } = office(storage);
+    expect(director.create()).toBeUndefined();
+    expect(state.retro).toMatchObject({ title: 'Retro', subtitle: '', sprint: 1, nextSprint: 2, phase: 'waiting' });
+    walkTo(director, 'closing');
+    expect(director.close()).toBeUndefined();
+    expect(director.create()).toBeUndefined();
+    expect(state.retro).toMatchObject({ title: 'Retro', sprint: 2, phase: 'waiting' });
+  });
+
+  it('keeps the next sprint inside the limit', () => {
+    const storage = openStorage(':memory:');
+    const { state, director } = office(storage);
+    storage.retros.close(storage.retros.create({ title: 'a', sprint: 999 }).id);
+    expect(director.create()).toBeUndefined();
+    expect(state.retro.sprint).toBe(999);
+  });
+
+  it('edits the words of the retro while it waits, and a subtitle without text is no subtitle', () => {
+    const storage = openStorage(':memory:');
+    const { state, director } = office(storage);
+    expect(director.edit({ title: textDocument('a'), subtitle: null, sprint: 3 })).toBe(REFUSAL.absent);
+    director.create();
+    expect(director.edit({ title: textDocument('Retro nueva'), subtitle: textDocument('Patos'), sprint: 8 })).toBeUndefined();
+    expect(state.retro).toMatchObject({ title: 'Retro nueva', subtitle: 'Patos', sprint: 8, nextSprint: 9, phase: 'waiting' });
+    expect(documentText(storage.retros.open()!.subtitle)).toBe('Patos');
+    expect(director.edit({ title: textDocument('Retro nueva'), subtitle: textDocument('  '), sprint: 8 })).toBeUndefined();
+    expect(state.retro.subtitleDoc).toBe('');
+    expect(storage.retros.open()!.subtitle).toBeNull();
+  });
+
+  it('discards a waiting retro without a trace, so the sprint that comes next is the same', () => {
+    const storage = openStorage(':memory:');
+    const { state, director } = office(storage);
+    expect(director.discard()).toBe(REFUSAL.absent);
+    storage.retros.close(storage.retros.create({ title: 'a', sprint: 7 }).id);
+    director.load();
+    expect(director.create()).toBeUndefined();
+    expect(state.retro.sprint).toBe(8);
+    expect(director.discard()).toBeUndefined();
+    expect(state.retro).toMatchObject({ id: '', phase: '', nextSprint: 8 });
+    expect(storage.retros.list()).toHaveLength(1);
+    expect(storage.retros.open()).toBeUndefined();
+    expect(director.create()).toBeUndefined();
+    expect(state.retro.sprint).toBe(8);
+  });
+
+  it('refuses to discard a retro that left waiting or holds a note', () => {
+    const storage = openStorage(':memory:');
+    const { state, director } = office(storage);
+    director.create();
+    storage.notes.create({ id: 'n1', retroId: state.retro.id, region: 'well', content: textDocument('x'), ownerKeyHash: 'h', x: 0, y: 0 });
+    expect(director.discard()).toBe(REFUSAL.conflict);
+    expect(storage.retros.open()?.id).toBe(state.retro.id);
+    storage.notes.remove('n1');
+    director.move('waiting', 'next');
+    expect(director.discard()).toBe(REFUSAL.conflict);
+    expect(director.isOpen).toBe(true);
+  });
+
+  it('refuses to edit once the retro left waiting, and keeps what it had', () => {
+    const { state, director } = office(openStorage(':memory:'));
+    director.create();
+    walkTo(director, 'writing');
+    expect(director.edit({ title: textDocument('Otro'), subtitle: null, sprint: 5 })).toBe(REFUSAL.conflict);
+    expect(state.retro.title).toBe('Retro');
+    director.move('writing', 'back');
+    expect(director.edit({ title: textDocument('Otro'), subtitle: null, sprint: 5 })).toBeUndefined();
+  });
+
+  it('opens a retro in waiting, with its title and subtitle as plain text and documents in the storage', () => {
     const storage = openStorage(':memory:');
     const { state, director } = office(storage);
     expect(director.create({ title: textDocument('Retro del estanque'), subtitle: textDocument('Patos al agua'), sprint: 42 })).toBeUndefined();
-    expect(state.retro).toMatchObject({ title: 'Retro del estanque', subtitle: 'Patos al agua', sprint: 42, nextSprint: 43, phase: 'preparation', timerEndsAt: 0 });
+    expect(state.retro).toMatchObject({ title: 'Retro del estanque', subtitle: 'Patos al agua', sprint: 42, nextSprint: 43, phase: 'waiting', timerEndsAt: 0 });
     const stored = storage.retros.open()!;
     expect(stored.title).toEqual({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Retro del estanque' }] }] });
     expect(documentText(stored.subtitle)).toBe('Patos al agua');
@@ -101,7 +172,7 @@ describe('the retro director', () => {
   it('goes back one step at a time, never before the first phase, and never skips ahead', () => {
     const { state, director } = office(openStorage(':memory:'));
     director.create({ title: textDocument('Retro') });
-    expect(director.move('preparation', 'back')).toBe(REFUSAL.conflict);
+    expect(director.move('waiting', 'back')).toBe(REFUSAL.conflict);
     walkTo(director, 'reveal');
     expect(director.move('reveal', 'back')).toBeUndefined();
     expect(state.retro.phase).toBe('writing');
@@ -116,7 +187,7 @@ describe('the retro director', () => {
   it('allows one open retro, closes only from the last phase, and then allows the next one', () => {
     const storage = openStorage(':memory:');
     const { state, director } = office(storage);
-    expect(director.move('arrival', 'next')).toBe(REFUSAL.absent);
+    expect(director.move('waiting', 'next')).toBe(REFUSAL.absent);
     expect(director.close()).toBe(REFUSAL.absent);
     director.create({ title: textDocument('Uno'), sprint: 5 });
     expect(director.create({ title: textDocument('Dos') })).toBe(REFUSAL.conflict);
@@ -136,7 +207,7 @@ describe('the retro director', () => {
     const { id } = storage.retros.open()!;
     walkTo(director, 'closing');
     director.close();
-    expect(() => storage.retros.setPhase(id, 'arrival')).toThrow();
+    expect(() => storage.retros.setPhase(id, 'waiting')).toThrow();
     expect(storage.retros.find(id)?.phase).toBe('closing');
   });
 
@@ -151,11 +222,11 @@ describe('the retro director', () => {
     expect(director.expand(null)).toBeUndefined();
     expect(state.retro.expanded).toBe('');
     director.expand('badly');
-    director.move('preparation', 'next');
+    director.move('waiting', 'next');
     expect(state.retro.expanded).toBe('');
     director.expand('badly');
     expect(office(storage).state.retro.expanded).toBe('');
-    director.move('arrival', 'back');
+    director.move('writing', 'back');
     expect(state.retro.expanded).toBe('');
     walkTo(director, 'closing');
     director.expand('actions');
@@ -274,7 +345,8 @@ describe('the retro director', () => {
   it('answers that the storage is not available when there is none', () => {
     const { director } = office(undefined);
     expect(director.create({ title: textDocument('Retro') })).toBe(REFUSAL.unavailable);
-    expect(director.move('preparation', 'next')).toBe(REFUSAL.unavailable);
+    expect(director.move('waiting', 'next')).toBe(REFUSAL.unavailable);
+    expect(director.edit({ title: textDocument('Retro'), subtitle: null, sprint: 1 })).toBe(REFUSAL.unavailable);
   });
 
   it('does not change what people see when the database refuses', () => {
@@ -285,8 +357,8 @@ describe('the retro director', () => {
       throw new Error('disk');
     });
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(director.move('preparation', 'next')).toBe(REFUSAL.unavailable);
-    expect(state.retro.phase).toBe('preparation');
+    expect(director.move('waiting', 'next')).toBe(REFUSAL.unavailable);
+    expect(state.retro.phase).toBe('waiting');
     spy.mockRestore();
     error.mockRestore();
   });

@@ -2,8 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { PHASES } from '@retroquack/shared';
 import { migrate } from './migrate.ts';
 import { SqliteNoteStore, type NoteStore } from './NoteStore.ts';
+
+const FIRST_PHASE = PHASES[0];
 
 /** Anything that JSON can hold, where a property left undefined is simply not written. Titles and notes are editor documents. */
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json | undefined };
@@ -31,6 +34,8 @@ export interface NewRetro {
 export interface RetroStore {
   /** Opens a retro in its first phase. It throws while another retro is open, because the database itself allows only one. */
   create(retro: NewRetro): RetroRecord;
+  /** Replaces the title, the subtitle and the sprint of an open retro. It throws for a retro that is closed or missing. */
+  update(id: string, retro: NewRetro): RetroRecord;
   find(id: string): RetroRecord | undefined;
   /** The retro that is not closed yet, if any. */
   open(): RetroRecord | undefined;
@@ -42,6 +47,8 @@ export interface RetroStore {
   setPhase(id: string, phase: string): void;
   /** Sets or clears the end of the timer of an open retro. It throws for a retro that is closed or missing. */
   setTimer(id: string, endsAt: number | null): void;
+  /** Deletes an open retro that has no notes, as if it had never been opened. It throws for a retro that is closed, missing or holding notes. */
+  discard(id: string): void;
   /** Closes an open retro, which makes it read-only. It throws for a retro that is already closed or missing. */
   close(id: string): RetroRecord;
 }
@@ -86,7 +93,16 @@ class SqliteRetroStore implements RetroStore {
 
   create({ title, subtitle = null, sprint = null }: NewRetro): RetroRecord {
     const id = randomUUID();
-    this.db.prepare('INSERT INTO retro (id, title, subtitle, sprint) VALUES (?, ?, ?, ?)').run(id, JSON.stringify(title), subtitle === null ? null : JSON.stringify(subtitle), sprint);
+    // The phase is written out because the default of the column is a phase that no longer exists.
+    this.db.prepare('INSERT INTO retro (id, title, subtitle, sprint, phase) VALUES (?, ?, ?, ?, ?)').run(id, JSON.stringify(title), subtitle === null ? null : JSON.stringify(subtitle), sprint, FIRST_PHASE);
+    return this.find(id)!;
+  }
+
+  update(id: string, { title, subtitle = null, sprint = null }: NewRetro): RetroRecord {
+    this.requireOpen(
+      this.db.prepare('UPDATE retro SET title = ?, subtitle = ?, sprint = ? WHERE id = ? AND closed_at IS NULL').run(JSON.stringify(title), subtitle === null ? null : JSON.stringify(subtitle), sprint, id).changes,
+      id,
+    );
     return this.find(id)!;
   }
 
@@ -111,6 +127,11 @@ class SqliteRetroStore implements RetroStore {
   close(id: string): RetroRecord {
     this.requireOpen(this.db.prepare("UPDATE retro SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), timer_ends_at = NULL WHERE id = ? AND closed_at IS NULL").run(id).changes, id);
     return this.find(id)!;
+  }
+
+  discard(id: string): void {
+    // The foreign key of a note refuses the delete, so a retro that holds notes stays.
+    this.requireOpen(this.db.prepare('DELETE FROM retro WHERE id = ? AND closed_at IS NULL').run(id).changes, id);
   }
 
   private requireOpen(changes: number | bigint, id: string): void {

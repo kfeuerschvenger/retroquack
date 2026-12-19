@@ -289,7 +289,7 @@ describe('limits', () => {
     setPhase('discussion');
     expect(create('ana', 3, 'actions', 'hacer algo')).toBe(true);
     expect(create('ana', 4, 'ideas', 'tarde')).toBe(false);
-    setPhase('arrival');
+    setPhase('waiting');
     expect(board).toBeDefined();
     expect(create('ana', 5, 'well', 'antes')).toBe(false);
   });

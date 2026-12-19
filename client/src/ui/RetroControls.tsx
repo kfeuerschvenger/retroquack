@@ -11,7 +11,9 @@ import { LazyRichEditor } from './LazyRichEditor.tsx';
 
 /** What the facilitator can ask of the retro. Each request answers with what the server said. */
 export interface RetroActions {
-  onCreate: (title: RichDocument, subtitle: RichDocument | null, sprint: number) => Promise<RetroAnswer>;
+  onCreate: () => Promise<RetroAnswer>;
+  onEdit: (title: RichDocument, subtitle: RichDocument | null, sprint: number) => Promise<RetroAnswer>;
+  onDiscard: () => Promise<RetroAnswer>;
   onMove: (from: Phase, direction: 'next' | 'back') => Promise<RetroAnswer>;
   onClose: () => Promise<RetroAnswer>;
   onStartTimer: (minutes: number) => Promise<RetroAnswer>;
@@ -23,10 +25,12 @@ interface Props extends RetroActions {
   retro: RetroView;
   /** Runs when a dialog opens or closes, so that the keys typed in it do not move the character. */
   onBusy: (busy: boolean) => void;
+  /** Whether taking the role could not open a retro, which is worth saying until one is open. */
+  openFailed?: boolean;
 }
 
 type Problem = keyof typeof es.retro.problems;
-type Dialogue = 'create' | 'timer' | 'close' | null;
+type Dialogue = 'edit' | 'timer' | 'close' | 'discard' | null;
 
 function problemOf(answer: RetroAnswer): Problem | null {
   if (answer.ok) return null;
@@ -44,8 +48,8 @@ function problemOf(answer: RetroAnswer): Problem | null {
   }
 }
 
-/** The controls of the facilitator: create the retro, move between phases, run the timer and close. */
-export function RetroControls({ retro, onBusy, onCreate, onMove, onClose, onStartTimer, onAddTime, onStopTimer }: Props) {
+/** The controls of the facilitator: open the next retro, edit it while it waits, move between phases, run the timer and close. */
+export function RetroControls({ retro, onBusy, openFailed = false, onCreate, onEdit, onDiscard, onMove, onClose, onStartTimer, onAddTime, onStopTimer }: Props) {
   const [dialog, setDialog] = useState<Dialogue>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [pending, setPending] = useState(false);
@@ -74,13 +78,23 @@ export function RetroControls({ retro, onBusy, onCreate, onMove, onClose, onStar
     <div role="group" aria-label={es.retro.controls.label} className="retro-controls">
       {!phase ? (
         <>
-          <p>{es.retro.controls.none}</p>
-          <button type="button" className="main-button" aria-haspopup="dialog" onClick={() => setDialog('create')}>
+          <p role={openFailed ? 'alert' : undefined}>{openFailed ? es.retro.controls.openFailed : es.retro.controls.none}</p>
+          <button type="button" className="main-button" aria-disabled={pending} onClick={() => void run(onCreate)}>
             {es.retro.controls.create}
           </button>
         </>
       ) : (
         <div className="flex flex-wrap gap-2">
+          {phase === 'waiting' && (
+            <button type="button" className="small-button" aria-haspopup="dialog" onClick={() => setDialog('edit')}>
+              {es.retro.controls.edit}
+            </button>
+          )}
+          {phase === 'waiting' && (
+            <button type="button" className="small-button" aria-haspopup="dialog" onClick={() => setDialog('discard')}>
+              {es.retro.controls.discard}
+            </button>
+          )}
           {back && (
             <button type="button" className="small-button" aria-disabled={pending} onClick={() => void run(() => onMove(phase, 'back'))}>
               {es.retro.controls.back(es.retro.phases[back])}
@@ -118,19 +132,19 @@ export function RetroControls({ retro, onBusy, onCreate, onMove, onClose, onStar
         {dialog === null && problem && es.retro.problems[problem]}
       </p>
 
-      <Dialog.Root open={dialog === 'create'} onOpenChange={(open) => !open && setDialog(null)}>
+      <Dialog.Root open={dialog === 'edit'} onOpenChange={(open) => !open && setDialog(null)}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 bg-[#271920]/45" />
           <Dialog.Content
             className="small-card create-card"
-            aria-describedby="create-retro-description"
+            aria-describedby="edit-retro-description"
             // The title takes the focus, and not the first button of its toolbar.
             onOpenAutoFocus={(event) => {
               event.preventDefault();
               titleEditorRef.current?.commands.focus('end');
             }}
           >
-            <CreateForm nextSprint={retro.nextSprint} titleEditorRef={titleEditorRef} onCreate={onCreate} onDone={() => setDialog(null)} />
+            <EditForm retro={retro} titleEditorRef={titleEditorRef} onEdit={onEdit} onDone={() => setDialog(null)} />
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -143,6 +157,30 @@ export function RetroControls({ retro, onBusy, onCreate, onMove, onClose, onStar
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+
+      <AlertDialog.Root open={dialog === 'discard'} onOpenChange={(open) => !open && setDialog(null)}>
+        <AlertDialog.Portal>
+          <AlertDialog.Overlay className="fixed inset-0 bg-[#271920]/45" />
+          <AlertDialog.Content className="small-card">
+            <div className="flex flex-col gap-3">
+              <AlertDialog.Title className="font-display text-2xl font-bold">{es.retro.confirmDiscard.title}</AlertDialog.Title>
+              <AlertDialog.Description className="text-[#4b556b]">{es.retro.confirmDiscard.description}</AlertDialog.Description>
+              <div className="flex justify-end gap-3">
+                <AlertDialog.Cancel className="small-button">{es.retro.confirmDiscard.cancel}</AlertDialog.Cancel>
+                <AlertDialog.Action
+                  className="small-button danger-button"
+                  onClick={() => {
+                    setDialog(null);
+                    void run(onDiscard);
+                  }}
+                >
+                  {es.retro.confirmDiscard.confirm}
+                </AlertDialog.Action>
+              </div>
+            </div>
+          </AlertDialog.Content>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
 
       <AlertDialog.Root open={dialog === 'close'} onOpenChange={(open) => !open && setDialog(null)}>
         <AlertDialog.Portal>
@@ -171,57 +209,53 @@ export function RetroControls({ retro, onBusy, onCreate, onMove, onClose, onStar
   );
 }
 
-function CreateForm({ nextSprint, titleEditorRef, onCreate, onDone }: { nextSprint: number; titleEditorRef: RefObject<Editor | null>; onCreate: RetroActions['onCreate']; onDone: () => void }) {
-  const [title, setTitle] = useState<RichDocument | null>(null);
-  const [subtitle, setSubtitle] = useState<RichDocument | null>(null);
-  const [sprint, setSprint] = useState(String(nextSprint));
+/** The form of a retro that waits. It starts from what the retro has now, and the sprint that it suggests is the one after the last retro. */
+function EditForm({ retro, titleEditorRef, onEdit, onDone }: { retro: RetroView; titleEditorRef: RefObject<Editor | null>; onEdit: RetroActions['onEdit']; onDone: () => void }) {
+  const [title, setTitle] = useState<RichDocument | null>(retro.titleDoc);
+  const [subtitle, setSubtitle] = useState<RichDocument | null>(retro.subtitleDoc);
+  const [sprint, setSprint] = useState(retro.sprint > 0 ? String(retro.sprint) : '');
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (creating) return;
+    if (saving) return;
     const number = Number(sprint);
     if (!title || !hasVisibleText(documentText(title))) return setProblem('noTitle');
-    if (!Number.isInteger(number) || number < 1 || number > SPRINT_MAX) return setProblem('badSprint');
+    if (sprint.trim() === '' || !Number.isInteger(number) || number < 1 || number > SPRINT_MAX) return setProblem('badSprint');
     setProblem(null);
-    setCreating(true);
-    const answer = await onCreate(title, subtitle, number);
-    setCreating(false);
+    setSaving(true);
+    const answer = await onEdit(title, subtitle, number);
+    setSaving(false);
     if (answer.ok) onDone();
     else setProblem(problemOf(answer));
   };
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-      <Dialog.Title className="font-display text-2xl font-bold">{es.retro.create.title}</Dialog.Title>
-      <Dialog.Description id="create-retro-description" className="text-[#4b556b]">
-        {es.retro.create.description}
+      <Dialog.Title className="font-display text-2xl font-bold">{es.retro.edit.title}</Dialog.Title>
+      <Dialog.Description id="edit-retro-description" className="text-[#4b556b]">
+        {es.retro.edit.description}
       </Dialog.Description>
-      <LazyRichEditor kind="title" label={es.retro.create.titleField} initial={null} max={TITLE_MAX_LENGTH} autoFocus counter onChange={setTitle} onReady={(editor) => {
+      <LazyRichEditor kind="title" label={es.retro.edit.titleField} initial={retro.titleDoc} max={TITLE_MAX_LENGTH} autoFocus counter onChange={setTitle} onReady={(editor) => {
           titleEditorRef.current = editor;
         }}
       />
-      <LazyRichEditor kind="subtitle" label={es.retro.create.subtitleField} initial={null} max={SUBTITLE_MAX_LENGTH} counter onChange={setSubtitle} />
+      <LazyRichEditor kind="subtitle" label={es.retro.edit.subtitleField} initial={retro.subtitleDoc} max={SUBTITLE_MAX_LENGTH} counter onChange={setSubtitle} />
       <small className="text-[#4b556b]">{es.rich.emojiHint}</small>
-      <div>
-        <label className="field">
-          <span>{es.retro.create.sprintField}</span>
-          <input type="number" inputMode="numeric" min={1} max={SPRINT_MAX} value={sprint} aria-describedby="sprint-help" onChange={(event) => setSprint(event.target.value)} />
-        </label>
-        <small id="sprint-help" className="text-[#4b556b]">
-          {es.retro.create.suggested(nextSprint)}
-        </small>
-      </div>
+      <label className="field">
+        <span>{es.retro.edit.sprintField}</span>
+        <input type="number" inputMode="numeric" min={1} max={SPRINT_MAX} value={sprint} onChange={(event) => setSprint(event.target.value)} />
+      </label>
       <p role="alert" className="problem empty:hidden">
         {problem && es.retro.problems[problem]}
       </p>
       <div className="flex justify-end gap-3">
         <Dialog.Close type="button" className="small-button">
-          {es.retro.create.cancel}
+          {es.retro.edit.cancel}
         </Dialog.Close>
-        <button type="submit" aria-disabled={creating} className="main-button">
-          {creating ? es.retro.create.creating : es.retro.create.submit}
+        <button type="submit" aria-disabled={saving} className="main-button">
+          {saving ? es.retro.edit.saving : es.retro.edit.submit}
         </button>
       </div>
     </form>

@@ -52,4 +52,12 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX note_by_retro ON note (retro_id, region);
     `,
   },
+  {
+    version: 4,
+    name: 'retro waiting phase',
+    // The preparation and the arrival became one phase. The default of the column stays as it was created, because SQLite cannot change it without rebuilding the table that the notes point at, so a new retro names its phase.
+    sql: `
+      UPDATE retro SET phase = 'waiting' WHERE phase IN ('preparation', 'arrival');
+    `,
+  },
 ];

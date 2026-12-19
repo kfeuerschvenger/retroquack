@@ -107,14 +107,14 @@ async function writingRetro(...names: string[]): Promise<{ boss: Office; people:
   await vi.waitFor(() => expect(boss.state.facilitator).toBe(''));
   boss.send('claimFacilitator', { key: FACILITATOR_KEY });
   await vi.waitFor(() => expect(boss.state.facilitator).toBe(boss.sessionId));
-  await retroAsk(boss, 'createRetro', { title: textDocument('Retro') });
-  for (const from of ['preparation', 'arrival'] as const) await move(boss, from);
+  await vi.waitFor(() => expect(phaseOf(boss)).toBe('waiting'));
+  await move(boss, 'waiting');
   await vi.waitFor(() => expect(phaseOf(people[0]!)).toBe('writing'));
   return { boss, people };
 }
 
 async function finish(boss: Office): Promise<void> {
-  const phases: Phase[] = ['preparation', 'arrival', 'writing', 'reveal', 'discussion', 'closing'];
+  const phases: Phase[] = ['waiting', 'writing', 'reveal', 'discussion', 'closing'];
   for (const from of phases.slice(phases.indexOf(phaseOf(boss) as Phase), -1)) await move(boss, from);
   await retroAsk(boss, 'closeRetro');
   await vi.waitFor(() => expect(boss.state.retro.id).toBe(''));

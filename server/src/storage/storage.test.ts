@@ -71,7 +71,7 @@ describe('the storage', () => {
   it('keeps a retro with its title, subtitle and defaults', () => {
     const storage = openStorage(':memory:');
     const retro = storage.retros.create({ title: { type: 'doc', text: 'Sprint 42' }, subtitle: 'El estanque' });
-    expect(retro).toMatchObject({ title: { type: 'doc', text: 'Sprint 42' }, subtitle: 'El estanque', phase: 'preparation', closedAt: null });
+    expect(retro).toMatchObject({ title: { type: 'doc', text: 'Sprint 42' }, subtitle: 'El estanque', phase: 'waiting', closedAt: null });
     expect(retro.createdAt).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(storage.retros.find(retro.id)).toEqual(retro);
     expect(storage.retros.find('missing')).toBeUndefined();
@@ -104,6 +104,38 @@ describe('the storage', () => {
     old.close();
     const storage = openStorage(path);
     expect(storage.retros.find('kept')?.title).toBe('Sprint 1');
+    storage.close();
+  });
+
+  it('moves the retros that were in preparation or arrival to waiting, and leaves every other phase and its history alone', () => {
+    const path = join(tempFolder(), 'phases.db');
+    const old = new DatabaseSync(path);
+    migrate(old, MIGRATIONS.slice(0, 3));
+    const insert = old.prepare("INSERT INTO retro (id, title, phase, closed_at, created_at) VALUES (?, '\"Sprint\"', ?, ?, ?)");
+    insert.run('closed-preparation', 'preparation', '2026-01-02T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+    insert.run('closed-writing', 'writing', '2026-01-03T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
+    insert.run('closed-closing', 'closing', '2026-01-04T00:00:00.000Z', '2026-01-03T00:00:00.000Z');
+    insert.run('open-arrival', 'arrival', null, '2026-01-05T00:00:00.000Z');
+    old.close();
+    const storage = openStorage(path);
+    expect(storage.retros.list().map(({ id, phase }) => [id, phase])).toEqual([
+      ['open-arrival', 'waiting'],
+      ['closed-closing', 'closing'],
+      ['closed-writing', 'writing'],
+      ['closed-preparation', 'waiting'],
+    ]);
+    expect(storage.retros.open()?.id).toBe('open-arrival');
+    storage.close();
+  });
+
+  it('moves an open retro that was in preparation to waiting', () => {
+    const path = join(tempFolder(), 'preparation.db');
+    const old = new DatabaseSync(path);
+    migrate(old, MIGRATIONS.slice(0, 3));
+    old.prepare("INSERT INTO retro (id, title, phase) VALUES ('open', '\"Sprint\"', 'preparation')").run();
+    old.close();
+    const storage = openStorage(path);
+    expect(storage.retros.open()).toMatchObject({ id: 'open', phase: 'waiting' });
     storage.close();
   });
 
@@ -153,7 +185,10 @@ describe('the lifecycle of a retro in the storage', () => {
     retros.setPhase(id, 'closing');
     const closed = retros.close(id);
     expect(closed.closedAt).toMatch(/^\d{4}-\d\d-\d\dT/);
-    expect(() => retros.setPhase(id, 'arrival')).toThrow(/closed/);
+    expect(() => retros.setPhase(id, 'waiting')).toThrow(/closed/);
+    expect(() => retros.update(id, { title: 'b' })).toThrow(/closed/);
+    expect(() => retros.discard(id)).toThrow(/closed/);
+    expect(retros.find(id)).toBeDefined();
     expect(() => retros.setTimer(id, 1)).toThrow(/closed/);
     expect(() => retros.close(id)).toThrow(/closed/);
     expect(retros.find(id)).toMatchObject({ phase: 'closing', closedAt: closed.closedAt });

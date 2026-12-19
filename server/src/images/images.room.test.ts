@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client, type Room } from '@colyseus/sdk';
 import { matchMaker, type Server } from '@colyseus/core';
-import { DEFAULT_LOOK, OfficeRoomState, ROOM_NAME, textDocument, TICKET_HEADER, type NoteAnswer, type Phase, type RetroAnswer, type ServerMessages } from '@retroquack/shared';
+import { DEFAULT_LOOK, OfficeRoomState, ROOM_NAME, TICKET_HEADER, type NoteAnswer, type Phase, type RetroAnswer, type ServerMessages } from '@retroquack/shared';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { startServer } from '../createServer.ts';
 import { openStorage, type Storage } from '../storage/Storage.ts';
@@ -233,8 +233,8 @@ describe('images in notes', () => {
     const luis = await enter('Luis');
     boss.send('claimFacilitator', { key: FACILITATOR_KEY });
     await vi.waitFor(() => expect(boss.state.facilitator).toBe(boss.sessionId));
-    await retroAsk(boss, 'createRetro', { title: textDocument('Retro') });
-    for (const from of ['preparation', 'arrival'] as const) await move(boss, from);
+    await vi.waitFor(() => expect(phaseOf(boss)).toBe('waiting'));
+    await move(boss, 'waiting');
     await vi.waitFor(() => expect(phaseOf(ana)).toBe('writing'));
 
     const { hash } = (await (await upload(await png(120, 80, '#118833'), await ticketOf(ana))).json()) as { hash: string };
