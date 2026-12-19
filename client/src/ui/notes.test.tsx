@@ -1,11 +1,12 @@
 import { textDocument, type NoteView, type NotesUpdate } from '@retroquack/shared';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NoteBook } from '../net/NoteBook.ts';
 import { clearNoteKeyMemory, recallNoteKeys } from '../net/noteKeys.ts';
 import { es } from './es.ts';
 import { NotesLayer } from './NotesLayer.tsx';
+import { TURN_MS, TURN_WAIT_MS, useRevealTurn } from './useRevealTurn.ts';
 
 afterEach(() => {
   cleanup();
@@ -184,5 +185,67 @@ describe('the notes of a region', () => {
     expect(send).not.toHaveBeenCalled();
     await user.click(await screen.findByRole('button', { name: es.notes.confirmDelete.confirm }));
     expect(send).toHaveBeenCalledWith('deleteNote', { id, key: recallNoteKeys('retro')[id!] });
+  });
+});
+
+describe('the turn of the notes at the reveal', () => {
+  const OTHER = 'b'.repeat(24);
+  const props = (notes: ReturnType<typeof book>['notes'], phase: 'writing' | 'reveal', turning: boolean) => ({ region: 'well' as const, phase, notes: notes.getSnapshot().notes, book: notes, facilitating: false, spotlightId: null, turning, onWritten: () => {} });
+  const mine = { hidden: false };
+  const theirs = { hidden: true };
+  const turn = (revealed: boolean, notes: { hidden: boolean }[]) => ({ revealed, notes });
+  const watch = (start: ReturnType<typeof turn>) => renderHook(({ revealed, notes }) => useRevealTurn(revealed, notes), { initialProps: start });
+
+  it('draws the turn on every note it is given, the ones of this person too, so that no note turns alone', () => {
+    const { notes } = book();
+    void notes.create('well', textDocument('mia'), { x: 0, y: 0 });
+    const [own] = Object.keys(recallNoteKeys('retro'));
+    notes.applyNotes(update([shownNote(own!, 'mia', 0, 0), shownNote(OTHER, 'otra', 200, 0)]));
+    const quiet = render(<NotesLayer {...props(notes, 'reveal', false)} />);
+    expect(quiet.container.querySelectorAll('[data-turning]')).toHaveLength(0);
+    quiet.rerender(<NotesLayer {...props(notes, 'reveal', true)} />);
+    expect(quiet.container.querySelectorAll('[data-turning]')).toHaveLength(2);
+    expect(quiet.container.querySelectorAll('.note-turn-duck')).toHaveLength(2);
+  });
+
+  it('waits for the text of every note of the board, so a region of only this person notes does not turn before the others', () => {
+    const { result, rerender } = watch(turn(false, [mine, theirs]));
+    expect(result.current).toBe(false);
+    // The phase changes first and the text of the others arrives after: nothing turns until all of it is there.
+    rerender(turn(true, [mine, theirs]));
+    expect(result.current).toBe(false);
+    rerender(turn(true, [mine, mine]));
+    expect(result.current).toBe(true);
+  });
+
+  it('does not turn a board that opens after the reveal, nor a note written during private writing', () => {
+    const late = watch(turn(true, [mine, mine]));
+    expect(late.result.current).toBe(false);
+    const writing = watch(turn(false, []));
+    writing.rerender(turn(false, [mine]));
+    expect(writing.result.current).toBe(false);
+  });
+
+  it('stops turning after the animation, so a note moved later is a plain note', async () => {
+    const { result, rerender } = watch(turn(false, [theirs]));
+    rerender(turn(true, [mine]));
+    expect(result.current).toBe(true);
+    await waitFor(() => expect(result.current).toBe(false), { timeout: 1500 });
+  });
+
+  it('turns anyway after a wait when the text of a note never arrives, so a lost message cannot hold the board face down', () => {
+    vi.useFakeTimers();
+    try {
+      const { result, rerender } = watch(turn(false, [mine, theirs]));
+      rerender(turn(true, [mine, theirs]));
+      act(() => void vi.advanceTimersByTime(TURN_WAIT_MS - 1));
+      expect(result.current).toBe(false);
+      act(() => void vi.advanceTimersByTime(1));
+      expect(result.current).toBe(true);
+      act(() => void vi.advanceTimersByTime(TURN_MS));
+      expect(result.current).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

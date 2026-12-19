@@ -52,6 +52,50 @@ const REGION_TEXT: Record<Region, [string, string]> = {
   actions: ['¿Cómo deberíamos actuar?', '¿Qué creen que deberíamos hacer? ¿Qué cosas específicas deberíamos cambiar? ¿Qué debería trascender esta reunión?'],
 };
 
+describe('the layout of the board on a short window', () => {
+  const grid = () => document.querySelector<HTMLElement>('.board-grid')!;
+
+  it('tells the grid how many rows it holds on a narrow window and on a wide one, so that it keeps the height of each region and the frame scrolls', () => {
+    render(window_(view()));
+    expect(grid().style.getPropertyValue('--rows-narrow')).toBe('4');
+    expect(grid().style.getPropertyValue('--rows-wide')).toBe('2');
+  });
+
+  it('holds one row when a region is expanded', () => {
+    render(window_(view({ expanded: 'ideas' })));
+    expect(grid().style.getPropertyValue('--rows-narrow')).toBe('1');
+    expect(grid().style.getPropertyValue('--rows-wide')).toBe('1');
+  });
+
+  it('follows the height of the window while the board is open, so that zooming in leaves it room', () => {
+    const original = window.innerHeight;
+    try {
+      const space = () => document.querySelector<HTMLElement>('.pointer-events-none.fixed')!.style.paddingTop;
+      window.innerHeight = 900;
+      render(window_(view()));
+      expect(space()).toBe('120px');
+      act(() => {
+        window.innerHeight = 450;
+        window.dispatchEvent(new Event('resize'));
+      });
+      expect(space()).toBe('64px');
+    } finally {
+      window.innerHeight = original;
+    }
+  });
+
+  it('attaches the close button to the window as a tab beside its frame, with a cross that a screen reader skips', async () => {
+    const onClose = vi.fn();
+    render(window_(view(), { onClose }));
+    const tab = screen.getByRole('button', { name: es.board.close });
+    expect(tab.classList.contains('folder-close')).toBe(true);
+    expect(tab.parentElement).toBe(document.querySelector('.board-frame')!.parentElement);
+    expect(tab.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    await userEvent.setup().click(tab);
+    expect(onClose).toHaveBeenCalled();
+  });
+});
+
 describe('opening the board', () => {
   it('opens from its label in the office', async () => {
     const bridge = new OfficeBridge();

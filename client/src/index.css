@@ -11,6 +11,8 @@
   --ink: #271920;
   --paper: #fdf8ee;
   --manila: #f0c878;
+  /* The least height of one region of the board: its header, its toolbar and a note. */
+  --region-min: 16rem;
 }
 
 body {
@@ -19,10 +21,17 @@ body {
   font-family: var(--font-sans);
 }
 
-/* A window takes the focus when it opens, and a ring around all of it would mean nothing. */
-:focus-visible:not([role='dialog']) {
-  outline: 3px solid #4a86cc;
-  outline-offset: 2px;
+/*
+ * A window takes the focus when it opens, and a ring around all of it would mean nothing.
+ * The ring is three bands, ink then pale yellow then ink, so that one of them contrasts with whatever is behind it: the ink bands hold on the floor and on paper, and the yellow band holds on the dark backdrop of a window. A ring of one colour fails on one of the three.
+ */
+/* This rule is outside every layer, so it beats the rules of the component layer. The elements that draw their own ring in that layer are left out of it here, because a rule that wins everywhere would leave their rings dead. */
+:focus-visible:not(:where([role='dialog'], .folder-close, .folder-tab, .editor-tab, .note-card)) {
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+  box-shadow:
+    0 0 0 4px #fff09a,
+    0 0 0 6px var(--ink);
 }
 
 @layer components {
@@ -89,23 +98,37 @@ body {
     box-shadow: none;
   }
 
+  /* Paper chips: text straight on the floor has no steady contrast, because the floor changes under it as the camera moves. */
+  .version,
+  .credits {
+    @apply absolute bottom-2 px-1.5 text-[13px] leading-5;
+    color: var(--ink);
+    background: var(--paper);
+    border: 2px solid var(--ink);
+  }
+
   .version {
-    @apply pointer-events-none absolute bottom-2 left-3 px-1 text-sm;
-    color: var(--paper);
-    opacity: 0.7;
-    text-shadow: 0 1px 2px var(--ink), 0 0 4px var(--ink);
+    @apply pointer-events-none left-3;
   }
 
   .credits {
-    @apply absolute right-3 bottom-2 px-1 text-sm underline;
-    color: var(--paper);
-    text-shadow: 0 1px 2px var(--ink), 0 0 4px var(--ink);
+    @apply right-3 underline;
+  }
+
+  .credits:hover {
+    background: #fff09a;
+  }
+
+  .brand-lockup {
+    @apply block max-w-full;
+    image-rendering: pixelated;
   }
 
   .folder-tabs {
     @apply absolute -top-9 left-6 flex items-end gap-1 overflow-x-auto overflow-y-hidden;
     height: 38px;
-    max-width: calc(100% - 230px);
+    /* Leaves the width of the close tab, which is about 220px, and its distance from the edge. */
+    max-width: calc(100% - 270px);
     scrollbar-width: none;
   }
 
@@ -128,7 +151,9 @@ body {
   }
 
   .folder-tab:focus-visible {
+    outline: 3px solid var(--ink);
     outline-offset: -5px;
+    box-shadow: none;
   }
 
   .folder-back,
@@ -139,7 +164,7 @@ body {
 
   .folder-back {
     @apply p-3;
-    box-shadow: 0 18px 40px rgb(39 25 32 / 0.45);
+    box-shadow: 6px 6px 0 rgb(39 25 32 / 0.35);
   }
 
   .folder-cover {
@@ -191,19 +216,37 @@ body {
     box-shadow: 2px 3px 0 rgb(39 25 32 / 0.18);
   }
 
+  /* The close button of every window is a tab on its top edge, in the manner of the folder tabs. It overlaps the edge by the width of the border, so that the two read as one piece. */
   .folder-close {
-    @apply absolute -top-10 right-4 cursor-pointer px-4 py-1 text-sm font-semibold;
-    background: var(--paper);
+    @apply absolute flex cursor-pointer items-center gap-2 px-3.5 text-base;
+    top: -32px;
+    right: 24px;
+    height: 34px;
+    font-family: var(--font-pixel);
+    background: var(--manila);
     border: 2px solid var(--ink);
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
   }
 
   .folder-close:hover {
     background: #fff09a;
   }
 
-  /* The board: cork inside a wooden frame, with a sheet of paper taped on it for each region. */
+  /* The ring of a tab sits inside it, because the tab is the edge of the window and anything outside would be cut by the overflow of its neighbours. */
+  .folder-close:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: -5px;
+    box-shadow: none;
+  }
+
+  .folder-close svg {
+    @apply shrink-0;
+  }
+
+  /* The board: cork inside a wooden frame, with a sheet of paper taped on it for each region. It scrolls when the window is too short for four regions, which is what a browser at 200% zoom gives. */
   .board-frame {
-    @apply relative flex flex-col gap-3 overflow-hidden p-4;
+    @apply relative flex flex-col gap-3 overflow-x-hidden overflow-y-auto p-4;
     height: min(46rem, calc(100vh - 170px));
     background:
       radial-gradient(rgb(39 25 32 / 0.16) 1px, transparent 1.6px) 0 0 / 7px 7px,
@@ -213,11 +256,19 @@ body {
     outline: 2px solid var(--ink);
     box-shadow:
       inset 0 0 0 2px var(--ink),
-      0 18px 40px rgb(39 25 32 / 0.45);
+      6px 6px 0 rgb(39 25 32 / 0.35);
   }
 
   .board-frame[data-expanded] {
     height: calc(100vh - 170px);
+  }
+
+  /* A short window, such as a large screen at 200% zoom, gives the board the room that the tab and the margins leave. */
+  @media (max-height: 640px) {
+    .board-frame,
+    .board-frame[data-expanded] {
+      height: calc(100vh - 100px);
+    }
   }
 
   .board-header {
@@ -254,12 +305,24 @@ body {
     border: 2px solid var(--ink);
   }
 
+  /* Each region keeps at least the height of a note field and its header, and the frame scrolls when the regions do not fit. A grid that was free to shrink would take the regions down to their headers. */
   .board-grid {
-    @apply grid min-h-0 flex-1 gap-5 pt-3 md:grid-cols-2 md:grid-rows-2;
+    @apply grid gap-5 pt-3 md:grid-cols-2;
+    --rows: var(--rows-narrow, 4);
+    flex: 1 1 0;
+    grid-auto-rows: minmax(0, 1fr);
+    /* The height of the rows at their least: the grid never goes below it, and the frame scrolls instead. Gap and padding are the 1.25rem and 0.75rem set above. */
+    min-height: calc(var(--rows) * var(--region-min) + (var(--rows) - 1) * 1.25rem + 0.75rem);
+  }
+
+  @media (min-width: 48rem) {
+    .board-grid {
+      --rows: var(--rows-wide, 2);
+    }
   }
 
   .board-grid[data-expanded] {
-    @apply md:grid-cols-1 md:grid-rows-1;
+    @apply md:grid-cols-1;
   }
 
   .board-cell {
@@ -343,7 +406,7 @@ body {
 
   .board-empty {
     @apply text-sm italic;
-    color: #717d95;
+    color: #4b556b;
   }
 
   .board-none {
@@ -412,6 +475,13 @@ body {
     outline-offset: 2px;
   }
 
+  /* Focus selects the note, which gives it the outline above. The two outer bands of the ring go around that outline, so that a note that is selected, spotlit and focused still shows all three. */
+  .note-card:focus-visible {
+    box-shadow:
+      0 0 0 7px #fff09a,
+      0 0 0 9px var(--ink);
+  }
+
   .note-card[data-dragging] {
     @apply cursor-grabbing;
     box-shadow: 6px 10px 0 rgb(39 25 32 / 0.25);
@@ -445,11 +515,82 @@ body {
     filter: grayscale(1);
   }
 
+  /* The sprite is 48px square. It is shown at one or two times that and never in between, so that each of its pixels covers the same number of screen pixels. */
   .incognito {
     @apply pointer-events-none;
-    width: calc(var(--s) * 80px);
-    height: calc(var(--s) * 80px);
+    --size: max(48px, round(down, calc(var(--s) * 80px), 48px));
+    width: var(--size);
+    height: var(--size);
     image-rendering: pixelated;
+  }
+
+  /* The turn of a note at the reveal: the duck face narrows to a line, and the text opens out of it. Every note takes part, whoever wrote it, and none starts before another, so that the turn says nothing about who wrote what. Steps, like the rest of the sprites. */
+  .note-card[data-turning] {
+    animation: note-turn 300ms steps(4, end) both;
+  }
+
+  .note-turn-duck {
+    @apply pointer-events-none absolute inset-0 grid place-items-center;
+    background: #e9e9e9;
+    filter: grayscale(1);
+    animation: note-turn-duck 300ms step-end both;
+  }
+
+  .note-card[data-turning] .note-text,
+  .note-card[data-turning] .note-stack {
+    animation: note-turn-text 300ms step-end both;
+  }
+
+  @keyframes note-turn {
+    0%,
+    100% {
+      transform: scaleX(1);
+    }
+    50% {
+      transform: scaleX(0.04);
+    }
+  }
+
+  @keyframes note-turn-duck {
+    from {
+      opacity: 1;
+    }
+    50%,
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes note-turn-text {
+    from {
+      opacity: 0;
+    }
+    50%,
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Without motion the duck stays out, and the text comes up in a short fade. */
+  @media (prefers-reduced-motion: reduce) {
+    .note-card[data-turning] {
+      animation: none;
+    }
+
+    .note-turn-duck {
+      display: none;
+    }
+
+    .note-card[data-turning] .note-text,
+    .note-card[data-turning] .note-stack {
+      animation: note-fade 150ms linear both;
+    }
+  }
+
+  @keyframes note-fade {
+    from {
+      opacity: 0;
+    }
   }
 
   .note-selection {
@@ -623,19 +764,36 @@ body {
     overflow-y: auto;
   }
 
+  /* The window never grows past the screen. Its body scrolls and its buttons stay where they are, so that saving is always one click away on a short screen. */
   .small-card.note-dialog {
-    @apply w-[min(30rem,calc(100vw-3rem))];
-    max-height: calc(100vh - 3rem);
-    overflow-y: auto;
+    @apply flex w-[min(30rem,calc(100vw-3rem))] flex-col overflow-hidden;
+    max-height: calc(100dvh - 2rem);
+  }
+
+  .note-form {
+    @apply flex min-h-0 flex-1 flex-col gap-3;
+  }
+
+  /* The padding and the negative margin leave room for the focus ring, which the scrolling clips at the edge of the box. */
+  .note-form-body {
+    @apply -m-2 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2;
+  }
+
+  .note-form-footer {
+    @apply flex flex-col gap-3;
   }
 
   .note-image {
-    @apply flex min-w-0 flex-col gap-2 p-3;
+    @apply min-w-0;
     border: 2px solid var(--ink);
   }
 
-  .note-image legend {
-    @apply px-1 text-sm font-semibold;
+  .note-image summary {
+    @apply cursor-pointer px-3 py-2 text-sm font-semibold;
+  }
+
+  .note-image-body {
+    @apply flex min-w-0 flex-col gap-2 px-3 pb-3;
   }
 
   .note-image-current {
@@ -923,7 +1081,7 @@ body {
     @apply fixed top-1/2 left-1/2 w-[min(26rem,calc(100vw-3rem))] -translate-x-1/2 -translate-y-1/2 p-6;
     background: var(--paper);
     border: 2px solid var(--ink);
-    box-shadow: 0 18px 40px rgb(39 25 32 / 0.45);
+    box-shadow: 6px 6px 0 rgb(39 25 32 / 0.35);
   }
 
   .small-button {
@@ -981,6 +1139,19 @@ body {
     color: var(--ink);
   }
 
+  /* Told to everybody who has the board closed while a note is on show there. It names no one: the question of who wrote it is never answered. */
+  .spotlight-notice {
+    @apply flex max-w-full flex-wrap items-center justify-center gap-3 px-4 py-2 text-sm font-semibold;
+    background: #ffe98f;
+    border: 2px solid var(--ink);
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  .spotlight-notice .small-button {
+    background: var(--paper);
+    border: 2px solid var(--ink);
+  }
+
   .connection {
     @apply px-4 py-2 text-center font-semibold;
     background: #ffe98f;
@@ -1005,14 +1176,14 @@ body {
 
   .entry-card {
     @apply m-auto w-full max-w-245 p-6;
-    box-shadow: 0 6px 0 var(--ink), 0 18px 40px rgb(39 25 32 / 0.45);
+    box-shadow: 6px 6px 0 rgb(39 25 32 / 0.35);
   }
 
   .news-card {
     @apply overflow-y-auto p-6;
     /* A fixed ceiling, so a long changelog scrolls inside a window of steady size instead of growing to the edge of the screen. */
     max-height: min(36rem, calc(100vh - 110px));
-    box-shadow: 0 18px 40px rgb(39 25 32 / 0.45);
+    box-shadow: 6px 6px 0 rgb(39 25 32 / 0.35);
   }
 
   .news-new {
@@ -1024,13 +1195,7 @@ body {
   .wardrobe-card {
     @apply overflow-y-auto p-6;
     max-height: calc(100vh - 110px);
-    box-shadow: 0 18px 40px rgb(39 25 32 / 0.45);
-  }
-
-  .duck-portrait {
-    @apply size-16 shrink-0;
-    background: url('/assets/office/duck.png') 0 -128px / 512px 256px no-repeat;
-    image-rendering: pixelated;
+    box-shadow: 6px 6px 0 rgb(39 25 32 / 0.35);
   }
 
   .editor {
@@ -1130,7 +1295,9 @@ body {
   }
 
   .editor-tab:focus-visible {
+    outline: 3px solid var(--ink);
     outline-offset: -4px;
+    box-shadow: none;
   }
 
   .editor-panel {
@@ -1167,8 +1334,11 @@ body {
 
   .choice:has(:focus-visible),
   .swatch:has(:focus-visible) {
-    outline: 3px solid #4a86cc;
-    outline-offset: 2px;
+    outline: 2px solid var(--ink);
+    outline-offset: 0;
+    box-shadow:
+      0 0 0 4px #fff09a,
+      0 0 0 6px var(--ink);
   }
 
   .no-piece {

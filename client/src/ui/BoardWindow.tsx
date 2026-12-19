@@ -1,18 +1,26 @@
 import { REFUSAL, REGIONS, type Region, type RetroAnswer } from '@retroquack/shared';
 import { Dialog } from 'radix-ui';
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { ScreenRect } from '../bridge/officeBridge.ts';
 import type { RetroView } from '../net/useRetro.ts';
 import { BoardRegion } from './BoardRegion.tsx';
+import { CloseTab } from './CloseTab.tsx';
 import { es } from './es.ts';
 import { OfficeWindow } from './OfficeWindow.tsx';
 import { RichText } from './RichText.tsx';
+import { useViewportHeight } from './useViewportHeight.ts';
 
 const MAX_WIDTH = 1180;
 /** An expanded region takes the whole width that the viewport allows. */
 const EXPANDED_WIDTH = 4000;
-/** Room above the window for its close button, which hangs 40px over the top edge. It also keeps that button under the controls that sit in the top corners of the screen. */
+/** Room above the window for its close tab, which stands 34px over the top edge. It also keeps that tab under the controls that sit in the top corners of the screen. */
 const TOP_SPACE = 120;
+/** On a window shorter than this, as a large screen at 200% zoom is, the room above is cut to the tab and a small margin so that the board keeps its height. */
+const SHORT_WINDOW = 640;
+const SHORT_TOP_SPACE = 64;
+
+/** The room above the board for the window of the screen that this is. */
+const topSpaceFor = (height: number) => (height <= SHORT_WINDOW ? SHORT_TOP_SPACE : TOP_SPACE);
 
 /** What to tell the facilitator about a refused request. Any other refusal is something that they cannot act on. */
 function problemOf(code: number): keyof typeof es.board.problems {
@@ -41,6 +49,7 @@ interface Props {
 
 /** The retro board, as a large window that comes out of the board on the wall. The office stays visible around its edge. */
 export function BoardWindow({ open, board, retro, facilitating, onExpand, renderNotes, hint, overlay, onClose, onFiled }: Props) {
+  const viewportHeight = useViewportHeight();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<keyof typeof es.board.problems | null>(null);
   const { phase, expanded } = retro;
@@ -56,7 +65,7 @@ export function BoardWindow({ open, board, retro, facilitating, onExpand, render
 
   const shown = expanded ? [expanded] : REGIONS;
   return (
-    <OfficeWindow open={open} from={board} maxWidth={expanded ? EXPANDED_WIDTH : MAX_WIDTH} topSpace={TOP_SPACE} description={es.board.description} onClose={onClose} onFiled={onFiled}>
+    <OfficeWindow open={open} from={board} maxWidth={expanded ? EXPANDED_WIDTH : MAX_WIDTH} topSpace={topSpaceFor(viewportHeight)} description={es.board.description} onClose={onClose} onFiled={onFiled}>
       <div className="board-frame" data-expanded={expanded ?? undefined}>
         <header className="board-header">
           {/* The title holds blocks, so it is a heading by role and not by element: a heading element may not hold a paragraph. */}
@@ -78,7 +87,7 @@ export function BoardWindow({ open, board, retro, facilitating, onExpand, render
             <p role="status" className={expanded && !facilitating ? 'board-notice' : 'sr-only'}>
               {expanded && !facilitating ? es.board.expandedFor : ''}
             </p>
-            <div className="board-grid" data-expanded={expanded ?? undefined}>
+            <div className="board-grid" data-expanded={expanded ?? undefined} style={{ '--rows-narrow': shown.length, '--rows-wide': Math.ceil(shown.length / (expanded ? 1 : 2)) } as CSSProperties}>
               {shown.map((region) => (
                 // The key is the region alone, so that expanding or collapsing keeps the toggle that holds the focus.
                 <div key={region} className="board-cell">
@@ -103,7 +112,7 @@ export function BoardWindow({ open, board, retro, facilitating, onExpand, render
         {hint}
         {overlay}
       </div>
-      <Dialog.Close className="folder-close">{es.board.close}</Dialog.Close>
+      <CloseTab>{es.board.close}</CloseTab>
     </OfficeWindow>
   );
 }

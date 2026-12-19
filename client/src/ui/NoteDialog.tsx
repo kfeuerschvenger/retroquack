@@ -21,7 +21,7 @@ interface Props {
 type Work = { kind: 'idle' } | { kind: 'sending'; percent: number } | { kind: 'preparing'; link: boolean } | { kind: 'done'; removed: boolean } | { kind: 'failed'; reason: keyof typeof es.notes.image.problems };
 
 const BLANK: RichDocument = { type: 'doc', content: [{ type: 'paragraph' }] };
-const ACCEPT ='image/gif,image/png,image/jpeg,image/webp';
+const ACCEPT = 'image/gif,image/png,image/jpeg,image/webp';
 
 /** The files that a drag or a paste carries. */
 const imagesOf = (files: FileList | null | undefined): File | undefined => [...(files ?? [])].find((file) => file.type.startsWith('image/'));
@@ -36,6 +36,8 @@ export function NoteDialog({ mode, initial, onSave, ticket, onClose }: Props) {
   const [problem, setProblem] = useState<keyof typeof es.notes.problems | null>(null);
   const [saving, setSaving] = useState(false);
   const [link, setLink] = useState('');
+  // Images are folded away until a note has one, or one is on its way, so that the buttons stay on screen on a short window.
+  const [imageOpen, setImageOpen] = useState(start.image !== null);
   const editor = useRef<Editor | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const cancel = useRef<AbortController | null>(null);
@@ -61,6 +63,7 @@ export function NoteDialog({ mode, initial, onSave, ticket, onClose }: Props) {
     const controller = new AbortController();
     cancel.current = controller;
     setProblem(null);
+    setImageOpen(true);
     setWork({ kind: 'preparing', link: from === 'link' });
     try {
       const value = await ticket().catch(() => {
@@ -142,121 +145,127 @@ export function NoteDialog({ mode, initial, onSave, ticket, onClose }: Props) {
             editor.current?.commands.focus('end');
           }}
         >
-          <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-            <Dialog.Title className="font-display text-2xl font-bold">{mode === 'create' ? es.notes.dialog.createTitle : es.notes.dialog.editTitle}</Dialog.Title>
-            <Dialog.Description id="note-description" className="text-[#4b556b]">
-              {es.notes.dialog.description}
-            </Dialog.Description>
-            <LazyRichEditor
-              kind="note"
-              label={es.notes.dialog.field}
-              initial={start.rest}
-              max={NOTE_TEXT_MAX}
-              autoFocus
-              counter
-              onChange={setContent}
-              onReady={(ready) => {
-                editor.current = ready;
-              }}
-            />
-            <small className="text-[#4b556b]">{es.rich.emojiHint}</small>
+          <form onSubmit={submit} noValidate className="note-form">
+            <div className="note-form-body">
+              <Dialog.Title className="font-display text-2xl font-bold">{mode === 'create' ? es.notes.dialog.createTitle : es.notes.dialog.editTitle}</Dialog.Title>
+              <Dialog.Description id="note-description" className="text-[#4b556b]">
+                {es.notes.dialog.description}
+              </Dialog.Description>
+              <LazyRichEditor
+                kind="note"
+                label={es.notes.dialog.field}
+                initial={start.rest}
+                max={NOTE_TEXT_MAX}
+                autoFocus
+                counter
+                onChange={setContent}
+                onReady={(ready) => {
+                  editor.current = ready;
+                }}
+              />
+              <small className="text-[#4b556b]">{es.rich.emojiHint}</small>
 
-            {ticket && (
-              <fieldset className="note-image">
-                <legend>{es.notes.image.legend}</legend>
-                {image ? (
-                  <div className="note-image-current">
-                    <img src={imagePath(image.hash)} alt={image.alt || es.notes.image.preview} />
-                    <div className="flex min-w-0 flex-1 flex-col gap-2">
-                      <label className="flex flex-col gap-1 text-sm font-semibold">
-                        {es.notes.image.altLabel}
-                        <input type="text" className="text-field" maxLength={IMAGE_ALT_MAX} value={image.alt} aria-describedby="note-image-alt-hint" onChange={(event) => setImage({ ...image, alt: event.target.value })} />
-                      </label>
-                      <small id="note-image-alt-hint" className="text-[#4b556b]">
-                        {es.notes.image.altHint}
-                      </small>
-                      <button
-                        type="button"
-                        className="small-button self-start"
-                        onClick={() => {
-                          setImage(null);
-                          setWork({ kind: 'done', removed: true });
-                        }}
-                      >
-                        {es.notes.image.remove}
-                      </button>
-                    </div>
+              {ticket && (
+                <details className="note-image" open={imageOpen} onToggle={(event) => setImageOpen(event.currentTarget.open)}>
+                  <summary>{image ? es.notes.image.legend : es.notes.image.summary}</summary>
+                  <div className="note-image-body">
+                    {image ? (
+                      <div className="note-image-current">
+                        <img src={imagePath(image.hash)} alt={image.alt || es.notes.image.preview} />
+                        <div className="flex min-w-0 flex-1 flex-col gap-2">
+                          <label className="flex flex-col gap-1 text-sm font-semibold">
+                            {es.notes.image.altLabel}
+                            <input type="text" className="text-field" maxLength={IMAGE_ALT_MAX} value={image.alt} aria-describedby="note-image-alt-hint" onChange={(event) => setImage({ ...image, alt: event.target.value })} />
+                          </label>
+                          <small id="note-image-alt-hint" className="text-[#4b556b]">
+                            {es.notes.image.altHint}
+                          </small>
+                          <button
+                            type="button"
+                            className="small-button self-start"
+                            onClick={() => {
+                              setImage(null);
+                              setWork({ kind: 'done', removed: true });
+                            }}
+                          >
+                            {es.notes.image.remove}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-2">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <button type="button" className="small-button" aria-disabled={busy} onClick={() => !busy && picker.current?.click()}>
+                            {es.notes.image.pick}
+                          </button>
+                          <input
+                            ref={picker}
+                            type="file"
+                            accept={ACCEPT}
+                            className="sr-only"
+                            tabIndex={-1}
+                            aria-label={es.notes.image.pick}
+                            onChange={(event) => {
+                              const file = event.target.files?.[0];
+                              event.target.value = '';
+                              if (file) void sendFile(file);
+                            }}
+                          />
+                          <small className="min-w-0 flex-1 text-[#4b556b]">{es.notes.image.pickHint}</small>
+                        </div>
+                        <label className="flex flex-col gap-1 text-sm font-semibold" htmlFor="note-image-link">
+                          {es.notes.image.linkLabel}
+                        </label>
+                        <div className="flex gap-2">
+                          <input
+                            id="note-image-link"
+                            type="url"
+                            inputMode="url"
+                            className="text-field min-w-0 flex-1"
+                            value={link}
+                            aria-describedby="note-image-link-hint"
+                            placeholder="https://media.giphy.com/..."
+                            onChange={(event) => setLink(event.target.value)}
+                            onKeyDown={(event) => {
+                              // Enter in this field adds the GIF, and does not save the note.
+                              if (event.key === 'Enter') {
+                                event.preventDefault();
+                                if (!busy) void sendLink();
+                              }
+                            }}
+                          />
+                          <button type="button" className="small-button" aria-disabled={busy || link.trim() === ''} onClick={() => !busy && void sendLink()}>
+                            {es.notes.image.linkAdd}
+                          </button>
+                        </div>
+                        <small id="note-image-link-hint" className="text-[#4b556b]">
+                          {es.notes.image.linkHint}
+                        </small>
+                      </div>
+                    )}
+                    <p role="status" className="note-image-status empty:hidden">
+                      {status}
+                    </p>
+                    <p role="alert" className="problem empty:hidden">
+                      {work.kind === 'failed' && es.notes.image.problems[work.reason]}
+                    </p>
                   </div>
-                ) : (
-                  <div className="flex flex-col gap-2">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <button type="button" className="small-button" aria-disabled={busy} onClick={() => !busy && picker.current?.click()}>
-                        {es.notes.image.pick}
-                      </button>
-                      <input
-                        ref={picker}
-                        type="file"
-                        accept={ACCEPT}
-                        className="sr-only"
-                        tabIndex={-1}
-                        aria-label={es.notes.image.pick}
-                        onChange={(event) => {
-                          const file = event.target.files?.[0];
-                          event.target.value = '';
-                          if (file) void sendFile(file);
-                        }}
-                      />
-                      <small className="min-w-0 flex-1 text-[#4b556b]">{es.notes.image.pickHint}</small>
-                    </div>
-                    <label className="flex flex-col gap-1 text-sm font-semibold" htmlFor="note-image-link">
-                      {es.notes.image.linkLabel}
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        id="note-image-link"
-                        type="url"
-                        inputMode="url"
-                        className="text-field min-w-0 flex-1"
-                        value={link}
-                        aria-describedby="note-image-link-hint"
-                        placeholder="https://media.giphy.com/..."
-                        onChange={(event) => setLink(event.target.value)}
-                        onKeyDown={(event) => {
-                          // Enter in this field adds the GIF, and does not save the note.
-                          if (event.key === 'Enter') {
-                            event.preventDefault();
-                            if (!busy) void sendLink();
-                          }
-                        }}
-                      />
-                      <button type="button" className="small-button" aria-disabled={busy || link.trim() === ''} onClick={() => !busy && void sendLink()}>
-                        {es.notes.image.linkAdd}
-                      </button>
-                    </div>
-                    <small id="note-image-link-hint" className="text-[#4b556b]">
-                      {es.notes.image.linkHint}
-                    </small>
-                  </div>
-                )}
-                <p role="status" className="note-image-status empty:hidden">
-                  {status}
-                </p>
-                <p role="alert" className="problem empty:hidden">
-                  {work.kind === 'failed' && es.notes.image.problems[work.reason]}
-                </p>
-              </fieldset>
-            )}
+                </details>
+              )}
+            </div>
 
-            <p role="alert" className="problem empty:hidden">
-              {problem && es.notes.problems[problem]}
-            </p>
-            <div className="flex justify-end gap-3">
-              <Dialog.Close type="button" className="small-button">
-                {es.notes.dialog.cancel}
-              </Dialog.Close>
-              <button type="submit" aria-disabled={saving || busy} className="main-button">
-                {saving ? es.notes.dialog.saving : es.notes.dialog.save}
-              </button>
+            <div className="note-form-footer">
+              <p role="alert" className="problem empty:hidden">
+                {problem && es.notes.problems[problem]}
+              </p>
+              <div className="flex justify-end gap-3">
+                <Dialog.Close type="button" className="small-button">
+                  {es.notes.dialog.cancel}
+                </Dialog.Close>
+                <button type="submit" aria-disabled={saving || busy} className="main-button">
+                  {saving ? es.notes.dialog.saving : es.notes.dialog.save}
+                </button>
+              </div>
             </div>
           </form>
         </Dialog.Content>

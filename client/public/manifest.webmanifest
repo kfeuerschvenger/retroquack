@@ -1,0 +1,14 @@
+{
+  "name": "RetroQuack",
+  "short_name": "RetroQuack",
+  "description": "Una oficina de píxeles para hacer retros de sprint con post-its anónimos y patos.",
+  "lang": "es",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#163540",
+  "theme_color": "#163540",
+  "icons": [
+    { "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

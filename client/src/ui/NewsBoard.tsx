@@ -1,6 +1,7 @@
 import { compareVersions, type ChangelogEntry } from '@retroquack/shared';
 import { Dialog } from 'radix-ui';
 import type { ScreenRect } from '../bridge/officeBridge.ts';
+import { CloseTab } from './CloseTab.tsx';
 import { es } from './es.ts';
 import { OfficeWindow } from './OfficeWindow.tsx';
 
@@ -43,7 +44,7 @@ export function NewsBoard({ open, news, entries, since, onClose, onFiled }: Prop
           ))}
         </ol>
       </div>
-      <Dialog.Close className="folder-close">{es.news.close}</Dialog.Close>
+      <CloseTab>{es.news.close}</CloseTab>
     </OfficeWindow>
   );
 }

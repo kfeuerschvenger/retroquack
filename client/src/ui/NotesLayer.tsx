@@ -20,6 +20,8 @@ interface Props {
   /** Whether this person facilitates. */
   facilitating: boolean;
   spotlightId: string | null;
+  /** The notes of the board are turning over from the duck to their text. It is decided for the whole board by `useRevealTurn`. */
+  turning?: boolean;
   /** Runs when this person has written a note, which is when the hint about writing one is done. */
   onWritten: () => void;
 }
@@ -27,7 +29,7 @@ interface Props {
 type Dialogue = { mode: 'create' } | { mode: 'edit'; id: string } | { mode: 'delete'; id: string } | null;
 
 /** The notes of one region, placed freely on a field that scales to the room the region has. */
-export function NotesLayer({ region, phase, notes, book, facilitating, spotlightId, onWritten }: Props) {
+export function NotesLayer({ region, phase, notes, book, facilitating, spotlightId, turning = false, onWritten }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(FALLBACK_SCALE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -98,6 +100,7 @@ export function NotesLayer({ region, phase, notes, book, facilitating, spotlight
             movable={revealed || note.mine}
             editable={canEdit(note) && !note.hidden}
             spotlit={note.id === spotlightId}
+            turning={turning}
             onSelect={setSelectedId}
             onMove={(id, x, y) => book.move(id, x, y)}
             onStack={(id, onto) => book.stack(id, onto)}
