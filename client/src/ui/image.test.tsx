@@ -1,5 +1,5 @@
 import { imagePath, textDocument, type NoteAnswer, type RichDocument } from '@retroquack/shared';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { es } from './es.ts';
@@ -66,12 +66,14 @@ describe('the image part of the dialog', () => {
     render(<NoteDialog mode="create" initial={initial} onSave={onSave} {...(ticket !== 'none' && { ticket })} onClose={() => {}} />);
     return { onSave };
   };
-  /** Pastes a link into its field, which is as fast as it gets: typing a long address letter by letter makes the test depend on the speed of the machine. */
-  const fill = async (user: ReturnType<typeof userEvent.setup>, value: string) => {
-    // The text editor loads after the rest of the dialog and takes the focus when it does, so a field that was clicked before then loses the paste. Waiting for the editor is waiting for the last thing that moves the focus.
+  /**
+   * Puts a link in its field as a change event on the field itself. The text editor loads after the rest of the dialog and takes the focus when it does, so a click followed by a paste or typing can land in the editor instead, depending on the speed of the machine. A change event does not depend on where the focus is.
+   */
+  const fill = async (_user: ReturnType<typeof userEvent.setup>, value: string) => {
     await screen.findByRole('textbox', { name: es.notes.dialog.field });
-    await user.click(await screen.findByLabelText(es.notes.image.linkLabel));
-    await user.paste(value);
+    const field = await screen.findByLabelText<HTMLInputElement>(es.notes.image.linkLabel);
+    fireEvent.change(field, { target: { value } });
+    await waitFor(() => expect(field.value).toBe(value));
   };
   const answer = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
   const stored = { hash: HASH, animated: false, width: 10, height: 10 };
