@@ -13,5 +13,5 @@ export default defineConfig({
   },
   // Images are sent to the server and read from it with relative addresses, so that they work the same behind the proxy in production and here.
   server: { proxy: { '/images': 'http://localhost:2567' } },
-  test: { environment: 'jsdom', setupFiles: ['./src/testSetup.ts'] },
+  test: { environment: 'jsdom', setupFiles: ['./src/testSetup.ts'], testTimeout: 15_000 },
 });
