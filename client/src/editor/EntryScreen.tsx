@@ -42,12 +42,12 @@ export function EntryScreen({ initial, problem, onEnter }: Props) {
   return (
     <main className="entry">
       <div className="entry-card">
-        <header className="mb-4 flex items-center gap-4">
-          <span className="duck-portrait" aria-hidden />
-          <div>
-            <h1 className="font-pixel text-4xl">{es.entry.title}</h1>
-            <p className="text-lg text-[#4b556b]">{es.entry.subtitle}</p>
-          </div>
+        <header className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+          {/* The lockup is drawn on a 161x42 pixel grid and shown at exactly twice that, so every drawn pixel covers a whole number of screen pixels. */}
+          <h1>
+            <img className="brand-lockup" src="/brand/lockup-light.svg" width={322} height={84} alt={es.entry.title} draggable={false} />
+          </h1>
+          <p className="text-lg text-[#4b556b]">{es.entry.subtitle}</p>
         </header>
         <CharacterEditor look={character.look} onChange={(look) => setCharacter((current) => ({ ...current, look }))}>
           <form onSubmit={submit} noValidate className="flex flex-col gap-3">

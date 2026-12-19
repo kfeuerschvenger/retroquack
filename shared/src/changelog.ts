@@ -49,6 +49,22 @@ export function hasUnseen(entries: readonly ChangelogEntry[], seen: string | nul
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.10.0',
+    date: '2026-12-19',
+    items: [
+      'RetroQuack estrena marca: al entrar ves el pato enmascarado y el nombre dibujado en píxeles, y la pestaña del navegador y la pantalla de inicio usan los íconos nuevos.',
+      'El botón para cerrar cada ventana, como "Cerrar el tablero", es ahora una pestaña pegada al borde de la ventana, igual en el tablero, las novedades, el ropero y el archivo.',
+      'La versión y "Créditos" se leen sobre un papel y el aviso de una región vacía tiene más contraste. El borde de foco del teclado se ve sobre el piso, el papel y los fondos oscuros.',
+      'El pato incógnito de los post-its secretos se dibuja siempre a uno o dos tamaños enteros de su dibujo, así que sus píxeles salen parejos.',
+      'En la ventana de un post-it, "Cancelar" y "Guardar" siempre están a la vista. Las imágenes quedan plegadas bajo "Agregar una imagen" y se abren solas al subir una.',
+      'Si quien facilita destaca un post-it y tienes el tablero cerrado, ves "Quien facilita destacó un post-it." con un botón "Ver el tablero". No dice de quién es y se va al terminar el destacado.',
+      'Al entrar en una ventana de 720 píxeles de alto, la pared con el tablero ya está a la vista.',
+      'Las ventanas usan sombras de bordes duros, como el resto de la oficina.',
+      'Al revelar los post-its, todos giran a la vez del pato incógnito a su texto, también los tuyos. Si el sistema pide menos movimiento, el texto aparece con un fundido corto.',
+      'Con el zoom del navegador al 200 %, las regiones del tablero mantienen su altura y el tablero se desplaza hasta cada post-it, en vez de quedar reducidas a su título.',
+    ],
+  },
+  {
     version: '0.9.0',
     date: '2026-12-18',
     items: [

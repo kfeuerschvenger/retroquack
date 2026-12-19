@@ -13,6 +13,8 @@ import { NewsBoard } from './NewsBoard.tsx';
 import { NewVersionNotice } from './NewVersionNotice.tsx';
 import { RetroBar } from './RetroBar.tsx';
 import { RetroControls } from './RetroControls.tsx';
+import { needsSpotlightNotice } from './noticeRules.ts';
+import { SpotlightNotice } from './SpotlightNotice.tsx';
 import { useNews } from './useNews.ts';
 import { flightOrigin } from './windowMotion.ts';
 
@@ -622,6 +624,44 @@ describe('RetroControls', () => {
     await userEvent.click(screen.getByRole('button', { name: es.retro.controls.close }));
     await userEvent.click(screen.getByRole('button', { name: es.retro.confirmClose.confirm }));
     expect(props.onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the spotlight notice', () => {
+  it('tells somebody with the board closed that a note is on show, offers the board, and names no one', async () => {
+    const open = vi.fn();
+    const { container } = render(<SpotlightNotice active boardOpen={false} onOpen={open} />);
+    expect(screen.getByRole('status').textContent).toBe(es.notes.spotlight.notice);
+    await userEvent.setup().click(screen.getByRole('button', { name: es.notes.spotlight.noticeAction }));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(container.textContent).not.toMatch(/autor|escribió/i);
+    expect(es.notes.spotlight.notice).toBe('Quien facilita destacó un post-it.');
+    expect(es.notes.spotlight.noticeAction).toBe('Ver el tablero');
+  });
+
+  it('says nothing while the board is open, and announces again only when the board closes on a note still on show', () => {
+    const { rerender } = render(<SpotlightNotice active boardOpen onOpen={() => {}} />);
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe('');
+    expect(screen.queryByRole('button')).toBeNull();
+    rerender(<SpotlightNotice active boardOpen={false} onOpen={() => {}} />);
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status.textContent).toBe(es.notes.spotlight.notice);
+  });
+
+  it('is for everybody but the facilitator, the writer of the note included, so that no one is left out by who wrote it', () => {
+    const note = { id: 'n' };
+    expect(needsSpotlightNotice(note, false)).toBe(true);
+    expect(needsSpotlightNotice(note, true)).toBe(false);
+    expect(needsSpotlightNotice(null, false)).toBe(false);
+    expect(needsSpotlightNotice(undefined, false)).toBe(false);
+  });
+
+  it('goes away with the spotlight', () => {
+    const { rerender, container } = render(<SpotlightNotice active boardOpen={false} onOpen={() => {}} />);
+    rerender(<SpotlightNotice active={false} boardOpen={false} onOpen={() => {}} />);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(container.textContent).toBe('');
   });
 });
 

@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { Dialog, Tabs } from 'radix-ui';
 import { useState } from 'react';
 import type { ScreenRect } from '../bridge/officeBridge.ts';
+import { CloseTab } from './CloseTab.tsx';
 import { es } from './es.ts';
 import { NoteRegion } from './NoteRegion.tsx';
 import { OfficeWindow } from './OfficeWindow.tsx';
@@ -52,7 +53,7 @@ export function ArchiveFolder({ open, cabinet, onClose, onFiled }: Props) {
           ))}
         </div>
       </Tabs.Root>
-      <Dialog.Close className="folder-close">{es.folder.close}</Dialog.Close>
+      <CloseTab>{es.folder.close}</CloseTab>
     </OfficeWindow>
   );
 }

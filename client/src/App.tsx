@@ -1,4 +1,4 @@
-import { CHANGELOG, type Character, type Emote, type Region } from '@retroquack/shared';
+import { CHANGELOG, notesRevealed, type Character, type Emote, type Region } from '@retroquack/shared';
 import { AnimatePresence } from 'motion/react';
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { OBJECT_IDS, OfficeBridge, type ObjectId } from './bridge/officeBridge.ts';
@@ -22,11 +22,14 @@ import { NewVersionNotice } from './ui/NewVersionNotice.tsx';
 import { NoteNotice } from './ui/NoteNotice.tsx';
 import { NotesLayer } from './ui/NotesLayer.tsx';
 import { SpotlightNote } from './ui/SpotlightNote.tsx';
+import { needsSpotlightNotice } from './ui/noticeRules.ts';
+import { SpotlightNotice } from './ui/SpotlightNotice.tsx';
 import { ObjectLabel } from './ui/ObjectLabel.tsx';
 import { RetroBar } from './ui/RetroBar.tsx';
 import { RetroControls } from './ui/RetroControls.tsx';
 import { useHints } from './ui/useHints.ts';
 import { useNews } from './ui/useNews.ts';
+import { useRevealTurn } from './ui/useRevealTurn.ts';
 
 /** The entry screen, and then the office. */
 export function App() {
@@ -84,6 +87,7 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
   const { dismiss } = hints;
   const { phase: retroPhase } = retro;
   const spotlit = noteState.spotlight && noteState.notes.find((note) => note.id === noteState.spotlight?.id);
+  const turning = useRevealTurn(retro.phase !== null && notesRevealed(retro.phase), noteState.notes);
 
   // The notice about a retro that did not open is only true until one does.
   if (retroPhase && openFailed) setOpenFailed(false);
@@ -100,6 +104,7 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
         book={session.notes}
         facilitating={facilitator}
         spotlightId={noteState.spotlight?.id ?? null}
+        turning={turning}
         onWritten={() => dismiss('note')}
       />
     );
@@ -176,6 +181,7 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
         <p role="status" className="connection empty:hidden">
           {!online && !ended && es.connection.reconnecting}
         </p>
+        <SpotlightNotice active={needsSpotlightNotice(spotlit, facilitator)} boardOpen={open === 'board'} onOpen={() => setOpen('board')} />
         <NewVersionNotice server={version} />
       </div>
       <BoardWindow

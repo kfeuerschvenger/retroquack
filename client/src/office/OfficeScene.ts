@@ -6,6 +6,7 @@ import Phaser from 'phaser';
 import type { Highlight, ObjectId, OfficeBridge, ScreenRect } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { Avatar } from './Avatar.ts';
+import { cameraZoom, standingOffset } from './camera.ts';
 import { Duck } from './Duck.ts';
 import { Furniture } from './Furniture.ts';
 import { daylightTexture, shadowTexture } from './textures.ts';
@@ -309,9 +310,11 @@ export class OfficeScene extends Phaser.Scene {
   private fitCamera(): void {
     const camera = this.cameras.main;
     const { width, height } = this.scale;
-    const zoom = Math.max(1, Math.ceil(Math.max(width / WORLD.width, height / WORLD.height)));
+    const zoom = cameraZoom(width, height);
+    // Phaser puts the camera at the target minus the offset, so a positive offset leaves this person below the middle.
+    const below = standingOffset(height, zoom, this.me.y);
     camera.setSize(width, height).setZoom(zoom).setBounds(0, 0, WORLD.width, WORLD.height);
-    camera.startFollow(this.me.sprite, true, this.reducedMotion ? 1 : 0.12, this.reducedMotion ? 1 : 0.12);
-    camera.centerOn(this.me.x, this.me.y);
+    camera.startFollow(this.me.sprite, true, this.reducedMotion ? 1 : 0.12, this.reducedMotion ? 1 : 0.12, 0, below);
+    camera.centerOn(this.me.x, this.me.y - below);
   }
 }
