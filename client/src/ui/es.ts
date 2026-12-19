@@ -230,6 +230,8 @@ export const es = {
       cancel: 'Cancelar',
     },
     image: {
+      /** The closed disclosure that holds everything about images. */
+      summary: 'Agregar una imagen',
       legend: 'Imagen',
       /** The note is only an image, so it has a label for a screen reader. */
       label: 'Imagen',
@@ -272,6 +274,9 @@ export const es = {
     spotlight: {
       title: 'Post-it destacado',
       description: 'Quien facilita puso este post-it a la vista de todos.',
+      /** Said to the people who have the board closed while a note is on show. It names no one. */
+      notice: 'Quien facilita destacó un post-it.',
+      noticeAction: 'Ver el tablero',
       ask: '¿Quien escribió esta nota quiere ampliarla?',
       askButton: 'Preguntar si quien lo escribió quiere ampliarla',
       askingButton: 'Dejar de preguntar',

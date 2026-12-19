@@ -85,6 +85,42 @@ describe('the image part of the dialog', () => {
     expect(screen.queryByLabelText(es.notes.image.linkLabel)).toBeNull();
   });
 
+  it('folds the images away until the note has one, so that the buttons stay on a short screen', async () => {
+    open();
+    await screen.findByRole('textbox', { name: es.notes.dialog.field });
+    const fold = document.querySelector<HTMLDetailsElement>('details.note-image')!;
+    expect(fold.open).toBe(false);
+    expect(fold.querySelector('summary')?.textContent).toBe(es.notes.image.summary);
+    cleanup();
+    open(doc(image({ hash: HASH, alt: 'Un patito' }), paragraph('hola')));
+    await screen.findByRole('textbox', { name: es.notes.dialog.field });
+    expect(document.querySelector<HTMLDetailsElement>('details.note-image')!.open).toBe(true);
+  });
+
+  it('keeps Cancelar and Guardar outside the part of the window that scrolls, after the writing area and the images', async () => {
+    open();
+    await screen.findByRole('textbox', { name: es.notes.dialog.field });
+    const body = document.querySelector('.note-form-body')!;
+    const save = screen.getByRole('button', { name: es.notes.dialog.save });
+    const cancel = screen.getByRole('button', { name: es.notes.dialog.cancel });
+    expect(body.contains(save)).toBe(false);
+    expect(body.contains(cancel)).toBe(false);
+    const field = screen.getByRole('textbox', { name: es.notes.dialog.field });
+    expect(field.compareDocumentPosition(document.querySelector('summary')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(cancel.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('summary')!.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('opens the images by itself when one starts to arrive', async () => {
+    vi.stubGlobal('fetch', answer(200, stored));
+    open();
+    const user = userEvent.setup();
+    await fill(user, 'https://media.giphy.com/media/x/giphy.gif');
+    await user.click(screen.getByRole('button', { name: es.notes.image.linkAdd }));
+    await screen.findByRole('img', { name: es.notes.image.preview });
+    expect(document.querySelector<HTMLDetailsElement>('details.note-image')!.open).toBe(true);
+  });
+
   it('takes a link, shows the image with a field for its description, and saves it first in the note', async () => {
     const fetcher = answer(200, stored);
     vi.stubGlobal('fetch', fetcher);

@@ -2,6 +2,7 @@ import { nameSchema, type Character } from '@retroquack/shared';
 import { Dialog } from 'radix-ui';
 import { useState, type FormEvent } from 'react';
 import type { ScreenRect } from '../bridge/officeBridge.ts';
+import { CloseTab } from '../ui/CloseTab.tsx';
 import { es } from '../ui/es.ts';
 import { OfficeWindow } from '../ui/OfficeWindow.tsx';
 import { CharacterEditor } from './CharacterEditor.tsx';
@@ -21,7 +22,7 @@ export function WardrobeWindow({ open, wardrobe, character, onSave, onClose, onF
   return (
     <OfficeWindow open={open} from={wardrobe} maxWidth={980} topSpace={36} description={es.wardrobe.description} onClose={onClose} onFiled={onFiled}>
       <WardrobeForm character={character} onSave={onSave} />
-      <Dialog.Close className="folder-close">{es.wardrobe.cancel}</Dialog.Close>
+      <CloseTab>{es.wardrobe.cancel}</CloseTab>
     </OfficeWindow>
   );
 }

@@ -1,0 +1,17 @@
+import { WORLD } from '@retroquack/shared';
+
+/** The smallest whole zoom that leaves no empty border around the office. A whole number keeps every sprite pixel the same size on screen. */
+export function cameraZoom(width: number, height: number): number {
+  return Math.max(1, Math.ceil(Math.max(width / WORLD.width, height / WORLD.height)));
+}
+
+/** The room kept between this person and the bottom of the view, in world pixels: the name above the head, the feet, and the emote bar over the lower edge of the screen. */
+const FLOOR_MARGIN = 80;
+
+/**
+ * How far below the middle of the view this person stands, in world pixels. The wall with the board, the cabinet and the wardrobe is above the place where people appear, and on a short window at zoom 2 a view centred on them cuts the top of the wall off. This puts the top of the view at the top of the office when the person is near enough for that, and no lower than leaves `FLOOR_MARGIN` under them when they are not. The bounds of the camera hold the view inside the office either way.
+ */
+export function standingOffset(height: number, zoom: number, y: number): number {
+  const visible = height / zoom;
+  return Math.round(Math.min(Math.max(y - visible / 2, 0), Math.max(visible / 2 - FLOOR_MARGIN, 0)));
+}
