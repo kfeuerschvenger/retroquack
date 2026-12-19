@@ -3,12 +3,14 @@ import { act, cleanup, render, renderHook, screen, waitFor, within } from '@test
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OfficeBridge } from '../bridge/officeBridge.ts';
+import { isNewerVersion, useAppVersion } from '../net/appVersion.ts';
 import { formatClock, type RetroView } from '../net/useRetro.ts';
 import { ArchiveFolder } from './ArchiveFolder.tsx';
 import { EmoteBar } from './EmoteBar.tsx';
 import { FacilitatorControl } from './FacilitatorControl.tsx';
 import { es } from './es.ts';
 import { NewsBoard } from './NewsBoard.tsx';
+import { NewVersionNotice } from './NewVersionNotice.tsx';
 import { RetroBar } from './RetroBar.tsx';
 import { RetroControls } from './RetroControls.tsx';
 import { useNews } from './useNews.ts';
@@ -258,8 +260,21 @@ describe('RetroBar', () => {
   it('names the phase in Spanish for everybody, with its step and the title', () => {
     render(bar(retro({ phase: 'discussion' })));
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Discutir ideas y escribir acciones');
-    expect(screen.getByText(es.retro.step(5, 6), { selector: '.retro-step span' })).toBeTruthy();
+    expect(screen.getByText(es.retro.step(4, 5), { selector: '.retro-step span' })).toBeTruthy();
     expect(screen.getByText('Retro del estanque', { exact: false })).toBeTruthy();
+  });
+
+  it('counts five phases, from waiting to the closing review', () => {
+    const { rerender } = render(bar(retro({ phase: 'waiting' })));
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('En espera');
+    expect(screen.getByText('Fase 1 de 5', { selector: '.retro-step span' })).toBeTruthy();
+    rerender(bar(retro({ phase: 'closing' })));
+    expect(screen.getByText('Fase 5 de 5', { selector: '.retro-step span' })).toBeTruthy();
+  });
+
+  it('shows no ready marks while the retro waits', () => {
+    render(bar(retro({ phase: 'waiting' })));
+    expect(screen.queryByRole('group', { name: es.retro.marks.label })).toBeNull();
   });
 
   it('shows nothing without a retro, unless there are controls to show', () => {
@@ -299,12 +314,12 @@ describe('RetroBar', () => {
   });
 
   it('keeps the counts out of the live regions, and announces the phase once', () => {
-    const { rerender } = render(bar(retro({ phase: 'arrival' })));
+    const { rerender } = render(bar(retro({ phase: 'waiting' })));
     const live = () => screen.getAllByRole('status');
     const texts = () => live().map((region) => region.textContent).filter(Boolean);
-    expect(texts()).toEqual([`${es.retro.step(2, 6)}: ${es.retro.phases.arrival}`]);
+    expect(texts()).toEqual([`${es.retro.step(1, 5)}: ${es.retro.phases.waiting}`]);
     rerender(bar(retro()));
-    expect(texts()).toEqual([`${es.retro.step(3, 6)}: ${es.retro.phases.writing}`]);
+    expect(texts()).toEqual([`${es.retro.step(2, 5)}: ${es.retro.phases.writing}`]);
     rerender(bar(retro({ readyCount: 5, moreCount: 2 })));
     expect(live().every((region) => !region.textContent?.includes(es.retro.marks.readyCount(5)))).toBe(true);
     expect(screen.getByText(es.retro.marks.readyCount(5)).closest('[role="status"]')).toBeNull();
@@ -387,11 +402,11 @@ describe('RetroBar', () => {
 
     it('keeps announcing the phase and the end of the timer while collapsed, without expanding', () => {
       localStorage.setItem(KEY, 'true');
-      const { rerender } = render(bar(retro({ phase: 'arrival' })));
+      const { rerender } = render(bar(retro({ phase: 'waiting' })));
       const live = () => screen.getAllByRole('status').map((region) => region.textContent);
-      expect(live()).toContain(`${es.retro.step(2, 6)}: ${es.retro.phases.arrival}`);
+      expect(live()).toContain(`${es.retro.step(1, 5)}: ${es.retro.phases.waiting}`);
       rerender(bar(retro({ timerEndsAt: 1_000_000 + 5000 })));
-      expect(live()).toContain(`${es.retro.step(3, 6)}: ${es.retro.phases.writing}`);
+      expect(live()).toContain(`${es.retro.step(2, 5)}: ${es.retro.phases.writing}`);
       expect(toggle().getAttribute('aria-expanded')).toBe('false');
       expect(document.querySelector('.retro-pill')!.textContent).toContain(es.retro.phases.writing);
       rerender(bar(retro({ timerEndsAt: 1_000_000 - 1000 })));
@@ -413,10 +428,10 @@ describe('RetroBar', () => {
       vi.useFakeTimers();
       try {
         localStorage.setItem(KEY, 'true');
-        const { rerender } = render(bar(retro({ phase: 'arrival' })));
+        const { rerender } = render(bar(retro({ phase: 'waiting' })));
         const pill = () => document.querySelector('.retro-pill')!;
         expect(pill().hasAttribute('data-changed')).toBe(false);
-        rerender(bar(retro({ phase: 'arrival', readyCount: 4 })));
+        rerender(bar(retro({ phase: 'waiting', readyCount: 4 })));
         expect(pill().hasAttribute('data-changed')).toBe(false);
         rerender(bar(retro()));
         expect(pill().hasAttribute('data-changed')).toBe(true);
@@ -461,40 +476,93 @@ describe('RetroControls', () => {
   const handlers = () => ({
     onBusy: vi.fn(),
     onCreate: vi.fn(async () => ({ action: 'create', ok: true }) as const),
+    onEdit: vi.fn(async () => ({ action: 'edit', ok: true }) as const),
+    onDiscard: vi.fn(async () => ({ action: 'discard', ok: true }) as const),
     onMove: vi.fn(async () => ok),
     onClose: vi.fn(async () => ({ action: 'close', ok: true }) as const),
     onStartTimer: vi.fn(async () => ({ action: 'timer', ok: true }) as const),
     onAddTime: vi.fn(async () => ({ action: 'timer', ok: true }) as const),
     onStopTimer: vi.fn(async () => ({ action: 'timer', ok: true }) as const),
   });
-  const view = (patch: Partial<RetroView> = {}): RetroView => ({ id: 'r', title: 'T', subtitle: '', titleDoc: null, subtitleDoc: null, sprint: 12, nextSprint: 13, phase: 'arrival', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: null, mine: null, names: null, ...patch });
+  const view = (patch: Partial<RetroView> = {}): RetroView => ({ id: 'r', title: 'T', subtitle: '', titleDoc: null, subtitleDoc: null, sprint: 12, nextSprint: 13, phase: 'waiting', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: null, mine: null, names: null, ...patch });
 
-  it('creates a retro with the suggested sprint, and asks for a title first', async () => {
+  it('opens the next retro with one click, with no form in between', async () => {
     const props = handlers();
     render(<RetroControls retro={view({ id: '', phase: null, sprint: 0, nextSprint: 42 })} {...props} />);
     await userEvent.click(screen.getByRole('button', { name: es.retro.controls.create }));
-    expect(props.onBusy).toHaveBeenLastCalledWith(true);
-    expect((screen.getByLabelText(es.retro.create.sprintField) as HTMLInputElement).value).toBe('42');
-    await userEvent.click(screen.getByRole('button', { name: es.retro.create.submit }));
-    expect(screen.getByRole('alert').textContent).toBe(es.retro.problems.noTitle);
-    expect(props.onCreate).not.toHaveBeenCalled();
-    await userEvent.type(await screen.findByRole('textbox', { name: es.retro.create.titleField }), 'Retro nueva');
-    await userEvent.type(screen.getByRole('textbox', { name: es.retro.create.subtitleField }), 'Patos');
-    await userEvent.click(screen.getByRole('button', { name: es.retro.create.submit }));
     expect(props.onCreate).toHaveBeenCalledOnce();
-    const [title, subtitle, sprint] = props.onCreate.mock.calls[0] as unknown as unknown[];
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('edits the title, the subtitle and the sprint of a retro that waits, starting from what it has', async () => {
+    const props = handlers();
+    render(<RetroControls retro={view({ title: 'Retro', titleDoc: textDocument('Retro'), sprint: 42 })} {...props} />);
+    await userEvent.click(screen.getByRole('button', { name: es.retro.controls.edit }));
+    expect(props.onBusy).toHaveBeenLastCalledWith(true);
+    expect((screen.getByLabelText(es.retro.edit.sprintField) as HTMLInputElement).value).toBe('42');
+    await userEvent.type(await screen.findByRole('textbox', { name: es.retro.edit.titleField }), 'Nueva ');
+    await userEvent.type(screen.getByRole('textbox', { name: es.retro.edit.subtitleField }), 'Patos');
+    await userEvent.clear(screen.getByLabelText(es.retro.edit.sprintField));
+    await userEvent.type(screen.getByLabelText(es.retro.edit.sprintField), '7');
+    await userEvent.click(screen.getByRole('button', { name: es.retro.edit.submit }));
+    expect(props.onEdit).toHaveBeenCalledOnce();
+    const [title, subtitle, sprint] = props.onEdit.mock.calls[0] as unknown as unknown[];
     // What the editor writes may carry attributes at their default, which the server drops.
-    expect(readDocument(title, 'title')).toEqual(textDocument('Retro nueva'));
+    expect(readDocument(title, 'title')).toEqual(textDocument('Nueva Retro'));
     expect(readDocument(subtitle, 'title')).toEqual(textDocument('Patos'));
-    expect(sprint).toBe(42);
+    expect(sprint).toBe(7);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(props.onBusy).toHaveBeenLastCalledWith(false);
   });
 
+  it('refuses an edit without a title or with a sprint out of bounds', async () => {
+    const props = handlers();
+    render(<RetroControls retro={view()} {...props} />);
+    await userEvent.click(screen.getByRole('button', { name: es.retro.controls.edit }));
+    await userEvent.click(screen.getByRole('button', { name: es.retro.edit.submit }));
+    expect(screen.getByRole('alert').textContent).toBe(es.retro.problems.noTitle);
+    await userEvent.type(await screen.findByRole('textbox', { name: es.retro.edit.titleField }), 'Algo');
+    await userEvent.clear(screen.getByLabelText(es.retro.edit.sprintField));
+    await userEvent.click(screen.getByRole('button', { name: es.retro.edit.submit }));
+    expect(screen.getByRole('alert').textContent).toBe(es.retro.problems.badSprint);
+    expect(props.onEdit).not.toHaveBeenCalled();
+  });
+
+  it('discards a waiting retro only after a confirmation, and offers it in no other phase', async () => {
+    const props = handlers();
+    const { rerender } = render(<RetroControls retro={view({ phase: 'writing' })} {...props} />);
+    expect(screen.queryByRole('button', { name: es.retro.controls.discard })).toBeNull();
+    rerender(<RetroControls retro={view({ phase: 'waiting' })} {...props} />);
+    await userEvent.click(screen.getByRole('button', { name: es.retro.controls.discard }));
+    await userEvent.click(screen.getByRole('button', { name: es.retro.confirmDiscard.cancel }));
+    expect(props.onDiscard).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: es.retro.controls.discard }));
+    await userEvent.click(screen.getByRole('button', { name: es.retro.confirmDiscard.confirm }));
+    expect(props.onDiscard).toHaveBeenCalledOnce();
+  });
+
+  it('says that the retro did not open when taking the role failed, until the next one opens', () => {
+    const props = handlers();
+    const { rerender } = render(<RetroControls retro={view({ id: '', phase: null })} openFailed {...props} />);
+    expect(screen.getByText(es.retro.controls.openFailed).getAttribute('role')).toBe('alert');
+    expect(screen.getByRole('button', { name: es.retro.controls.create })).toBeTruthy();
+    rerender(<RetroControls retro={view({ id: '', phase: null })} {...props} />);
+    expect(screen.queryByText(es.retro.controls.openFailed)).toBeNull();
+    expect(screen.getByText(es.retro.controls.none)).toBeTruthy();
+  });
+
+  it('offers the editing only while the retro waits', () => {
+    const props = handlers();
+    const { rerender } = render(<RetroControls retro={view({ phase: 'writing' })} {...props} />);
+    expect(screen.queryByRole('button', { name: es.retro.controls.edit })).toBeNull();
+    rerender(<RetroControls retro={view({ phase: 'waiting' })} {...props} />);
+    expect(screen.getByRole('button', { name: es.retro.controls.edit })).toBeTruthy();
+  });
+
   it('releases the lock on the office when it unmounts with a dialog open', async () => {
     const props = handlers();
-    const { unmount } = render(<RetroControls retro={view({ id: '', phase: null, sprint: 0, nextSprint: 42 })} {...props} />);
-    await userEvent.click(screen.getByRole('button', { name: es.retro.controls.create }));
+    const { unmount } = render(<RetroControls retro={view()} {...props} />);
+    await userEvent.click(screen.getByRole('button', { name: es.retro.controls.edit }));
     expect(props.onBusy).toHaveBeenLastCalledWith(true);
     unmount();
     expect(props.onBusy).toHaveBeenLastCalledWith(false);
@@ -502,12 +570,14 @@ describe('RetroControls', () => {
 
   it('offers the next phase and the previous one, never a way back before the first', async () => {
     const props = handlers();
-    const { rerender } = render(<RetroControls retro={view()} {...props} />);
+    const { rerender } = render(<RetroControls retro={view({ phase: 'writing' })} {...props} />);
+    await userEvent.click(screen.getByRole('button', { name: es.retro.controls.next(es.retro.phases.reveal) }));
+    expect(props.onMove).toHaveBeenLastCalledWith('writing', 'next');
+    await userEvent.click(screen.getByRole('button', { name: es.retro.controls.back(es.retro.phases.waiting) }));
+    expect(props.onMove).toHaveBeenLastCalledWith('writing', 'back');
+    rerender(<RetroControls retro={view({ phase: 'waiting' })} {...props} />);
     await userEvent.click(screen.getByRole('button', { name: es.retro.controls.next(es.retro.phases.writing) }));
-    expect(props.onMove).toHaveBeenLastCalledWith('arrival', 'next');
-    await userEvent.click(screen.getByRole('button', { name: es.retro.controls.back(es.retro.phases.preparation) }));
-    expect(props.onMove).toHaveBeenLastCalledWith('arrival', 'back');
-    rerender(<RetroControls retro={view({ phase: 'preparation' })} {...props} />);
+    expect(props.onMove).toHaveBeenLastCalledWith('waiting', 'next');
     expect(screen.queryByRole('button', { name: new RegExp(es.retro.controls.back('')) })).toBeNull();
   });
 
@@ -552,5 +622,63 @@ describe('RetroControls', () => {
     await userEvent.click(screen.getByRole('button', { name: es.retro.controls.close }));
     await userEvent.click(screen.getByRole('button', { name: es.retro.confirmClose.confirm }));
     expect(props.onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the new version notice', () => {
+  it('compares versions numerically and ignores equal, older and unreadable ones', () => {
+    expect(isNewerVersion('0.10.0', '0.9.0')).toBe(true);
+    expect(isNewerVersion('1.0.0', '0.9.9')).toBe(true);
+    expect(isNewerVersion('0.9.0', '0.9.0')).toBe(false);
+    expect(isNewerVersion('0.8.9', '0.9.0')).toBe(false);
+    expect(isNewerVersion(null, '0.9.0')).toBe(false);
+    expect(isNewerVersion('latest', '0.9.0')).toBe(false);
+  });
+
+  it('shows nothing until the server runs a newer version than the page', () => {
+    const { container, rerender } = render(<NewVersionNotice server={null} own="0.9.0" />);
+    expect(container.textContent).toBe('');
+    rerender(<NewVersionNotice server="0.9.0" own="0.9.0" />);
+    expect(container.textContent).toBe('');
+    rerender(<NewVersionNotice server="0.9.1" own="0.9.0" />);
+    expect(screen.getByRole('status').textContent).toContain(es.newVersion.message);
+    expect(screen.getByRole('button', { name: es.newVersion.reload })).toBeTruthy();
+  });
+
+  it('is dismissed with the keyboard, and comes back for a still newer version', async () => {
+    const { container, rerender } = render(<NewVersionNotice server="0.9.1" own="0.9.0" />);
+    screen.getByRole('button', { name: es.newVersion.dismiss }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(container.textContent).toBe('');
+    rerender(<NewVersionNotice server="0.9.1" own="0.9.0" />);
+    expect(container.textContent).toBe('');
+    rerender(<NewVersionNotice server="0.9.2" own="0.9.0" />);
+    expect(screen.getByRole('status').textContent).toContain(es.newVersion.message);
+  });
+
+  it('asks the server without the cache, asks again when the tab shows, and ignores a failed answer', async () => {
+    const fetcher = vi.fn(async () => ({ ok: true, json: async () => ({ version: '9.9.9' }) }) as Response);
+    vi.stubGlobal('fetch', fetcher);
+    try {
+      const { result } = renderHook(() => useAppVersion());
+      await waitFor(() => expect(result.current).toBe('9.9.9'));
+      expect(fetcher).toHaveBeenCalledWith(expect.stringContaining('/version'), expect.objectContaining({ cache: 'no-store' }));
+      fetcher.mockRejectedValueOnce(new Error('offline'));
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+      expect(result.current).toBe('9.9.9');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+        },
+      );
+    }
   });
 });

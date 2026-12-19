@@ -61,7 +61,7 @@ describe('note messages', () => {
 
 describe('the reveal', () => {
   it('turns the notes over from the reveal on', () => {
-    expect(['preparation', 'arrival', 'writing'].map((phase) => notesRevealed(phase as 'writing'))).toEqual([false, false, false]);
+    expect(['waiting', 'writing'].map((phase) => notesRevealed(phase as 'writing'))).toEqual([false, false]);
     expect(['reveal', 'discussion', 'closing'].map((phase) => notesRevealed(phase as 'reveal'))).toEqual([true, true, true]);
   });
 });

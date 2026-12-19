@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clientMessages } from './protocol.ts';
-import { documentText, isRegion, neighbourPhase, regionAccess, regionSchema, REGIONS, textDocument, type Phase } from './retro.ts';
+import { documentText, isPhase, isRegion, neighbourPhase, PHASES, phaseSchema, regionAccess, regionSchema, REGIONS, textDocument, type Phase } from './retro.ts';
 
 describe('retro documents', () => {
   it('builds a minimal Tiptap document from plain text and reads it back', () => {
@@ -25,8 +25,7 @@ describe('retro documents', () => {
 describe('board regions', () => {
   it('opens the first three regions to writing, and the actions region once the group discusses', () => {
     const open = (phase: Phase) => REGIONS.filter((region) => regionAccess(phase, region) === 'open');
-    expect(open('preparation')).toEqual([]);
-    expect(open('arrival')).toEqual([]);
+    expect(open('waiting')).toEqual([]);
     expect(open('writing')).toEqual(['well', 'badly', 'ideas']);
     expect(open('reveal')).toEqual([]);
     expect(open('discussion')).toEqual(['actions']);
@@ -72,9 +71,30 @@ describe('retro inputs', () => {
   });
 
   it('finds the neighbours of a phase, and nothing past either end', () => {
-    expect(neighbourPhase('arrival', 'next')).toBe('writing');
-    expect(neighbourPhase('arrival', 'back')).toBe('preparation');
-    expect(neighbourPhase('preparation', 'back')).toBeUndefined();
+    expect(neighbourPhase('waiting', 'next')).toBe('writing');
+    expect(neighbourPhase('writing', 'back')).toBe('waiting');
+    expect(neighbourPhase('waiting', 'back')).toBeUndefined();
     expect(neighbourPhase('closing', 'next')).toBeUndefined();
+  });
+
+  it('has five phases, and refuses the two that no longer exist', () => {
+    expect([...PHASES]).toEqual(['waiting', 'writing', 'reveal', 'discussion', 'closing']);
+    expect(['preparation', 'arrival'].map(isPhase)).toEqual([false, false]);
+    expect(phaseSchema.safeParse('arrival').success).toBe(false);
+  });
+
+  it('discards with an empty request only', () => {
+    expect(clientMessages.discardRetro.safeParse({}).success).toBe(true);
+    expect(clientMessages.discardRetro.safeParse({ id: 'x' }).success).toBe(false);
+  });
+
+  it('edits a title, a subtitle that may be taken away, and a sprint within bounds', () => {
+    const { editRetro } = clientMessages;
+    const title = textDocument('a');
+    expect(editRetro.safeParse({ title, subtitle: null, sprint: 3 }).success).toBe(true);
+    expect(editRetro.safeParse({ title, subtitle: textDocument('b'), sprint: 3 }).success).toBe(true);
+    expect(editRetro.safeParse({ title: textDocument('  '), subtitle: null, sprint: 3 }).success).toBe(false);
+    expect(editRetro.safeParse({ title, subtitle: null, sprint: 0 }).success).toBe(false);
+    expect(editRetro.safeParse({ title, subtitle: null }).success).toBe(false);
   });
 });

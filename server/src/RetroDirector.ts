@@ -1,12 +1,13 @@
-import { documentText, hasVisibleText, isPhase, neighbourPhase, REFUSAL, SPRINT_MAX, type OfficeRoomState, type Phase, type ReadyMark, type Region, type RichDocument } from '@retroquack/shared';
+import { DEFAULT_TITLE, documentText, hasVisibleText, isPhase, neighbourPhase, PHASES, REFUSAL, SPRINT_MAX, textDocument, type OfficeRoomState, type Phase, type ReadyMark, type Region, type RichDocument } from '@retroquack/shared';
 import type { RetroRecord, Storage } from './storage/Storage.ts';
 
 const MINUTE_MS = 60_000;
+const FIRST_PHASE = PHASES[0];
 
 export interface NewRetroRequest {
   title: RichDocument;
   /** A subtitle without any text is no subtitle. */
-  subtitle?: RichDocument | undefined;
+  subtitle?: RichDocument | null | undefined;
   sprint?: number | undefined;
 }
 
@@ -48,16 +49,28 @@ export class RetroDirector {
     return isPhase(phase) ? phase : undefined;
   }
 
-  create({ title, subtitle, sprint }: NewRetroRequest): number | undefined {
+  /** Opens a retro in its waiting phase. Without a request it has the default title and the sprint that follows the last retro, which the facilitator edits while it waits. */
+  create({ title = textDocument(DEFAULT_TITLE), subtitle, sprint }: Partial<NewRetroRequest> = {}): number | undefined {
     const { storage } = this;
     if (!storage) return REFUSAL.unavailable;
     if (this.isOpen) return REFUSAL.conflict;
     // The database allows one open retro, so a request that lost a race against another one is a conflict and not a failure.
     return this.persist(() => {
       // Copying the actions that the last retro kept belongs here, once notes and the closing review exist (tasks 5 and 9).
-      const record = storage.retros.create({ title, subtitle: subtitle && hasVisibleText(documentText(subtitle)) ? subtitle : null, sprint: sprint ?? storage.retros.nextSprint() });
+      const record = storage.retros.create({ title, subtitle: tidySubtitle(subtitle), sprint: Math.min(sprint ?? storage.retros.nextSprint(), SPRINT_MAX) });
       this.show(record);
     }, true);
+  }
+
+  /** Changes the title, the subtitle and the sprint. They are open to change only while the retro waits, because from the writing on, the board shows them to a room that already works on it. */
+  edit({ title, subtitle, sprint }: NewRetroRequest & { sprint: number }): number | undefined {
+    const { storage } = this;
+    if (!storage) return REFUSAL.unavailable;
+    if (!this.isOpen) return REFUSAL.absent;
+    if (this.phase !== 'waiting') return REFUSAL.conflict;
+    return this.persist(() => {
+      this.fill(storage.retros.update(this.state.retro.id, { title, subtitle: tidySubtitle(subtitle), sprint }));
+    });
   }
 
   /** Moves one phase. `from` must be the phase that the facilitator sees, so that a double click or a late screen never moves twice. */
@@ -74,6 +87,19 @@ export class RetroDirector {
       this.state.retro.timerEndsAt = 0;
       this.state.retro.expanded = '';
       this.clearMarks();
+    });
+  }
+
+  /** Throws away a retro that is still waiting and has no notes, which leaves no trace in the history and in the sprint that comes next. */
+  discard(): number | undefined {
+    const { storage } = this;
+    if (!storage) return REFUSAL.unavailable;
+    if (!this.isOpen) return REFUSAL.absent;
+    const { id } = this.state.retro;
+    if (this.phase !== 'waiting' || storage.notes.count(id) > 0) return REFUSAL.conflict;
+    return this.persist(() => {
+      storage.retros.discard(id);
+      this.showNone();
     });
   }
 
@@ -185,16 +211,22 @@ export class RetroDirector {
     }
   }
 
-  private show(record: RetroRecord): void {
+  /** The words of the retro, which are the part of it that the facilitator edits. */
+  private fill(record: RetroRecord): void {
     const { retro } = this.state;
-    retro.id = record.id;
     retro.title = documentText(record.title);
     retro.subtitle = documentText(record.subtitle);
     retro.titleDoc = JSON.stringify(record.title);
     retro.subtitleDoc = record.subtitle === null ? '' : JSON.stringify(record.subtitle);
     retro.sprint = record.sprint ?? 0;
     retro.nextSprint = Math.min((record.sprint ?? 0) + 1, SPRINT_MAX);
-    retro.phase = isPhase(record.phase) ? record.phase : 'preparation';
+  }
+
+  private show(record: RetroRecord): void {
+    const { retro } = this.state;
+    retro.id = record.id;
+    this.fill(record);
+    retro.phase = isPhase(record.phase) ? record.phase : FIRST_PHASE;
     retro.timerEndsAt = record.timerEndsAt ?? 0;
     retro.expanded = '';
     this.clearMarks();
@@ -221,6 +253,11 @@ export class RetroDirector {
     this.recount();
     if (had) this.onMarks();
   }
+}
+
+/** A subtitle without any text is no subtitle. */
+function tidySubtitle(subtitle: RichDocument | null | undefined): RichDocument | null {
+  return subtitle && hasVisibleText(documentText(subtitle)) ? subtitle : null;
 }
 
 /** SQLite reports a constraint with the primary code 19 in the low byte of the extended code, and node adds the text of the failure. */

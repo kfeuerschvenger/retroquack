@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** The phases of a retro, in the order that the facilitator walks them. */
-export const PHASES = ['preparation', 'arrival', 'writing', 'reveal', 'discussion', 'closing'] as const;
+export const PHASES = ['waiting', 'writing', 'reveal', 'discussion', 'closing'] as const;
 export type Phase = (typeof PHASES)[number];
 
 export const phaseSchema = z.enum(PHASES);
@@ -19,8 +19,7 @@ export type RegionAccess = 'open' | 'leading' | 'closed';
  * The regions that take new notes in each phase. Private writing opens the first three, and the actions region opens once the group discusses. The ideas region leads the discussion without taking notes of its own.
  */
 const OPEN_REGIONS: Record<Phase, readonly Region[]> = {
-  preparation: [],
-  arrival: [],
+  waiting: [],
   writing: ['well', 'badly', 'ideas'],
   reveal: [],
   discussion: ['actions'],
@@ -45,6 +44,8 @@ export function isRegion(value: string): value is Region {
 export const TITLE_MAX_LENGTH = 80;
 export const SUBTITLE_MAX_LENGTH = 120;
 export const SPRINT_MAX = 999;
+/** The title of a retro that opens without anybody typing one. The facilitator edits it while the retro waits. */
+export const DEFAULT_TITLE = 'Retro';
 
 /** Bounds of the private writing timer, in minutes. The interface offers presets and a free number inside these. */
 export const TIMER_MIN_MINUTES = 1;
