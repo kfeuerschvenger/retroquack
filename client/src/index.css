@@ -323,6 +323,8 @@ body {
   .board-notes {
     @apply relative isolate m-3 min-h-0 flex-1 overflow-y-auto p-2;
     border: 2px dashed #cdd6e2;
+    /* The notes are scaled to the width of their field, and the field is as tall as that scale makes it. A scrollbar that comes and goes would change that width, which changes the height, which takes the scrollbar away or brings it back, frame after frame. The gutter is reserved always, so the width does not depend on whether the region scrolls. */
+    scrollbar-gutter: stable;
   }
 
   /* A region that has not opened yet looks closed: faded paper with diagonal hatching. A region that took its notes already is read now, so only its pill says that it is closed. */
@@ -623,6 +625,83 @@ body {
 
   .small-card.note-dialog {
     @apply w-[min(30rem,calc(100vw-3rem))];
+    max-height: calc(100vh - 3rem);
+    overflow-y: auto;
+  }
+
+  .note-image {
+    @apply flex min-w-0 flex-col gap-2 p-3;
+    border: 2px solid var(--ink);
+  }
+
+  .note-image legend {
+    @apply px-1 text-sm font-semibold;
+  }
+
+  .note-image-current {
+    @apply flex items-start gap-3;
+  }
+
+  .note-image-current img {
+    @apply h-24 w-32 shrink-0 bg-white object-contain;
+    border: 2px solid var(--ink);
+  }
+
+  .note-image-status {
+    @apply text-sm font-semibold;
+    color: #4b556b;
+  }
+
+  .text-field {
+    @apply w-full bg-white px-3 py-2 text-base;
+    border: 2px solid var(--ink);
+  }
+
+  /* An image in a note: it fits the width of the note and keeps its proportions, and a note that is only an image shows all of it. */
+  .rich-image {
+    @apply mx-auto block h-auto max-w-full;
+    object-fit: contain;
+  }
+
+  .note-text:has(.rich-image) {
+    @apply flex h-full flex-col gap-1;
+    display: flex;
+    overflow: hidden;
+  }
+
+  .note-text .rich-image {
+    @apply min-h-0 flex-1;
+    max-height: 100%;
+  }
+
+  .note-text:has(.rich-image) p,
+  .note-text:has(.rich-image) li {
+    @apply shrink-0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .note-card:hover .note-text:has(.rich-image),
+  .note-card:focus-visible .note-text:has(.rich-image) {
+    @apply block h-auto;
+  }
+
+  .note-card:hover .note-text .rich-image,
+  .note-card:focus-visible .note-text .rich-image {
+    max-height: calc(var(--s) * 240px);
+  }
+
+  .note-card:hover .note-text:has(.rich-image) p,
+  .note-card:focus-visible .note-text:has(.rich-image) p {
+    display: block;
+    -webkit-line-clamp: unset;
+  }
+
+  .spotlight-text .rich-image {
+    @apply mb-4;
+    max-height: 45vh;
   }
 
   .facilitator {

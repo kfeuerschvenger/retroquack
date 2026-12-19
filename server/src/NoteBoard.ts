@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
-  clampToField, findClearSpot, NOTE_SIZE, NOTES_PER_BOARD, NOTES_PER_REGION, notesRevealed, regionAccess, stackOffset, tidyCell,
+  clampToField, findClearSpot, imageHashes, IMAGES_PER_BOARD, NOTE_SIZE, NOTES_PER_BOARD, NOTES_PER_REGION, notesRevealed, regionAccess, stackOffset, tidyCell,
   type NoteAction, type NoteRefusal, type NoteRequest as Request, type Phase, type Placement, type Region, type ServerMessages, type Spotlight,
 } from '@retroquack/shared';
 import { viewOf } from './noteViews.ts';
@@ -21,6 +21,11 @@ export interface NoteContext {
   phase(): Phase | undefined;
 }
 
+/** What the board needs to know of the stored images: whether a file is there. */
+export interface ImageLookup {
+  has(hash: string): boolean;
+}
+
 /** Who proved, in the request being answered, that they hold the key of a note. It lives for the duration of that call. */
 interface Proof {
   session: string;
@@ -34,12 +39,23 @@ export class NoteBoard {
   private readonly storage: Storage | undefined;
   private readonly context: NoteContext;
   private readonly link: NoteLink;
+  private readonly images: ImageLookup | undefined;
   private spotlighted: Spotlight | null = null;
 
-  constructor(storage: Storage | undefined, context: NoteContext, link: NoteLink) {
+  constructor(storage: Storage | undefined, context: NoteContext, link: NoteLink, images?: ImageLookup) {
     this.storage = storage;
     this.context = context;
     this.link = link;
+    this.images = images;
+  }
+
+  /** The reason why a document may not be saved because of its images, or nothing. Every image must be in the store, and a board holds only so many. `own` is the note being edited, whose image does not count twice. */
+  private imageProblem(storage: Storage, retroId: string, content: unknown, own?: string): NoteRefusal | undefined {
+    const hashes = imageHashes(content);
+    if (hashes.length === 0) return undefined;
+    if (!this.images || !hashes.every((hash) => this.images!.has(hash))) return 'imageMissing';
+    const others = storage.notes.list(retroId).filter((note) => note.id !== own && imageHashes(note.content).length > 0).length;
+    return others >= IMAGES_PER_BOARD ? 'limitImages' : undefined;
   }
 
   /** Tells one client the notes that it may read now. The keys that it holds are how an author reads their own text during private writing. */
@@ -73,6 +89,8 @@ export class NoteBoard {
     if (storage.notes.find(id)) return this.refused(session, 'create', 'invalid', id);
     if (storage.notes.count(retroId) >= NOTES_PER_BOARD) return this.refused(session, 'create', 'limitBoard', id);
     if (storage.notes.count(retroId, region) >= NOTES_PER_REGION) return this.refused(session, 'create', 'limitRegion', id);
+    const imageProblem = this.imageProblem(storage, retroId, content);
+    if (imageProblem) return this.refused(session, 'create', imageProblem, id);
     const spot = findClearSpot({ x, y }, storage.notes.list(retroId).filter((note) => note.region === region));
     if (!spot) return this.refused(session, 'create', 'noSpace', id);
     return this.attempt(session, 'create', id, () => {
@@ -120,6 +138,8 @@ export class NoteBoard {
     if (!note) return void this.refuse(session, 'edit', 'absent', id);
     const proof = this.proof(session, note, key);
     if (!proof && !this.link.isFacilitator(session)) return void this.refuse(session, 'edit', 'foreign', id);
+    const imageProblem = this.imageProblem(storage, retroId, content, id);
+    if (imageProblem) return void this.refuse(session, 'edit', imageProblem, id);
     this.attempt(session, 'edit', id, () => {
       storage.notes.setContent(id, content);
       const changed = storage.notes.find(id)!;

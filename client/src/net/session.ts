@@ -51,6 +51,7 @@ export class OfficeSession {
     for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer'] satisfies (keyof ServerMessages)[]) room.onMessage(type, () => {});
     room.onMessage('clock', ({ now }: ServerMessages['clock']) => this.measureClock(now));
     room.onMessage('notes', (update: ServerMessages['notes']) => this.notes.applyNotes(update));
+    room.onMessage('imageTicket', ({ ticket }: ServerMessages['imageTicket']) => this.notes.applyTicket(ticket));
     room.onMessage('spotlight', (spotlight: ServerMessages['spotlight']) => this.notes.applySpotlight(spotlight));
     room.onMessage('noteAnswer', (answer: ServerMessages['noteAnswer']) => this.notes.applyAnswer(answer));
     room.onMessage('marks', (update: MarksUpdate) => {

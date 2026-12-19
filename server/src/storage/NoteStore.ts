@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { Region } from '@retroquack/shared';
+import { imageHashes, type Region } from '@retroquack/shared';
 import type { Json } from './Storage.ts';
 
 /** A note as it is stored. It holds the hash of its ownership key and nothing that names a person or a connection. */
@@ -43,6 +43,8 @@ export interface NoteStore {
   /** How many notes a retro has, in all its regions or in one. */
   count(retroId: string, region?: Region): number;
   setContent(id: string, content: Json): void;
+  /** The hash of every image that a note of any retro shows. */
+  imageHashes(): Set<string>;
   /** Moves notes and sets their stacks, all or none. */
   place(placements: readonly NotePlacement[]): void;
   remove(id: string): void;
@@ -108,6 +110,12 @@ export class SqliteNoteStore implements NoteStore {
 
   setContent(id: string, content: Json): void {
     this.requireOne(this.db.prepare(`UPDATE note SET content = ?, updated_at = ${NOW} WHERE id = ?`).run(JSON.stringify(content), id).changes, id);
+  }
+
+  imageHashes(): Set<string> {
+    // Only the notes whose JSON mentions an image are read. A word in the text matches too, and is parsed for nothing, which costs little.
+    const rows = this.db.prepare(`SELECT content FROM note WHERE content LIKE '%image%'`).all() as unknown as { content: string }[];
+    return new Set(rows.flatMap((row) => imageHashes(JSON.parse(row.content))));
   }
 
   place(placements: readonly NotePlacement[]): void {

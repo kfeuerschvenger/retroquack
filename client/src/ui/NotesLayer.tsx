@@ -150,7 +150,7 @@ export function NotesLayer({ region, phase, notes, book, facilitating, spotlight
         </div>
       )}
 
-      {dialog && dialog.mode !== 'delete' && <NoteDialog mode={dialog.mode} initial={target?.content ?? null} onSave={write} onClose={() => setDialog(null)} />}
+      {dialog && dialog.mode !== 'delete' && <NoteDialog mode={dialog.mode} initial={target?.content ?? null} onSave={write} ticket={() => book.imageTicket()} onClose={() => setDialog(null)} />}
       <AlertDialog.Root open={dialog?.mode === 'delete'} onOpenChange={(next) => !next && setDialog(null)}>
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="fixed inset-0 bg-[#271920]/45" />
