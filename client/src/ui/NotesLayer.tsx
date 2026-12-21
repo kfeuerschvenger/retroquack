@@ -1,8 +1,8 @@
 import { FIELD, findClearSpot, NOTE_SIZE, notesRevealed, regionAccess, reviewingActions, TIDY_GAP, tidyCell, type Phase, type Region, type RichDocument } from '@retroquack/shared';
-import { AlertDialog } from 'radix-ui';
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { NoteBook, NoteItem } from '../net/NoteBook.ts';
 import { ActionOwnerDialog } from './ActionOwnerDialog.tsx';
+import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { es } from './es.ts';
 import { NoteCard } from './NoteCard.tsx';
 import { NoteDialog } from './NoteDialog.tsx';
@@ -196,30 +196,16 @@ export function NotesLayer({ region, phase, notes, book, facilitating, spotlight
 
       {dialog?.mode === 'owner' && target && <ActionOwnerDialog initial={target.owner} onSave={(owner) => book.setOwner(target.id, owner)} onClose={() => setDialog(null)} />}
       {dialog && dialog.mode !== 'delete' && dialog.mode !== 'owner' && <NoteDialog mode={dialog.mode} initial={target?.content ?? null} onSave={write} ticket={() => book.imageTicket()} onClose={() => setDialog(null)} />}
-      <AlertDialog.Root open={dialog?.mode === 'delete'} onOpenChange={(next) => !next && setDialog(null)}>
-        <AlertDialog.Portal>
-          <AlertDialog.Overlay className="fixed inset-0 bg-[#271920]/45" />
-          <AlertDialog.Content className="small-card">
-            <div className="flex flex-col gap-3">
-              <AlertDialog.Title className="font-display text-2xl font-bold">{es.notes.confirmDelete.title}</AlertDialog.Title>
-              <AlertDialog.Description className="text-[#4b556b]">{es.notes.confirmDelete.description}</AlertDialog.Description>
-              <div className="flex justify-end gap-3">
-                <AlertDialog.Cancel className="small-button">{es.notes.confirmDelete.cancel}</AlertDialog.Cancel>
-                <AlertDialog.Action
-                  className="small-button danger-button"
-                  onClick={() => {
-                    if (dialog?.mode === 'delete') void book.remove(dialog.id);
-                    setDialog(null);
-                    setSelectedId(null);
-                  }}
-                >
-                  {es.notes.confirmDelete.confirm}
-                </AlertDialog.Action>
-              </div>
-            </div>
-          </AlertDialog.Content>
-        </AlertDialog.Portal>
-      </AlertDialog.Root>
+      <ConfirmDialog
+        open={dialog?.mode === 'delete'}
+        copy={es.notes.confirmDelete}
+        onConfirm={() => {
+          if (dialog?.mode === 'delete') void book.remove(dialog.id);
+          setDialog(null);
+          setSelectedId(null);
+        }}
+        onCancel={() => setDialog(null)}
+      />
     </div>
   );
 }

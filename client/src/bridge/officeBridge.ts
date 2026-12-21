@@ -1,3 +1,5 @@
+import { OBJECT_IDS, type ActionId, type ObjectId, type WindowId } from '../objects/registry.ts';
+
 /** A rectangle in CSS pixels, relative to the browser window. */
 export interface ScreenRect {
   x: number;
@@ -6,9 +8,7 @@ export interface ScreenRect {
   height: number;
 }
 
-/** The objects of the office that open a window. */
-export const OBJECT_IDS = ['board', 'cabinet', 'wardrobe', 'news', 'feedback'] as const;
-export type ObjectId = (typeof OBJECT_IDS)[number];
+export { OBJECT_IDS, type ObjectId, type WindowId };
 
 /** The object that can be used right now, with the Enter key or only with the pointer. */
 export interface Highlight {
@@ -31,10 +31,12 @@ export interface OfficeState {
 
 /** Messages that happen once, with their payload. */
 interface OfficeEvents {
-  /** Someone asked to open an object, from the office or from the interface. */
-  open: ObjectId;
+  /** Someone asked to open the window of an object, from the office or from the interface. */
+  open: WindowId;
+  /** Someone used an object that does not open a window, and its action is to run. */
+  act: ActionId;
   /** The window of an object is back inside it, so the object can close. */
-  filed: ObjectId;
+  filed: WindowId;
   /** The keyboard focus entered the button of an object, or left it. */
   focusObject: ObjectId | null;
   /** The interface asks this person's character to walk to a place of the floor. */
@@ -54,12 +56,26 @@ export class OfficeBridge {
   private readonly layoutListeners = new Set<() => void>();
   private readonly eventListeners = new Map<keyof OfficeEvents, Set<Listener<never>>>();
 
+  /** How many things hold the input at the moment, such as a window and a dialog that are open together. */
+  private holds = 0;
+
   get inputLocked(): boolean {
-    return this.locked;
+    return this.locked || this.holds > 0;
   }
 
   lockInput(locked: boolean): void {
     this.locked = locked;
+  }
+
+  /** Keeps the office from moving until the returned function is called. Each holder releases its own hold, so one that lets go never frees what another still holds. */
+  holdInput(): () => void {
+    this.holds += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.holds -= 1;
+    };
   }
 
   getState = (): OfficeState => this.state;

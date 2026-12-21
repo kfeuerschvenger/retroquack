@@ -1,5 +1,6 @@
 import { documentText, imageHashes, type NoteAction, type NoteAnswer, type NoteRefusal, type NotesUpdate, type NoteView, type Region, type ReviewStatus, type RichDocument, type Spotlight } from '@retroquack/shared';
 import { newNoteId, newOwnerKey, recallNoteKeys, rememberNoteKey, forgetNoteKey, type NoteKeys } from './noteKeys.ts';
+import { request } from './request.ts';
 import type { Send } from './send.ts';
 
 /** A note as the interface draws it. It has no author, because nothing that reaches the browser names one. */
@@ -52,7 +53,6 @@ function imageLabel(content: RichDocument): string {
 }
 
 const NO_NOTES: NoteState = { notes: [], spotlight: null, problem: null };
-const ANSWER_TIMEOUT_MS = 10_000;
 
 /**
  * The notes that this browser holds: what the server sent, with the keys that this browser keeps for its own. It is the other end of the note messages, and it applies them the same way that the server's tests do.
@@ -124,17 +124,17 @@ export class NoteBook {
   /** The ticket that lets this connection send images, asked for when the first one is sent and kept for as long as the connection lasts. */
   imageTicket(): Promise<string> {
     if (this.ticket) return Promise.resolve(this.ticket);
-    this.ticketRequest ??= new Promise<string>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.ticketRequest = null;
-        this.ticketWaiter = null;
-        reject(new Error('The server did not send a ticket'));
-      }, ANSWER_TIMEOUT_MS);
-      this.ticketWaiter = (ticket) => {
-        clearTimeout(timer);
-        resolve(ticket);
-      };
-      this.send('requestImageTicket', {});
+    this.ticketRequest ??= request<string | null>({
+      listen: (settle) => {
+        this.ticketWaiter = settle;
+        return () => (this.ticketWaiter = null);
+      },
+      send: () => this.send('requestImageTicket', {}),
+      silence: () => null,
+    }).then((ticket) => {
+      if (ticket !== null) return ticket;
+      this.ticketRequest = null;
+      throw new Error('The server did not send a ticket');
     });
     return this.ticketRequest;
   }
@@ -253,20 +253,18 @@ export class NoteBook {
 
   /** Sends a request and waits for its answer. Without one in time, the answer is that the server is not available. */
   private ask(action: NoteAction, id: string, send: () => void): Promise<NoteAnswer> {
-    return new Promise((resolve) => {
-      const key = this.waitKey(action, id);
-      const finish = (answer: NoteAnswer) => {
-        clearTimeout(timer);
-        this.waiting.delete(key);
-        resolve(answer);
-      };
-      const timer = setTimeout(() => {
+    const key = this.waitKey(action, id);
+    return request<NoteAnswer>({
+      listen: (settle) => {
+        this.waiting.set(key, settle);
+        return () => this.waiting.delete(key);
+      },
+      send,
+      silence: () => {
         const silence: NoteAnswer = { action, id, ok: false, reason: 'unavailable' };
         this.timedOut.add(silence);
-        finish(silence);
-      }, ANSWER_TIMEOUT_MS);
-      this.waiting.set(key, finish);
-      send();
+        return silence;
+      },
     });
   }
 

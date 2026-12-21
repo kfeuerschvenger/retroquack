@@ -1,8 +1,9 @@
-import { REFUSAL, type FacilitatorAnswer } from '@retroquack/shared';
+import type { FacilitatorAnswer } from '@retroquack/shared';
 import { Dialog } from 'radix-ui';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Roster } from '../net/useRoster.ts';
 import { es } from './es.ts';
+import { useRequest } from './useRequest.ts';
 
 interface Props {
   roster: Roster;
@@ -13,26 +14,6 @@ interface Props {
   onDrop: () => Promise<FacilitatorAnswer>;
   /** Runs when a dialog opens or closes, so that the keys typed in it do not move the character. */
   onBusy: (busy: boolean) => void;
-}
-
-type Problem = keyof typeof es.facilitator.problems;
-
-function problemOf(answer: FacilitatorAnswer): Problem | null {
-  if (answer.ok) return null;
-  switch (answer.code) {
-    case REFUSAL.wrongKey:
-      return 'wrongKey';
-    case REFUSAL.tooManyAttempts:
-      return 'tooManyAttempts';
-    case REFUSAL.taken:
-      return 'taken';
-    case REFUSAL.absent:
-      return 'absent';
-    case REFUSAL.notFacilitator:
-      return 'notFacilitator';
-    default:
-      return 'unavailable';
-  }
 }
 
 /** The role of facilitator: a discreet button to take it, a mark of who holds it, and for the holder a way to pass it on or drop it. */
@@ -82,19 +63,13 @@ export function FacilitatorControl({ roster, myId, onClaim, onHandOver, onDrop, 
 
 function ClaimForm({ onClaim, onDone }: { onClaim: Props['onClaim']; onDone: () => void }) {
   const [key, setKey] = useState('');
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [checking, setChecking] = useState(false);
+  const { run, pending: checking, message, fail } = useRequest(es.facilitator.problems);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (checking) return;
-    if (!key.trim()) return setProblem('noKey');
-    setProblem(null);
-    setChecking(true);
-    const answer = await onClaim(key.trim());
-    setChecking(false);
-    if (answer.ok) onDone();
-    else setProblem(problemOf(answer));
+    if (!key.trim()) return fail('noKey');
+    if (await run(() => onClaim(key.trim()))) onDone();
   };
 
   return (
@@ -108,7 +83,7 @@ function ClaimForm({ onClaim, onDone }: { onClaim: Props['onClaim']; onDone: () 
         <input type="password" value={key} autoComplete="off" autoFocus onChange={(event) => setKey(event.target.value)} />
       </label>
       <p role="alert" className="problem empty:hidden">
-        {problem && es.facilitator.problems[problem]}
+        {message}
       </p>
       <div className="flex justify-end gap-3">
         <Dialog.Close type="button" className="small-button">
@@ -123,13 +98,11 @@ function ClaimForm({ onClaim, onDone }: { onClaim: Props['onClaim']; onDone: () 
 }
 
 function ManagePanel({ roster, myId, onHandOver, onDrop, onDone }: Pick<Props, 'roster' | 'myId' | 'onHandOver' | 'onDrop'> & { onDone: () => void }) {
-  const [problem, setProblem] = useState<Problem | null>(null);
+  const { run: request, message } = useRequest(es.facilitator.problems);
   const others = roster.people.filter((person) => person.id !== myId && person.online);
 
-  const run = async (request: Promise<FacilitatorAnswer>) => {
-    const answer = await request;
-    if (answer.ok) onDone();
-    else setProblem(problemOf(answer));
+  const run = async (answer: () => Promise<FacilitatorAnswer>) => {
+    if (await request(answer)) onDone();
   };
 
   return (
@@ -148,7 +121,7 @@ function ManagePanel({ roster, myId, onHandOver, onDrop, onDone }: Pick<Props, '
           <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto">
             {others.map((person) => (
               <li key={person.id}>
-                <button type="button" className="person-button" onClick={() => void run(onHandOver(person.id))}>
+                <button type="button" className="person-button" onClick={() => void run(() => onHandOver(person.id))}>
                   {person.name}
                 </button>
               </li>
@@ -157,13 +130,13 @@ function ManagePanel({ roster, myId, onHandOver, onDrop, onDone }: Pick<Props, '
         )}
       </section>
       <p role="alert" className="problem empty:hidden">
-        {problem && es.facilitator.problems[problem]}
+        {message}
       </p>
       <div className="flex justify-end gap-3">
         <Dialog.Close type="button" className="small-button">
           {es.facilitator.close}
         </Dialog.Close>
-        <button type="button" className="small-button" onClick={() => void run(onDrop())}>
+        <button type="button" className="small-button" onClick={() => void run(onDrop)}>
           {es.facilitator.drop}
         </button>
       </div>

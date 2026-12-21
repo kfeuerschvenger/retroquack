@@ -1,6 +1,6 @@
-import { REFUSAL, REGIONS, type Region, type RetroAnswer } from '@retroquack/shared';
+import { REGIONS, type Region, type RetroAnswer } from '@retroquack/shared';
 import { Dialog } from 'radix-ui';
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { ScreenRect } from '../bridge/officeBridge.ts';
 import type { RetroView } from '../net/useRetro.ts';
 import { BoardRegion } from './BoardRegion.tsx';
@@ -8,6 +8,7 @@ import { CloseTab } from './CloseTab.tsx';
 import { es } from './es.ts';
 import { OfficeWindow } from './OfficeWindow.tsx';
 import { RichText } from './RichText.tsx';
+import { useRequest } from './useRequest.ts';
 import { useViewportHeight } from './useViewportHeight.ts';
 
 const MAX_WIDTH = 1180;
@@ -21,13 +22,6 @@ const SHORT_TOP_SPACE = 64;
 
 /** The room above the board for the window of the screen that this is. */
 const topSpaceFor = (height: number) => (height <= SHORT_WINDOW ? SHORT_TOP_SPACE : TOP_SPACE);
-
-/** What to tell the facilitator about a refused request. Any other refusal is something that they cannot act on. */
-function problemOf(code: number): keyof typeof es.board.problems {
-  if (code === REFUSAL.notFacilitator) return 'notFacilitator';
-  if (code === REFUSAL.absent) return 'absent';
-  return 'unavailable';
-}
 
 interface Props {
   open: boolean;
@@ -50,18 +44,11 @@ interface Props {
 /** The retro board, as a large window that comes out of the board on the wall. The office stays visible around its edge. */
 export function BoardWindow({ open, board, retro, facilitating, onExpand, renderNotes, hint, overlay, onClose, onFiled }: Props) {
   const viewportHeight = useViewportHeight();
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<keyof typeof es.board.problems | null>(null);
+  const { run, pending: busy, message } = useRequest(es.board.problems);
   const { phase, expanded } = retro;
   const hasRetro = phase !== null;
 
-  const toggle = async (region: Region) => {
-    setBusy(true);
-    setProblem(null);
-    const answer = await onExpand(expanded === region ? null : region);
-    setBusy(false);
-    if (!answer.ok) setProblem(problemOf(answer.code));
-  };
+  const toggle = (region: Region) => run(() => onExpand(expanded === region ? null : region));
 
   const shown = expanded ? [expanded] : REGIONS;
   return (
@@ -97,9 +84,9 @@ export function BoardWindow({ open, board, retro, facilitating, onExpand, render
                 </div>
               ))}
             </div>
-            {problem && (
+            {message && (
               <p role="alert" className="problem board-problem">
-                {es.board.problems[problem]}
+                {message}
               </p>
             )}
           </>

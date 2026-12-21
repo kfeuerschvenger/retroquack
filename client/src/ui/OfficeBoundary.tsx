@@ -5,6 +5,12 @@ interface Props {
   children: ReactNode;
   /** Runs to reload the page. A test replaces it. */
   reload?: () => void;
+  /** What to say when it fails. It says that the office failed when it is left out. */
+  message?: string;
+  /** The class of the notice. The default covers the whole page, which is right for the office and wrong for a window. */
+  className?: string;
+  /** Runs once when it catches a failure, so that whoever mounted it can let go of what the failed part held. */
+  onError?: () => void;
 }
 
 /**
@@ -19,14 +25,15 @@ export class OfficeBoundary extends Component<Props, { failed: boolean }> {
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error('The office could not load', error, info.componentStack);
+    this.props.onError?.();
   }
 
   render(): ReactNode {
     if (!this.state.failed) return this.props.children;
     const reload = this.props.reload ?? (() => window.location.reload());
     return (
-      <div role="alert" className="office-failed">
-        <p>{es.office.failed}</p>
+      <div role="alert" className={this.props.className ?? 'office-failed'}>
+        <p>{this.props.message ?? es.office.failed}</p>
         <button type="button" className="small-button" onClick={reload}>
           {es.office.reload}
         </button>

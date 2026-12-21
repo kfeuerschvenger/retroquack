@@ -1,11 +1,12 @@
 import {
-  BOARD, BOARD_SPOT, CABINET, CABINET_SPOT, CHAIR, DAYLIGHT, EMOTES, facing, FEEDBACK, FEEDBACK_SPOT, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, NEWS, NEWS_SPOT, OBSTACLES, PROPS, readVote, RUG, TILE, voteZones, WALL_HEIGHT, WALL_PROPS, WARDROBE, WARDROBE_SPOT, WORLD, frameSeconds, reportRoute, walkKeys, walkPath,
+  CHAIR, DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, PLACES, PROPS, readVote, RUG, TILE, voteZones, WALL_HEIGHT, WALL_PROPS, WORLD, frameSeconds, reportRoute, walkKeys, walkPath,
   type Point, type VoteZone,
 } from '@retroquack/shared';
 import Phaser from 'phaser';
 import { assetUrl } from '../assetUrl.ts';
-import type { Highlight, ObjectId, OfficeBridge, ScreenRect } from '../bridge/officeBridge.ts';
+import type { Highlight, OfficeBridge, ScreenRect } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
+import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, runAction, triggerObject, type ObjectId } from '../objects/registry.ts';
 import { Avatar } from './Avatar.ts';
 import { cameraZoom, standingOffset } from './camera.ts';
 import { Duck } from './Duck.ts';
@@ -15,9 +16,11 @@ import { Track } from './Track.ts';
 
 const SHADOW_DEPTH = 1;
 const OFFICE_SPRITES = [
-  'floor-1', 'floor-2', 'floor-3', 'floor-4', 'wall', 'window', 'board-closed', 'board-open', 'desk', 'computer', 'mug', 'papers',
-  'chair-seat', 'chair-back', 'plant', 'cabinet-closed', 'cabinet-open', 'wardrobe-closed', 'wardrobe-open', 'news-closed', 'news-open', 'feedback-closed', 'feedback-open', 'rug', 'clock',
+  'floor-1', 'floor-2', 'floor-3', 'floor-4', 'wall', 'window', 'desk', 'computer', 'mug', 'papers',
+  'chair-seat', 'chair-back', 'plant', 'rug', 'clock',
   'poster', 'bin', 'cooler', 'sofa', 'low-table', 'bookshelf', 'coffee-counter', 'meeting-table', 'arrow',
+  // The pictures of the objects that people use are the ones that their declarations name.
+  ...OBJECT_SPRITES,
   ...EMOTES.map((emote) => `emote-${emote}`),
 ];
 
@@ -114,16 +117,16 @@ export class OfficeScene extends Phaser.Scene {
       if (prop.shadow) this.addShadow(prop, prop.shadow);
       this.add.image(prop.x, prop.y, prop.sprite).setOrigin(0.5, 1).setDepth(prop.y + (prop.lift ?? 0));
     }
-    const opener = (id: ObjectId) => () => {
-      if (!this.bridge.inputLocked) this.bridge.emit('open', id);
-    };
-    this.furniture = [
-      new Furniture(this, { id: 'board', at: BOARD, spot: BOARD_SPOT, lift: 0, arrow: 'below', onUse: opener('board') }),
-      new Furniture(this, { id: 'cabinet', at: CABINET, spot: CABINET_SPOT, onUse: opener('cabinet') }),
-      new Furniture(this, { id: 'wardrobe', at: WARDROBE, spot: WARDROBE_SPOT, onUse: opener('wardrobe') }),
-      new Furniture(this, { id: 'news', at: NEWS, spot: NEWS_SPOT, lift: 50, onUse: opener('news') }),
-      new Furniture(this, { id: 'feedback', at: FEEDBACK, spot: FEEDBACK_SPOT, onUse: opener('feedback') }),
-    ];
+    this.furniture = OBJECT_IDS.map((id) => {
+      const { sprites, lift, arrow } = declarationOf(id);
+      const { at, spot } = PLACES[id];
+      return new Furniture(this, {
+        id, at, spot, sprites, lift, arrow,
+        onUse: () => {
+          if (!this.bridge.inputLocked) triggerObject(this.bridge, id);
+        },
+      });
+    });
     this.zoneLayer = this.add.graphics().setDepth(ZONE_DEPTH);
     this.addShadow(CHAIR, 32);
     this.add.image(CHAIR.x, CHAIR.y, 'chair-seat').setOrigin(0.5, 1).setDepth(CHAIR.y - 2);
@@ -172,7 +175,7 @@ export class OfficeScene extends Phaser.Scene {
       // A focused control handles its own Enter key, and answering here as well would reopen a window that it has just closed.
       if (event.target !== document.body || this.bridge.inputLocked) return;
       const near = this.nearFurniture();
-      if (near) this.bridge.emit('open', near.id);
+      if (near) triggerObject(this.bridge, near.id);
     };
     keyboard.on('keydown-ENTER', use);
     keyboard.on('keydown-E', use);
@@ -198,6 +201,11 @@ export class OfficeScene extends Phaser.Scene {
       this.bridge.on('open', (id) => {
         find(id).open();
         this.walkTo(find(id).spot);
+      }),
+      // An object without a window does its own thing where it stands. It counts as used, so that it stops asking for attention.
+      this.bridge.on('act', (id) => {
+        find(id).open();
+        runAction(id, { session: this.session, bridge: this.bridge });
       }),
       this.bridge.on('filed', (id) => find(id).close()),
       this.bridge.on('walkTo', (point) => {
@@ -334,8 +342,17 @@ export class OfficeScene extends Phaser.Scene {
     }
     const wave = this.reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.time.now / 260);
     const { newsUnseen } = this.bridge.getState();
-    // The suggestion box never asks for attention: it is there for whoever wants it.
-    for (const item of this.furniture) item.update(highlight?.id === item.id, wave, item.id === 'news' ? newsUnseen : !item.wasUsed);
+    const pending = (item: Furniture): boolean => {
+      switch (declarationOf(item.id).attention) {
+        case 'untilUsed':
+          return !item.wasUsed;
+        case 'newsUnseen':
+          return newsUnseen;
+        case 'never':
+          return false;
+      }
+    };
+    for (const item of this.furniture) item.update(highlight?.id === item.id, wave, pending(item));
     this.bridge.update({ highlight });
   }
 

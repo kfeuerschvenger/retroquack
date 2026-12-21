@@ -13,24 +13,31 @@ export interface Prop extends Point {
   shadow?: number;
 }
 
-export const CABINET: Point = { x: 580, y: 128 };
-/** Where a character stands to use the cabinet. */
-export const CABINET_SPOT: Point = { x: 580, y: 146 };
+/** Where an object that people use stands in the office. */
+export interface Place {
+  /** Where it stands. `x` is its centre and `y` the line where it touches the floor. */
+  at: Point;
+  /** Where a character stands to use it. */
+  spot: Point;
+  /** The floor that it takes, when it stands on the floor and is not a part of a piece of furniture that already has an obstacle. */
+  obstacle?: Obstacle;
+}
 
-export const WARDROBE: Point = { x: 224, y: 128 };
-export const WARDROBE_SPOT: Point = { x: 224, y: 146 };
+/**
+ * Every object that people use: where it is, where to stand to use it, and what it takes of the floor. It is the one place that the layout, the path finding and the interface read, so an object that is added here is on the floor, walkable around and reachable.
+ */
+export const PLACES = {
+  /** The retro board hangs on the wall, and a character stands on the floor below it. */
+  board: { at: { x: 420, y: 80 }, spot: { x: 420, y: 130 } },
+  cabinet: { at: { x: 580, y: 128 }, spot: { x: 580, y: 146 }, obstacle: { x: 558, y: 100, width: 44, height: 28 } },
+  wardrobe: { at: { x: 224, y: 128 }, spot: { x: 224, y: 146 }, obstacle: { x: 202, y: 104, width: 44, height: 24 } },
+  /** The news notebook lies on the table of the meeting room, which has its own obstacle. */
+  news: { at: { x: 760, y: 342 }, spot: { x: 760, y: 396 } },
+  /** The suggestion box stands on the open floor at the right edge of the office, between the plant in the corner and the table of the news notebook. */
+  feedback: { at: { x: 900, y: 300 }, spot: { x: 900, y: 320 }, obstacle: { x: 890, y: 284, width: 20, height: 16 } },
+} as const satisfies Record<string, Place>;
 
-export const NEWS: Point = { x: 760, y: 342 };
-export const NEWS_SPOT: Point = { x: 760, y: 396 };
-
-/** The suggestion box stands on the open floor at the right edge of the office, between the plant in the corner and the table of the news notebook. */
-export const FEEDBACK: Point = { x: 900, y: 300 };
-export const FEEDBACK_SPOT: Point = { x: 900, y: 320 };
-
-/** The retro board hangs on the wall. */
-export const BOARD: Point = { x: 420, y: 80 };
-/** Where a character stands to use the board, on the floor below it. */
-export const BOARD_SPOT: Point = { x: 420, y: 130 };
+export type PlaceId = keyof typeof PLACES;
 
 export const WALL_PROPS: readonly Prop[] = [
   { sprite: 'window', x: 130, y: 74 },
@@ -74,13 +81,12 @@ export const PROPS: readonly Prop[] = [
 export const RUG: Point = { x: 450, y: 392 };
 export const CHAIR: Point = { x: 130, y: 190 };
 
-export const OBSTACLES: readonly Obstacle[] = [
+/** What the furniture takes of the floor, apart from the objects that people use, which bring their own through `PLACES`. */
+const FURNITURE: readonly Obstacle[] = [
   { x: 14, y: 116, width: 32, height: 18 },
   { x: 78, y: 110, width: 112, height: 44 },
   { x: 118, y: 168, width: 24, height: 20 },
-  { x: 202, y: 104, width: 44, height: 24 },
   { x: 260, y: 100, width: 64, height: 26 },
-  { x: 558, y: 100, width: 44, height: 28 },
   { x: 676, y: 100, width: 28, height: 26 },
   { x: 752, y: 100, width: 96, height: 38 },
   { x: 910, y: 116, width: 32, height: 18 },
@@ -89,11 +95,14 @@ export const OBSTACLES: readonly Obstacle[] = [
   { x: 94, y: 322, width: 112, height: 28 },
   { x: 94, y: 492, width: 112, height: 28 },
   { x: 676, y: 344, width: 168, height: 36 },
-  { x: 890, y: 284, width: 20, height: 16 },
   { x: 14, y: 606, width: 32, height: 16 },
   { x: 910, y: 606, width: 32, height: 16 },
   { x: 232, y: 502, width: 30, height: 14 },
 ];
+
+const OBJECT_OBSTACLES: readonly Obstacle[] = Object.values<Place>(PLACES).flatMap((place) => place.obstacle ?? []);
+
+export const OBSTACLES: readonly Obstacle[] = [...FURNITURE, ...OBJECT_OBSTACLES];
 
 export const FLOOR_BOUNDS: Bounds = { left: 14, top: 106, right: WORLD.width - 14, bottom: WORLD.height - 8 };
 
