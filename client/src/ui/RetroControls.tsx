@@ -1,6 +1,6 @@
 import {
-  documentText, hasVisibleText, neighbourPhase, REFUSAL, SPRINT_MAX, SUBTITLE_MAX_LENGTH, TIMER_ADD_PRESETS, TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, TIMER_PRESETS, TITLE_MAX_LENGTH,
-  type Phase, type RetroAnswer, type RichDocument,
+  documentText, hasVisibleText, neighbourPhase, REFUSAL, SPRINT_MAX, SUBTITLE_MAX_LENGTH, TIMER_ADD_PRESETS, TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, TIMER_PRESETS, TITLE_MAX_LENGTH, votingAllowed,
+  type Phase, type RetroAnswer, type RichDocument, type VoteStart,
 } from '@retroquack/shared';
 import type { Editor } from '@tiptap/react';
 import { AlertDialog, Dialog } from 'radix-ui';
@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'rea
 import type { RetroView } from '../net/useRetro.ts';
 import { es } from './es.ts';
 import { LazyRichEditor } from './LazyRichEditor.tsx';
+import { VoteForm, type VoteNote } from './VoteDialog.tsx';
 
 /** What the facilitator can ask of the retro. Each request answers with what the server said. */
 export interface RetroActions {
@@ -19,10 +20,13 @@ export interface RetroActions {
   onStartTimer: (minutes: number) => Promise<RetroAnswer>;
   onAddTime: (minutes: number) => Promise<RetroAnswer>;
   onStopTimer: () => Promise<RetroAnswer>;
+  onStartVote: (request: VoteStart) => Promise<RetroAnswer>;
 }
 
 interface Props extends RetroActions {
   retro: RetroView;
+  /** The notes that a vote may be about: the ones that this person can read. */
+  voteNotes?: readonly VoteNote[];
   /** Runs when a dialog opens or closes, so that the keys typed in it do not move the character. */
   onBusy: (busy: boolean) => void;
   /** Whether taking the role could not open a retro, which is worth saying until one is open. */
@@ -30,7 +34,7 @@ interface Props extends RetroActions {
 }
 
 type Problem = keyof typeof es.retro.problems;
-type Dialogue = 'edit' | 'timer' | 'close' | 'discard' | null;
+type Dialogue = 'edit' | 'timer' | 'close' | 'discard' | 'vote' | null;
 
 function problemOf(answer: RetroAnswer): Problem | null {
   if (answer.ok) return null;
@@ -49,7 +53,7 @@ function problemOf(answer: RetroAnswer): Problem | null {
 }
 
 /** The controls of the facilitator: open the next retro, edit it while it waits, move between phases, run the timer and close. */
-export function RetroControls({ retro, onBusy, openFailed = false, onCreate, onEdit, onDiscard, onMove, onClose, onStartTimer, onAddTime, onStopTimer }: Props) {
+export function RetroControls({ retro, voteNotes = [], onBusy, openFailed = false, onCreate, onEdit, onDiscard, onMove, onClose, onStartTimer, onAddTime, onStopTimer, onStartVote }: Props) {
   const [dialog, setDialog] = useState<Dialogue>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [pending, setPending] = useState(false);
@@ -109,6 +113,11 @@ export function RetroControls({ retro, onBusy, openFailed = false, onCreate, onE
               {es.retro.controls.close}
             </button>
           )}
+          {votingAllowed(phase) && retro.vote?.status !== 'open' && (
+            <button type="button" className="small-button" aria-haspopup="dialog" onClick={() => setDialog('vote')}>
+              {es.vote.start}
+            </button>
+          )}
           {phase === 'writing' &&
             (timerRunning ? (
               <>
@@ -154,6 +163,15 @@ export function RetroControls({ retro, onBusy, openFailed = false, onCreate, onE
           <Dialog.Overlay className="fixed inset-0 bg-[#271920]/45" />
           <Dialog.Content className="small-card" aria-describedby="timer-description">
             <TimerForm onStart={onStartTimer} onDone={() => setDialog(null)} />
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <Dialog.Root open={dialog === 'vote'} onOpenChange={(open) => !open && setDialog(null)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 bg-[#271920]/45" />
+          <Dialog.Content className="small-card create-card" aria-describedby="vote-description">
+            <VoteForm notes={voteNotes} onStart={onStartVote} onDone={() => setDialog(null)} />
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>

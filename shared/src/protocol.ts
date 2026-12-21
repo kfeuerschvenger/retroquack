@@ -3,6 +3,7 @@ import { lookSchema } from './look.ts';
 import { noteMessages, type NoteAnswer, type NotesUpdate, type Spotlight } from './notes.ts';
 import { extraMinutesSchema, markSchema, minutesSchema, phaseSchema, regionSchema, sprintSchema } from './retro.ts';
 import { subtitleDocumentSchema, titleDocumentSchema } from './richText.ts';
+import { voteMessages, type VoteAnswer } from './vote.ts';
 
 export const ROOM_NAME = 'office';
 export const MAX_PEOPLE = 25;
@@ -75,6 +76,7 @@ export const clientMessages = {
   /** Asks for the ticket that lets this connection send images over HTTP. */
   requestImageTicket: z.strictObject({}),
   ...noteMessages,
+  ...voteMessages,
 };
 
 export type FacilitatorAction = 'claim' | 'handOver' | 'drop';
@@ -82,7 +84,7 @@ export type FacilitatorAction = 'claim' | 'handOver' | 'drop';
 /** What the server tells the person who asked for something about the role. A refusal carries the code of REFUSAL. */
 export type FacilitatorAnswer = { action: FacilitatorAction; ok: true; /** The role was taken, but the retro that goes with it could not be opened. */ retroFailed?: true } | { action: FacilitatorAction; ok: false; code: number };
 
-export type RetroAction = 'create' | 'edit' | 'discard' | 'move' | 'close' | 'timer' | 'expand';
+export type RetroAction = 'create' | 'edit' | 'discard' | 'move' | 'close' | 'timer' | 'expand' | 'vote';
 
 /** What the server tells the facilitator about a request on the retro. A refusal carries the code of REFUSAL. */
 export type RetroAnswer = { action: RetroAction; ok: true } | { action: RetroAction; ok: false; code: number };
@@ -106,6 +108,8 @@ export interface ServerMessages {
   spotlight: Spotlight | null;
   /** Only to the person who asked, and for a move, an unstack, a tidy up or a spotlight only when it was refused. */
   noteAnswer: NoteAnswer;
+  /** Only to the person who answered an anonymous vote, and again when their connection comes back. It says that the answer counted, never which one it was. */
+  voteAnswer: VoteAnswer;
 }
 
 /** What the server says about the marks of private writing to one person. `ready` and `more` hold session ids, and only the facilitator receives them. */

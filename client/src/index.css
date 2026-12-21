@@ -1158,6 +1158,255 @@ body {
     border: 2px solid var(--ink);
   }
 
+  /* The vote on show. Over the office it hangs at the top right under the facilitator button, away from the zones on the floor. Inside the open board it sticks to the bottom of the frame. */
+  .vote-panel {
+    @apply flex flex-col gap-2 overflow-y-auto p-3 text-sm;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  .vote-panel[data-placement='office'] {
+    @apply absolute top-14 right-3 z-20 w-[min(26rem,calc(100vw-1.5rem))];
+    max-height: calc(100dvh - 5rem);
+  }
+
+  /* Inside the open board it is the first thing in the frame, so that it never covers a region and the answers are in view without scrolling. */
+  .vote-panel[data-placement='board'] {
+    @apply shrink-0 self-stretch;
+    order: -1;
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+
+  .vote-question {
+    @apply font-display text-lg leading-tight font-bold;
+  }
+
+  .vote-subject {
+    @apply px-2 py-1 text-sm italic;
+    background: #fff09a;
+    border: 1px solid var(--ink);
+  }
+
+  /* Says who can see what before anybody answers. A public vote is warm, and an anonymous one is the green of the marks. */
+  .vote-notice {
+    @apply px-2 py-1.5 font-semibold;
+    border: 2px solid var(--ink);
+  }
+
+  .vote-notice[data-mode='zones'] {
+    background: #ffe98f;
+  }
+
+  .vote-notice[data-mode='anonymous'] {
+    background: #e8f1e4;
+    border-color: #2c5e3a;
+  }
+
+  .vote-swatch {
+    @apply inline-block size-4 shrink-0;
+    border: 2px solid var(--ink);
+  }
+
+  .vote-zones {
+    @apply flex flex-col gap-1.5;
+  }
+
+  /* The status of this person and, for the facilitator, the end button, in one row. */
+  .vote-footer {
+    @apply flex flex-wrap items-center justify-between gap-x-3 gap-y-1;
+  }
+
+  .vote-zone {
+    @apply flex items-center gap-2 px-2 py-0.5;
+    background: white;
+    border: 2px solid #cdd6e2;
+  }
+
+  .vote-zone[data-here] {
+    background: #fff09a;
+    border-color: var(--ink);
+  }
+
+  .vote-option {
+    @apply min-w-0 flex-1 font-semibold break-words;
+  }
+
+  .vote-count {
+    @apply shrink-0 text-xs;
+    color: #4b556b;
+  }
+
+  .vote-zone .small-button {
+    @apply px-2 py-1 text-xs;
+    background: var(--paper);
+  }
+
+  .vote-here,
+  .vote-progress,
+  .vote-voted {
+    @apply font-semibold;
+  }
+
+  .vote-progress,
+  .vote-results-note,
+  .vote-fineprint {
+    color: #4b556b;
+  }
+
+  .vote-fineprint {
+    @apply text-xs;
+  }
+
+  .vote-answers {
+    @apply grid gap-2;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  }
+
+  .vote-answer {
+    @apply flex cursor-pointer items-center justify-center gap-2 px-3 py-2 text-base font-semibold;
+    background: white;
+    border: 2px solid var(--ink);
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  .vote-answer:hover {
+    background: #fff09a;
+  }
+
+  .vote-answer:active {
+    translate: 0 3px;
+    box-shadow: none;
+  }
+
+  .vote-answer[aria-disabled='true'] {
+    @apply cursor-wait opacity-60;
+  }
+
+  .vote-actions {
+    @apply flex flex-wrap gap-2;
+  }
+
+  .vote-actions .small-button {
+    background: white;
+  }
+
+  .vote-actions .small-button:hover {
+    background: #fff09a;
+  }
+
+  .vote-results-title {
+    @apply font-display text-base font-semibold;
+  }
+
+  .vote-bars {
+    @apply mt-1 flex flex-col gap-1.5;
+  }
+
+  .vote-bar {
+    @apply flex flex-col gap-0.5;
+  }
+
+  .vote-bar[data-leading] .vote-bar-label {
+    @apply font-bold;
+  }
+
+  .vote-bar-track {
+    @apply block h-3 w-full;
+    background: #e8ecf2;
+    border: 2px solid var(--ink);
+  }
+
+  .vote-bar-fill {
+    @apply block h-full;
+  }
+
+  /* The names of the zones over the floor of the office. They follow the camera and never take a click. */
+  .zone-labels {
+    @apply pointer-events-none absolute inset-0 z-10 overflow-hidden;
+  }
+
+  .zone-label {
+    @apply absolute flex flex-col items-center gap-1 pt-1;
+  }
+
+  .zone-tag {
+    @apply flex max-w-full items-center gap-1.5 px-2 py-0.5 text-sm font-semibold;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 0 2px 0 var(--ink);
+  }
+
+  .zone-label[data-here] .zone-tag {
+    background: #fff09a;
+  }
+
+  .zone-name {
+    @apply truncate;
+  }
+
+  .zone-total {
+    @apply px-1.5 text-sm font-semibold;
+    font-family: var(--font-pixel);
+    color: var(--paper);
+    background: var(--ink);
+  }
+
+  .vote-fieldset {
+    @apply flex flex-col gap-1.5 px-3 pt-1 pb-2;
+    border: 2px solid #cdd6e2;
+  }
+
+  .vote-fieldset legend {
+    @apply px-1 text-sm font-semibold;
+  }
+
+  .vote-choice {
+    @apply flex cursor-pointer items-start gap-2;
+  }
+
+  .vote-choice input,
+  .vote-note-choice input {
+    @apply mt-1 size-4 shrink-0;
+    accent-color: var(--ink);
+  }
+
+  .vote-choice small {
+    @apply block text-sm;
+    color: #4b556b;
+  }
+
+  .vote-notes {
+    @apply flex max-h-40 flex-col gap-1 overflow-y-auto p-1;
+  }
+
+  .vote-note-choice {
+    @apply flex cursor-pointer items-start gap-2 px-2 py-1 text-sm;
+    background: white;
+    border: 1px solid #cdd6e2;
+  }
+
+  .vote-option-fields {
+    @apply flex flex-col gap-1.5;
+  }
+
+  .vote-option-field {
+    @apply flex items-center gap-2;
+  }
+
+  .vote-option-field input {
+    @apply min-w-0 flex-1;
+  }
+
+  /* What a vote on a note came to, stamped on the corner of the note. */
+  .note-tally {
+    @apply absolute right-1 bottom-1 px-1.5 py-0.5 text-xs font-bold;
+    font-family: system-ui, sans-serif;
+    color: var(--paper);
+    background: #9c2a35;
+    border: 2px solid var(--ink);
+  }
+
   /* The same wall and floor as the office, so that entering feels like opening a door. */
   .entry {
     @apply fixed inset-0 grid overflow-y-auto p-6;

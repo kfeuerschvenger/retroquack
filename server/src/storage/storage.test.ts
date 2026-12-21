@@ -139,6 +139,57 @@ describe('the storage', () => {
     storage.close();
   });
 
+  it('adds the vote table to a database from before voting, keeps its retros and notes, and stores counts only', () => {
+    const path = join(tempFolder(), 'before-votes.db');
+    const old = new DatabaseSync(path);
+    migrate(old, MIGRATIONS.slice(0, 4));
+    old.prepare("INSERT INTO retro (id, title, phase, sprint) VALUES ('kept', '\"Sprint 7\"', 'reveal', 7)").run();
+    old.close();
+
+    const storage = openStorage(path);
+    expect(storage.retros.open()).toMatchObject({ id: 'kept', phase: 'reveal', sprint: 7 });
+    expect(storage.votes.list('kept')).toEqual([]);
+    const saved = storage.votes.save({ id: 'v1', retroId: 'kept', question: '¿Seguimos?', mode: 'anonymous', options: ['Sí', 'No'], noteIds: [], totals: [5, 2], answered: 7, eligible: 9, createdAt: '2026-12-20T10:00:00.000Z' });
+    expect(saved).toMatchObject({ id: 'v1', mode: 'anonymous', options: ['Sí', 'No'], totals: [5, 2], answered: 7, eligible: 9, createdAt: '2026-12-20T10:00:00.000Z' });
+    expect(saved.endedAt).toMatch(/^\d{4}-\d\d-\d\dT/);
+    // An anonymous vote that too few people answered keeps how many did and no split.
+    const hidden = storage.votes.save({ id: 'v2', retroId: 'kept', question: '¿Y ahora?', mode: 'anonymous', options: ['Sí', 'No'], noteIds: [], totals: null, answered: 2, eligible: 9, createdAt: '2026-12-20T10:01:00.000Z' });
+    expect(hidden).toMatchObject({ totals: null, answered: 2 });
+    storage.close();
+
+    const db = new DatabaseSync(path);
+    expect(recorded(db)).toEqual(MIGRATIONS.map(({ version }) => version));
+    const columns = (db.prepare('PRAGMA table_info(vote)').all() as { name: string }[]).map(({ name }) => name);
+    expect(columns).toEqual(['id', 'retro_id', 'question', 'mode', 'options', 'note_ids', 'totals', 'answered', 'eligible', 'created_at', 'ended_at']);
+    db.close();
+  });
+
+  it('refuses a vote at the database itself when its mode is unknown, its retro is missing or its totals are not JSON', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA foreign_keys = ON');
+    migrate(db);
+    db.prepare("INSERT INTO retro (id, title) VALUES ('r', '\"a\"')").run();
+    const insert = (retro: string, mode: string, totals: string) =>
+      db.prepare("INSERT INTO vote (id, retro_id, question, mode, options, note_ids, totals, answered, eligible, created_at) VALUES (hex(randomblob(4)), ?, 'q', ?, '[]', '[]', ?, 0, 0, 'now')").run(retro, mode, totals);
+    expect(() => insert('r', 'zones', '[1,2]')).not.toThrow();
+    expect(() => insert('r', 'public', '[1,2]')).toThrow();
+    expect(() => insert('missing', 'zones', '[1,2]')).toThrow();
+    expect(() => insert('r', 'zones', 'nope')).toThrow();
+  });
+
+  it('discards a waiting retro that holds a question asked earlier, and keeps the votes of a closed one', () => {
+    const { retros, votes } = openStorage(':memory:');
+    const first = retros.create({ title: 'a' });
+    votes.save({ id: 'v1', retroId: first.id, question: 'q', mode: 'zones', options: ['Sí', 'No'], noteIds: [], totals: [1, 0], answered: 1, eligible: 1, createdAt: '2026-12-20T10:00:00.000Z' });
+    retros.discard(first.id);
+    expect(votes.list(first.id)).toEqual([]);
+    const second = retros.create({ title: 'b' });
+    votes.save({ id: 'v2', retroId: second.id, question: 'q', mode: 'zones', options: ['Sí', 'No'], noteIds: [], totals: [1, 0], answered: 1, eligible: 1, createdAt: '2026-12-20T10:00:00.000Z' });
+    retros.close(second.id);
+    expect(() => retros.discard(second.id)).toThrow(/closed/);
+    expect(votes.list(second.id).map(({ id }) => id)).toEqual(['v2']);
+  });
+
   it('refuses a title that is not JSON at the database itself', () => {
     const db = new DatabaseSync(':memory:');
     migrate(db);

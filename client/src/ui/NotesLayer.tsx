@@ -22,6 +22,8 @@ interface Props {
   spotlightId: string | null;
   /** The notes of the board are turning over from the duck to their text. It is decided for the whole board by `useRevealTurn`. */
   turning?: boolean;
+  /** What the vote on show came to for each note that it was about, by note id. */
+  tallies?: ReadonlyMap<string, string>;
   /** Runs when this person has written a note, which is when the hint about writing one is done. */
   onWritten: () => void;
 }
@@ -29,7 +31,7 @@ interface Props {
 type Dialogue = { mode: 'create' } | { mode: 'edit'; id: string } | { mode: 'delete'; id: string } | null;
 
 /** The notes of one region, placed freely on a field that scales to the room the region has. */
-export function NotesLayer({ region, phase, notes, book, facilitating, spotlightId, turning = false, onWritten }: Props) {
+export function NotesLayer({ region, phase, notes, book, facilitating, spotlightId, turning = false, tallies, onWritten }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(FALLBACK_SCALE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -101,6 +103,7 @@ export function NotesLayer({ region, phase, notes, book, facilitating, spotlight
             editable={canEdit(note) && !note.hidden}
             spotlit={note.id === spotlightId}
             turning={turning}
+            tally={tallies?.get(note.id)}
             onSelect={setSelectedId}
             onMove={(id, x, y) => book.move(id, x, y)}
             onStack={(id, onto) => book.stack(id, onto)}

@@ -20,6 +20,8 @@ export interface Highlight {
 export interface OfficeState {
   /** Where each object is on screen. It is empty until the office is ready. */
   objects: Partial<Record<ObjectId, ScreenRect>>;
+  /** Where the zones of a vote in zone mode are on screen, in the order of the options. Empty when no such vote is shown. */
+  zones: ScreenRect[];
   highlight: Highlight | null;
   /** Whether the player has moved at least once. */
   hasMoved: boolean;
@@ -35,6 +37,8 @@ interface OfficeEvents {
   filed: ObjectId;
   /** The keyboard focus entered the button of an object, or left it. */
   focusObject: ObjectId | null;
+  /** The interface asks this person's character to walk to a place of the floor. */
+  walkTo: { x: number; y: number };
 }
 
 type Listener<T> = (payload: T) => void;
@@ -45,7 +49,7 @@ type Listener<T> = (payload: T) => void;
 export class OfficeBridge {
   /** While true, the office ignores movement and clicks because a window is open. */
   private locked = false;
-  private state: OfficeState = { objects: {}, highlight: null, hasMoved: false, newsUnseen: false };
+  private state: OfficeState = { objects: {}, zones: [], highlight: null, hasMoved: false, newsUnseen: false };
   private readonly stateListeners = new Set<() => void>();
   private readonly eventListeners = new Map<keyof OfficeEvents, Set<Listener<never>>>();
 

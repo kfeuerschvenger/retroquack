@@ -1,5 +1,9 @@
 import { Client, type Room } from '@colyseus/sdk';
-import { OfficeRoomState, REFUSAL, ROOM_NAME, type Character, type Emote, type FacilitatorAnswer, type MarksUpdate, type Phase, type Point, type ReadyMark, type Region, type RetroAction, type RetroAnswer, type RichDocument, type ServerMessages } from '@retroquack/shared';
+import {
+  OfficeRoomState, REFUSAL, ROOM_NAME,
+  type Character, type Emote, type FacilitatorAnswer, type MarksUpdate, type Phase, type Point, type ReadyMark, type Region, type RetroAction, type RetroAnswer, type RichDocument, type ServerMessages, type VoteAnswer, type VoteStart,
+} from '@retroquack/shared';
+import { recallVoted, rememberVoted } from './ballot.ts';
 import { NoteBook } from './NoteBook.ts';
 
 /** Why someone could not enter, or had to leave. */
@@ -41,6 +45,9 @@ export class OfficeSession {
   marks: MarksUpdate = { mine: null };
   /** The notes of the open retro, with the keys that this browser holds for its own. */
   readonly notes = new NoteBook((type, payload) => this.room.send(type, payload));
+  /** The id of the last anonymous vote that this browser answered. It says that the answer counted and nothing about which one it was. */
+  private votedIn: string | null = recallVoted();
+  private readonly votedListeners = new Set<() => void>();
 
   constructor(room: OfficeRoom) {
     this.room = room;
@@ -49,6 +56,10 @@ export class OfficeSession {
     room.reconnection.minUptime = 0;
     // Messages can arrive while the office is still loading, and they mean nothing until it is there.
     for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer'] satisfies (keyof ServerMessages)[]) room.onMessage(type, () => {});
+    room.onMessage('voteAnswer', (answer: ServerMessages['voteAnswer']) => {
+      // An answer that counted, and one that was refused because this connection had already answered, both mean that the vote has this person's answer.
+      if (answer.id !== undefined && (answer.ok || answer.reason === 'already')) this.markVoted(answer.id);
+    });
     room.onMessage('clock', ({ now }: ServerMessages['clock']) => this.measureClock(now));
     room.onMessage('notes', (update: ServerMessages['notes']) => this.notes.applyNotes(update));
     room.onMessage('imageTicket', ({ ticket }: ServerMessages['imageTicket']) => this.notes.applyTicket(ticket));
@@ -186,6 +197,39 @@ export class OfficeSession {
     return this.askAboutRetro('expand', () => this.room.send('expandRegion', { region }));
   }
 
+  /** The facilitator opens a vote, ends the one that runs, or takes its results off the screen. */
+  startVote(request: VoteStart): Promise<RetroAnswer> {
+    return this.askAboutRetro('vote', () => this.room.send('startVote', request));
+  }
+
+  endVote(): Promise<RetroAnswer> {
+    return this.askAboutRetro('vote', () => this.room.send('endVote', {}));
+  }
+
+  dismissVote(): Promise<RetroAnswer> {
+    return this.askAboutRetro('vote', () => this.room.send('dismissVote', {}));
+  }
+
+  /** Answers an anonymous vote. The server counts it once and keeps no record of who sent it, and neither does this browser beyond the id of the vote. */
+  castVote(id: string, option: number): Promise<VoteAnswer> {
+    return this.ask<VoteAnswer>('voteAnswer', 'cast', () => this.room.send('castVote', { id, option })).then((answer) => (answer.ok || answer.reason ? answer : { ...answer, reason: 'unavailable' }));
+  }
+
+  /** The id of the last anonymous vote that this person answered. */
+  getVoted = (): string | null => this.votedIn;
+
+  subscribeVoted = (listener: () => void): (() => void) => {
+    this.votedListeners.add(listener);
+    return () => this.votedListeners.delete(listener);
+  };
+
+  private markVoted(id: string): void {
+    if (this.votedIn === id) return;
+    this.votedIn = id;
+    rememberVoted(id);
+    this.votedListeners.forEach((listener) => listener());
+  }
+
   /** Tells the room whether this person is done with their private writing. */
   markReady(mark: ReadyMark | 'none'): void {
     this.room.send('markReady', { mark });
@@ -204,7 +248,7 @@ export class OfficeSession {
     return this.ask<RetroAnswer>('retroAnswer', action, send);
   }
 
-  private ask<A extends { action: string; ok: boolean }>(type: 'facilitatorAnswer' | 'retroAnswer', action: A['action'], send: () => void): Promise<A> {
+  private ask<A extends { action: string; ok: boolean }>(type: 'facilitatorAnswer' | 'retroAnswer' | 'voteAnswer', action: A['action'], send: () => void): Promise<A> {
     return new Promise((resolve) => {
       const finish = (answer: A) => {
         clearTimeout(timer);

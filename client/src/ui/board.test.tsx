@@ -32,6 +32,7 @@ const view = (patch: Partial<RetroView> = {}): RetroView => ({
   readyCount: 0,
   moreCount: 0,
   expanded: null,
+  vote: null,
   mine: null,
   names: null,
   ...patch,

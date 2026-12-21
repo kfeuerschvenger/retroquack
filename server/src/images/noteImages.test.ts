@@ -15,7 +15,7 @@ function setup(phase: Phase = 'writing') {
   const retro = storage.retros.create({ title: textDocument('Retro'), sprint: 1 }).id;
   const present = new Set(Array.from({ length: 99 }, (_unused, index) => hashOf(index + 1)));
   const sent: { to: string; type: string; payload: unknown }[] = [];
-  const link: NoteLink = { sessions: () => ['ana', 'luis'], send: (to, type, payload) => void sent.push({ to, type, payload }), isFacilitator: () => false };
+  const link: NoteLink = { sessions: () => ['ana', 'luis'], send: (to, type, payload) => void sent.push({ to, type, payload }), isFacilitator: () => false, inOpenVote: () => false };
   const board = new NoteBoard(storage, { retroId: () => retro, phase: () => phase }, link, { has: (hash) => present.has(hash) });
   const answers = () => sent.filter(({ to, type }) => to === 'ana' && type === 'noteAnswer').map(({ payload }) => payload as ServerMessages['noteAnswer']);
   const create = (n: number, region: Region, content: RichDocument, x = 0, y = 0) => board.create('ana', { id: id(n), key: key(n), region, content, x, y });
@@ -41,7 +41,7 @@ describe('the images of a note, at the board', () => {
     const storage = openStorage(':memory:');
     const retro = storage.retros.create({ title: textDocument('Retro') }).id;
     const sent: unknown[] = [];
-    const board = new NoteBoard(storage, { retroId: () => retro, phase: () => 'writing' }, { sessions: () => ['ana'], send: (_to, _type, payload) => void sent.push(payload), isFacilitator: () => false });
+    const board = new NoteBoard(storage, { retroId: () => retro, phase: () => 'writing' }, { sessions: () => ['ana'], send: (_to, _type, payload) => void sent.push(payload), isFacilitator: () => false, inOpenVote: () => false });
     expect(board.create('ana', { id: id(1), key: key(1), region: 'well', content: withImage(1), x: 0, y: 0 })).toBe(false);
     expect(sent).toContainEqual({ action: 'create', id: id(1), ok: false, reason: 'imageMissing' });
   });
