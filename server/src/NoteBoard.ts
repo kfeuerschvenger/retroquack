@@ -13,6 +13,8 @@ export interface NoteLink {
   sessions(): string[];
   send<K extends 'notes' | 'spotlight' | 'noteAnswer'>(session: string, type: K, payload: ServerMessages[K]): void;
   isFacilitator(session: string): boolean;
+  /** Whether a note is an option of the vote that is open, which keeps it in place until the vote ends. */
+  inOpenVote(id: string): boolean;
 }
 
 /** The retro that notes belong to now. */
@@ -158,6 +160,7 @@ export class NoteBoard {
     const note = this.mine(storage, retroId, id);
     if (!note) return void this.refuse(session, 'delete', 'absent', id);
     if (!this.proof(session, note, key) && !this.link.isFacilitator(session)) return void this.refuse(session, 'delete', 'foreign', id);
+    if (this.link.inOpenVote(id)) return void this.refuse(session, 'delete', 'inVote', id);
     this.attempt(session, 'delete', id, () => {
       const lonely = this.lonely(storage.notes.list(retroId), note.stackId, id, null);
       storage.notes.remove(id);

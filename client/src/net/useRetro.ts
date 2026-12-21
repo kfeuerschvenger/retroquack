@@ -1,4 +1,4 @@
-import { isPhase, isRegion, readDocument, type MarksUpdate, type OfficeRoomState, type Phase, type ReadyMark, type Region, type RichDocument } from '@retroquack/shared';
+import { isPhase, isRegion, readDocument, readVote, type MarksUpdate, type OfficeRoomState, type Phase, type ReadyMark, type Region, type RichDocument, type VoteView } from '@retroquack/shared';
 import { useEffect, useReducer, useState } from 'react';
 import type { OfficeSession } from './session.ts';
 
@@ -29,6 +29,8 @@ export interface RetroView {
   moreCount: number;
   /** The region that the facilitator expanded for everybody, or null when none is. */
   expanded: Region | null;
+  /** The vote that is open or whose results are on show, or null when there is none. */
+  vote: VoteView | null;
   /** What this person said themselves, or null while they have not said anything. */
   mine: ReadyMark | null;
   /** Who said what, for the facilitator. Everybody else gets null. */
@@ -74,6 +76,7 @@ export function readRetro(state: OfficeRoomState, marks: MarksUpdate = { mine: n
     readyCount: retro.readyCount,
     moreCount: retro.moreCount,
     expanded: isRegion(retro.expanded) ? retro.expanded : null,
+    vote: readVote(retro.vote ?? ''),
     mine: marks.mine,
     names,
   };

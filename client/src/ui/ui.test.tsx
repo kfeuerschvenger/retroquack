@@ -254,7 +254,7 @@ describe('FacilitatorControl', () => {
 
 describe('RetroBar', () => {
   const names = { ready: ['Ana'], more: ['Luis'], waiting: ['Eva'] };
-  const retro = (patch: Partial<RetroView> = {}): RetroView => ({ id: 'r', title: 'Retro del estanque', subtitle: 'Patos', titleDoc: null, subtitleDoc: null, sprint: 12, nextSprint: 13, phase: 'writing', timerEndsAt: 0, readyCount: 1, moreCount: 1, expanded: null, mine: null, names: null, ...patch });
+  const retro = (patch: Partial<RetroView> = {}): RetroView => ({ id: 'r', title: 'Retro del estanque', subtitle: 'Patos', titleDoc: null, subtitleDoc: null, sprint: 12, nextSprint: 13, phase: 'writing', timerEndsAt: 0, readyCount: 1, moreCount: 1, expanded: null, vote: null, mine: null, names: null, ...patch });
   const bar = (view: RetroView, extra: Partial<React.ComponentProps<typeof RetroBar>> = {}) => (
     <RetroBar retro={view} now={() => 1_000_000} onMark={() => {}} facilitating={false} {...extra} />
   );
@@ -485,8 +485,9 @@ describe('RetroControls', () => {
     onStartTimer: vi.fn(async () => ({ action: 'timer', ok: true }) as const),
     onAddTime: vi.fn(async () => ({ action: 'timer', ok: true }) as const),
     onStopTimer: vi.fn(async () => ({ action: 'timer', ok: true }) as const),
+    onStartVote: vi.fn(async () => ({ action: 'vote', ok: true }) as const),
   });
-  const view = (patch: Partial<RetroView> = {}): RetroView => ({ id: 'r', title: 'T', subtitle: '', titleDoc: null, subtitleDoc: null, sprint: 12, nextSprint: 13, phase: 'waiting', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: null, mine: null, names: null, ...patch });
+  const view = (patch: Partial<RetroView> = {}): RetroView => ({ id: 'r', title: 'T', subtitle: '', titleDoc: null, subtitleDoc: null, sprint: 12, nextSprint: 13, phase: 'waiting', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: null, vote: null, mine: null, names: null, ...patch });
 
   it('opens the next retro with one click, with no form in between', async () => {
     const props = handlers();

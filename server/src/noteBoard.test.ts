@@ -35,6 +35,7 @@ function setup(initial: Phase = 'writing', storage: Storage = openStorage(':memo
     sessions: () => [...PEOPLE],
     send: (to, type, payload) => void sent.push({ to, type, payload }),
     isFacilitator: (session) => session === 'fac',
+    inOpenVote: () => false,
   };
   const board = new NoteBoard(storage, { retroId: () => retro, phase: () => phase }, link);
   const create = (session: string, n: number, region: Region, text: string, x = 20, y = 20) => board.create(session, { id: id(n), key: key(n), region, content: textDocument(text), x, y });

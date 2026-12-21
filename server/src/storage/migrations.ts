@@ -60,4 +60,25 @@ export const MIGRATIONS: readonly Migration[] = [
       UPDATE retro SET phase = 'waiting' WHERE phase IN ('preparation', 'arrival');
     `,
   },
+  {
+    version: 5,
+    name: 'create vote',
+    // A vote is stored once, when it ends, and holds counts only: how many people chose each option, never who. An anonymous vote that too few people answered stores no split at all (totals is NULL) and only how many answered. A vote that is still open lives in the memory of the room.
+    sql: `
+      CREATE TABLE vote (
+        id TEXT PRIMARY KEY,
+        retro_id TEXT NOT NULL REFERENCES retro(id),
+        question TEXT NOT NULL,
+        mode TEXT NOT NULL CHECK (mode IN ('zones', 'anonymous')),
+        options TEXT NOT NULL CHECK (json_valid(options)),
+        note_ids TEXT NOT NULL CHECK (json_valid(note_ids)),
+        totals TEXT CHECK (totals IS NULL OR json_valid(totals)),
+        answered INTEGER NOT NULL CHECK (answered >= 0),
+        eligible INTEGER NOT NULL CHECK (eligible >= 0),
+        created_at TEXT NOT NULL,
+        ended_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      ) STRICT;
+      CREATE INDEX vote_by_retro ON vote (retro_id, ended_at);
+    `,
+  },
 ];

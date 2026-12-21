@@ -26,6 +26,8 @@ interface Props {
   spotlit: boolean;
   /** The notes of the board are turning over from the duck to their text. It is the same for every note, so it says nothing about who wrote which. */
   turning?: boolean;
+  /** What the last vote about this note came to, such as "3 votos", while its results are on show. */
+  tally?: string | undefined;
   onSelect: (id: string) => void;
   onMove: (id: string, x: number, y: number) => void;
   /** The note was dropped on the middle of another one. */
@@ -48,7 +50,7 @@ function noteUnder(x: number, y: number, except: string): string | null {
 }
 
 /** One post-it on the board. It shows its text, or the incognito duck when the text is not for this person yet. It never shows who wrote it. */
-export function NoteCard({ note, region, scale, stackSize, selected, movable, editable, spotlit, turning, onSelect, onMove, onStack, onEdit, onDelete, onEscape }: Props) {
+export function NoteCard({ note, region, scale, stackSize, selected, movable, editable, spotlit, turning, tally, onSelect, onMove, onStack, onEdit, onDelete, onEscape }: Props) {
   const { id, x, y, hidden } = note;
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -123,7 +125,7 @@ export function NoteCard({ note, region, scale, stackSize, selected, movable, ed
     }
   };
 
-  const label = hidden ? es.notes.hidden(es.regions[region].title) : es.notes.shown(note.text, stackSize);
+  const label = hidden ? es.notes.hidden(es.regions[region].title) : `${es.notes.shown(note.text, stackSize)}${tally ? ` ${es.vote.tally.aria(tally)}` : ''}`;
   return (
     <div
       role="group"
@@ -149,6 +151,11 @@ export function NoteCard({ note, region, scale, stackSize, selected, movable, ed
       {turning && !hidden && (
         <span className="note-turn-duck" aria-hidden>
           <img className="incognito" src="/assets/office/incognito-duck.png" alt="" draggable={false} />
+        </span>
+      )}
+      {tally && !hidden && (
+        <span className="note-tally" aria-hidden>
+          {tally}
         </span>
       )}
       {stackSize > 1 && (
