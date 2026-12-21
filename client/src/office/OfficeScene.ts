@@ -1,5 +1,5 @@
 import {
-  BOARD, BOARD_SPOT, CABINET, CABINET_SPOT, CHAIR, DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, NEWS, NEWS_SPOT, OBSTACLES, PROPS, readVote, RUG, TILE, voteZones, WALL_HEIGHT, WALL_PROPS, WARDROBE, WARDROBE_SPOT, WORLD, frameSeconds, reportRoute, walkKeys, walkPath,
+  BOARD, BOARD_SPOT, CABINET, CABINET_SPOT, CHAIR, DAYLIGHT, EMOTES, facing, FEEDBACK, FEEDBACK_SPOT, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, NEWS, NEWS_SPOT, OBSTACLES, PROPS, readVote, RUG, TILE, voteZones, WALL_HEIGHT, WALL_PROPS, WARDROBE, WARDROBE_SPOT, WORLD, frameSeconds, reportRoute, walkKeys, walkPath,
   type Point, type VoteZone,
 } from '@retroquack/shared';
 import Phaser from 'phaser';
@@ -15,7 +15,7 @@ import { Track } from './Track.ts';
 const SHADOW_DEPTH = 1;
 const OFFICE_SPRITES = [
   'floor-1', 'floor-2', 'floor-3', 'floor-4', 'wall', 'window', 'board-closed', 'board-open', 'desk', 'computer', 'mug', 'papers',
-  'chair-seat', 'chair-back', 'plant', 'cabinet-closed', 'cabinet-open', 'wardrobe-closed', 'wardrobe-open', 'news-closed', 'news-open', 'rug', 'clock',
+  'chair-seat', 'chair-back', 'plant', 'cabinet-closed', 'cabinet-open', 'wardrobe-closed', 'wardrobe-open', 'news-closed', 'news-open', 'feedback-closed', 'feedback-open', 'rug', 'clock',
   'poster', 'bin', 'cooler', 'sofa', 'low-table', 'bookshelf', 'coffee-counter', 'meeting-table', 'arrow',
   ...EMOTES.map((emote) => `emote-${emote}`),
 ];
@@ -122,6 +122,7 @@ export class OfficeScene extends Phaser.Scene {
       new Furniture(this, { id: 'cabinet', at: CABINET, spot: CABINET_SPOT, onUse: opener('cabinet') }),
       new Furniture(this, { id: 'wardrobe', at: WARDROBE, spot: WARDROBE_SPOT, onUse: opener('wardrobe') }),
       new Furniture(this, { id: 'news', at: NEWS, spot: NEWS_SPOT, lift: 50, onUse: opener('news') }),
+      new Furniture(this, { id: 'feedback', at: FEEDBACK, spot: FEEDBACK_SPOT, onUse: opener('feedback') }),
     ];
     this.zoneLayer = this.add.graphics().setDepth(ZONE_DEPTH);
     this.addShadow(CHAIR, 32);
@@ -333,7 +334,8 @@ export class OfficeScene extends Phaser.Scene {
     }
     const wave = this.reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.time.now / 260);
     const { newsUnseen } = this.bridge.getState();
-    for (const item of this.furniture) item.update(highlight?.id === item.id, wave, item.id === 'news' ? newsUnseen : !item.wasUsed);
+    // The suggestion box never asks for attention: it is there for whoever wants it.
+    for (const item of this.furniture) item.update(highlight?.id === item.id, wave, item.id === 'news' ? newsUnseen : item.id !== 'feedback' && !item.wasUsed);
     this.bridge.update({ highlight });
   }
 

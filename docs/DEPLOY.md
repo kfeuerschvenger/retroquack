@@ -114,6 +114,38 @@ flowchart LR
 - Images that no note shows are removed when the server starts, when a retro is closed and every 10 minutes, once they are 24 hours old, so a draft keeps its image across a restart. When the folder is full, unreferenced images older than an hour are removed, the oldest first, to make room; an image that a note shows is never removed, and a new image is refused if nothing else can go.
 - The licences of sharp (Apache-2.0) and of libvips (LGPL-3.0-or-later) ship inside `node_modules/sharp` and `node_modules/@img/*`, and `npm ci --omit=dev` keeps them in the image. `.dockerignore` does not exclude them.
 
+## Feedback
+
+Anybody in the office can leave an opinion about the app in the suggestion box, in any phase. Each opinion is a row of the `feedback` table with the version of the app that the server ran, its text, the name that the person chose to type (empty for an anonymous one) and the time. No session, address or character is stored. The window of the box lists the opinions, the newest first and 20 at a time, to everybody who is in the office (it travels over the authenticated room, never over HTTP, and each opinion carries only its number, text, name, version and date), so the name that somebody types is shown to the whole office. Limits: a page of the list can be asked for every 300 milliseconds per connection, one opinion per connection every 30 seconds, 10 per address per day (the address lives only in the memory of the server; without `CLIENT_IP_HEADER` every visitor shares one address, so the daily cap is global for the whole office), 1000 characters of text, 40 of name, and 5000 rows in all, after which the box answers that it is full. A full box or a failing disk costs the sender neither the 30 seconds nor a place in the day. The per-address cap only slows one source: somebody with many addresses can still fill the box with junk. The remedy is moderation over SSH, with `--delete <id>` for single opinions or `--prune-before <date>` for a wave of them, as shown below.
+
+From any machine with SSH access, run the script that sits beside `redeploy.sh`. It runs the read command inside the container and forwards its arguments, and its output can be piped:
+
+```sh
+ssh <user>@<pi> '~/repos/retroquack/scripts/feedback.sh'
+ssh <user>@<pi> '~/repos/retroquack/scripts/feedback.sh --since 2026-12-01'
+ssh <user>@<pi> '~/repos/retroquack/scripts/feedback.sh --json' | jq '.[].text'
+ssh <user>@<pi> '~/repos/retroquack/scripts/feedback.sh --prune-before 2026-06-01 --yes'
+# Moderation: show opinion 12 (the number that the list and the output carry), then delete it.
+ssh <user>@<pi> '~/repos/retroquack/scripts/feedback.sh --delete 12'
+ssh <user>@<pi> '~/repos/retroquack/scripts/feedback.sh --delete 12 --yes'
+```
+
+On the Pi itself, the same commands without opening the database by hand:
+
+```sh
+docker compose exec retroquack npm run feedback --workspace server
+docker compose exec retroquack npm run feedback --workspace server -- --since 2026-12-01 --version 0.13.0 --limit 20
+# For a pipe, call node directly: npm prints a banner on the standard output, and -T stops docker from allocating a terminal.
+docker compose exec -T retroquack node server/src/feedbackCommand.ts --json | jq '.[].text'
+# Delete the opinions older than a date. Without --yes it only counts them.
+docker compose exec retroquack node server/src/feedbackCommand.ts --prune-before 2026-06-01
+docker compose exec retroquack node server/src/feedbackCommand.ts --prune-before 2026-06-01 --yes
+# Delete one opinion by its number. Without --yes it only shows it.
+docker compose exec retroquack node server/src/feedbackCommand.ts --delete 12 --yes
+```
+
+Options go after `--` with npm: `--since <date>` (`2026-12-01` or `2026-12-01T09:30:00Z`, UTC), `--version <x.y.z>`, `--limit <n>` for the newest ones, and `--json`. It prints the oldest first, indents every line of the text and drops control characters from it, and opens the file read-only from `DATA_DIR`, so the server keeps running. Only `--prune-before` or `--delete <id>`, each with `--yes`, opens it for writing, and they take no other option. A deleted opinion leaves the list of anybody who opens the box again; a window that was already open keeps it until it is closed. The command needs nothing that the runtime image lacks: it uses `node:sqlite`, `server/src` and the `server/package.json` that the image copies, and no development dependency.
+
 ## Load test
 
 Run from a machine with the repository installed, with the real key in the environment:

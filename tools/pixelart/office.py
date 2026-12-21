@@ -554,6 +554,34 @@ def news_board(opened: bool) -> Image.Image:
     return c.image()
 
 
+def feedback_box(opened: bool) -> Image.Image:
+    """The suggestion box, 28x44: a blue box with a slot and a heart label, on a wooden post. The open one has a folded note going into the slot."""
+    c = Canvas(28, 44)
+    c.rect(5, 40, 18, 3, WOOD[0])
+    c.rect(6, 39, 16, 1, WOOD[1])
+    c.rect(11, 25, 6, 15, WOOD[2])
+    c.rect(11, 25, 1, 15, WOOD[3])
+    c.rect(16, 25, 1, 15, WOOD[1])
+    c.rect(10, 23, 8, 2, WOOD[0])
+    c.panel(2, 6, 24, 18, [BLUE[1], BLUE[2], BLUE[3]])
+    c.rect(1, 3, 26, 4, BLUE[3])
+    c.rect(1, 3, 26, 1, BLUE[4])
+    c.rect(1, 6, 26, 1, BLUE[1])
+    c.rect(7, 10, 14, 2, INK)
+    c.rect(7, 12, 14, 1, BLUE[0])
+    c.rect(9, 15, 10, 6, WHITE)
+    c.rect(9, 20, 10, 1, METAL[3])
+    c.pattern(11, 16, [".r.r.", "rrrrr", ".rrr.", "..r.."], {"r": RED[2]})
+    if opened:
+        c.rect(10, 4, 8, 8, WHITE)
+        c.rect(10, 4, 8, 1, METAL[5])
+        c.rect(17, 5, 1, 7, METAL[3])
+        c.rect(12, 6, 4, 1, METAL[2])
+        c.rect(12, 8, 3, 1, METAL[2])
+    c.outline()
+    return c.image()
+
+
 EMOTES = {
     "heart": [".rr..rr.", "rwrrrrrr", "rrrrrrrr", "rrrrrrrr", ".rrrrrr.", "..rrrr..", "...rr..."],
     "laugh": ["..yyyy..", ".yyyyyy.", "ykyyykyy", "kykykyky", "yyyyyyyy", "ykkkkkky", ".ykrrky.", "..yyyy.."],
@@ -610,5 +638,7 @@ SPRITES = {
     "wardrobe-open": lambda: wardrobe(True),
     "news-closed": lambda: news_board(False),
     "news-open": lambda: news_board(True),
+    "feedback-closed": lambda: feedback_box(False),
+    "feedback-open": lambda: feedback_box(True),
     **{f"emote-{name}": lambda name=name: emote(name) for name in EMOTES},
 }

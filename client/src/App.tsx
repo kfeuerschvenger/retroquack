@@ -16,6 +16,7 @@ import { BoardButton } from './ui/BoardButton.tsx';
 import { BoardWindow } from './ui/BoardWindow.tsx';
 import { EmoteBar } from './ui/EmoteBar.tsx';
 import { FacilitatorControl } from './ui/FacilitatorControl.tsx';
+import { FeedbackBox } from './ui/FeedbackBox.tsx';
 import { es } from './ui/es.ts';
 import { HintCard } from './ui/HintCard.tsx';
 import { NewsBoard } from './ui/NewsBoard.tsx';
@@ -252,6 +253,7 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
         onFiled={() => bridge.emit('filed', 'board')}
       />
       <ArchiveFolder open={open === 'cabinet'} cabinet={bridge.getState().objects.cabinet} book={session.archive} onClose={close} onFiled={() => bridge.emit('filed', 'cabinet')} />
+      <FeedbackBox open={open === 'feedback'} box={bridge.getState().objects.feedback} onSend={(request) => session.sendFeedback(request)} onLoad={(before) => session.loadFeedback(before)} onClose={close} onFiled={() => bridge.emit('filed', 'feedback')} />
       <NewsBoard open={open === 'news'} news={bridge.getState().objects.news} entries={CHANGELOG} since={news.since} onClose={close} onFiled={() => bridge.emit('filed', 'news')} />
       <WardrobeWindow
         open={open === 'wardrobe'}

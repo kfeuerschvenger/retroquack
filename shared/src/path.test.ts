@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_SPOT, CABINET_SPOT, DUCK_START, FLOOR_BOUNDS, NEWS_SPOT, OBSTACLES, PLAYER_START, WARDROBE_SPOT } from './layout.ts';
+import { BOARD_SPOT, CABINET_SPOT, DUCK_START, FEEDBACK, FEEDBACK_SPOT, FLOOR_BOUNDS, NEWS_SPOT, OBSTACLES, PLAYER_START, WARDROBE_SPOT } from './layout.ts';
 import { Floor, type Point } from './path.ts';
+import { voteZones } from './vote.ts';
 
 const bounds = { left: 0, top: 0, right: 200, bottom: 200 };
 const wall = { x: 90, y: 0, width: 20, height: 160 };
@@ -63,11 +64,31 @@ describe('the office layout', () => {
   const floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
 
   it('starts everyone on free floor', () => {
-    for (const spot of [PLAYER_START, DUCK_START, CABINET_SPOT, WARDROBE_SPOT, NEWS_SPOT, BOARD_SPOT]) expect(floor.isFree(spot.x, spot.y)).toBe(true);
+    for (const spot of [PLAYER_START, DUCK_START, CABINET_SPOT, WARDROBE_SPOT, NEWS_SPOT, BOARD_SPOT, FEEDBACK_SPOT]) expect(floor.isFree(spot.x, spot.y)).toBe(true);
+  });
+
+  it('keeps the place of each object further from the others than a character reaches, so that standing at one never offers two', () => {
+    const spots = [CABINET_SPOT, WARDROBE_SPOT, NEWS_SPOT, BOARD_SPOT, FEEDBACK_SPOT];
+    spots.forEach((spot, index) => {
+      for (const other of spots.slice(index + 1)) expect(Math.hypot(spot.x - other.x, spot.y - other.y)).toBeGreaterThanOrEqual(58);
+    });
+  });
+
+  it('leaves the suggestion box on the floor, where it blocks the people who walk into it', () => {
+    expect(floor.isFree(FEEDBACK.x, FEEDBACK.y - 4)).toBe(false);
+  });
+
+  it('keeps the suggestion box off the vote zones, the spot of the news notebook and the table around it', () => {
+    const box = OBSTACLES.find((obstacle) => obstacle.x <= FEEDBACK.x && FEEDBACK.x <= obstacle.x + obstacle.width && obstacle.y + obstacle.height === FEEDBACK.y)!;
+    expect(box).toBeDefined();
+    const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    for (const count of [2, 3, 4]) for (const zone of voteZones(count)) expect(overlaps(zone, box)).toBe(false);
+    for (const other of OBSTACLES.filter((obstacle) => obstacle !== box)) expect(overlaps(other, { x: box.x - 24, y: box.y - 24, width: box.width + 48, height: box.height + 48 })).toBe(false);
+    expect(Math.hypot(FEEDBACK_SPOT.x - NEWS_SPOT.x, FEEDBACK_SPOT.y - NEWS_SPOT.y)).toBeGreaterThan(100);
   });
 
   it('lets a character walk to the place where each object is used', () => {
-    for (const spot of [CABINET_SPOT, WARDROBE_SPOT, NEWS_SPOT, BOARD_SPOT]) {
+    for (const spot of [CABINET_SPOT, WARDROBE_SPOT, NEWS_SPOT, BOARD_SPOT, FEEDBACK_SPOT]) {
       const path = floor.findPath(PLAYER_START, spot);
       expect(path.at(-1)).toEqual(spot);
       expectClear(floor, PLAYER_START, path);
