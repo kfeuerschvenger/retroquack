@@ -31,6 +31,8 @@ interface Props extends RetroActions {
   onBusy: (busy: boolean) => void;
   /** Whether taking the role could not open a retro, which is worth saying until one is open. */
   openFailed?: boolean;
+  /** How many actions the closing review has not decided about. The retro closes when it is none. */
+  unreviewed?: number;
 }
 
 type Problem = keyof typeof es.retro.problems;
@@ -53,7 +55,7 @@ function problemOf(answer: RetroAnswer): Problem | null {
 }
 
 /** The controls of the facilitator: open the next retro, edit it while it waits, move between phases, run the timer and close. */
-export function RetroControls({ retro, voteNotes = [], onBusy, openFailed = false, onCreate, onEdit, onDiscard, onMove, onClose, onStartTimer, onAddTime, onStopTimer, onStartVote }: Props) {
+export function RetroControls({ retro, voteNotes = [], onBusy, openFailed = false, unreviewed = 0, onCreate, onEdit, onDiscard, onMove, onClose, onStartTimer, onAddTime, onStopTimer, onStartVote }: Props) {
   const [dialog, setDialog] = useState<Dialogue>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [pending, setPending] = useState(false);
@@ -109,7 +111,7 @@ export function RetroControls({ retro, voteNotes = [], onBusy, openFailed = fals
               {es.retro.controls.next(es.retro.phases[next])}
             </button>
           ) : (
-            <button type="button" className="small-button next-button" aria-haspopup="dialog" onClick={() => setDialog('close')}>
+            <button type="button" className="small-button next-button" aria-haspopup="dialog" aria-disabled={unreviewed > 0} aria-describedby={unreviewed > 0 ? 'close-pending' : undefined} onClick={() => unreviewed === 0 && setDialog('close')}>
               {es.retro.controls.close}
             </button>
           )}
@@ -136,6 +138,11 @@ export function RetroControls({ retro, voteNotes = [], onBusy, openFailed = fals
               </button>
             ))}
         </div>
+      )}
+      {!next && unreviewed > 0 && (
+        <p id="close-pending" role="status" className="retro-pending">
+          {es.retro.controls.unreviewed(unreviewed)}
+        </p>
       )}
       <p role="alert" className="problem empty:hidden">
         {dialog === null && problem && es.retro.problems[problem]}

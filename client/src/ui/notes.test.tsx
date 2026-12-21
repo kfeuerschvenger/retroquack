@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 const hiddenNote = (id: string, x = 10, y = 10): NoteView => ({ id, region: 'well', x, y, hidden: true });
-const shownNote = (id: string, text: string, x = 10, y = 10): NoteView => ({ id, region: 'well', x, y, hidden: false, stackId: null, content: textDocument(text) });
+const shownNote = (id: string, text: string, x = 10, y = 10): NoteView => ({ id, region: 'well', x, y, hidden: false, stackId: null, content: textDocument(text), owner: null, carried: 0, review: null });
 const update = (notes: NoteView[], replace = true, removed: string[] = []): NotesUpdate => ({ replace, notes, removed });
 const ID = 'a'.repeat(24);
 
@@ -185,6 +185,119 @@ describe('the notes of a region', () => {
     expect(send).not.toHaveBeenCalled();
     await user.click(await screen.findByRole('button', { name: es.notes.confirmDelete.confirm }));
     expect(send).toHaveBeenCalledWith('deleteNote', { id, key: recallNoteKeys('retro')[id!] });
+  });
+});
+
+describe('the actions of a region', () => {
+  const OTHER = 'b'.repeat(24);
+  const action = (id: string, text: string, extra: { owner?: string; carried?: number; review?: 'keep' | 'drop' } = {}, x = 10): NoteView => ({ ...shownNote(id, text, x, 10), region: 'actions', ...extra }) as NoteView;
+  const setup = (notes: ReturnType<typeof book>['notes'], props: Partial<React.ComponentProps<typeof NotesLayer>> = {}) =>
+    render(<NotesLayer region="actions" phase="closing" notes={notes.getSnapshot().notes} book={notes} facilitating={false} spotlightId={null} onWritten={() => {}} {...props} />);
+  const card = (name: RegExp) => screen.getByRole('group', { name });
+  const pick = (name: RegExp) => act(() => card(name).focus());
+
+  it('shows who is responsible, how many retros an action has been carried through, and what the review decided', () => {
+    const { notes } = book();
+    notes.applyNotes(update([action(ID, 'Alertas', { owner: 'Ana', carried: 2, review: 'keep' })]));
+    setup(notes);
+    const shown = card(/Alertas/);
+    expect(shown.textContent).toContain('Ana');
+    expect(shown.textContent).toContain(es.notes.action.carriedShort(2));
+    expect(shown.textContent).toContain(es.notes.action.review.keep);
+    expect(shown.getAttribute('aria-label')).toContain(es.notes.action.owner('Ana'));
+    expect(shown.getAttribute('aria-label')).toContain(es.notes.action.carried(2));
+    expect(shown.getAttribute('aria-label')).toContain(es.notes.action.review.keep);
+  });
+
+  it('shows the decision only in the closing review', () => {
+    const { notes } = book();
+    notes.applyNotes(update([action(ID, 'Alertas', { review: 'drop' })]));
+    setup(notes, { phase: 'discussion' });
+    expect(card(/Alertas/).textContent).not.toContain(es.notes.action.review.drop);
+  });
+
+  it('counts the actions that are left to decide about, and says when all of them were', () => {
+    const { notes } = book();
+    notes.applyNotes(update([action(ID, 'Una'), action(OTHER, 'Otra', { review: 'keep' }, 300)]));
+    setup(notes);
+    expect(screen.getByRole('status').textContent).toBe(es.notes.action.pending(1));
+    cleanup();
+    notes.applyNotes(update([action(ID, 'Una', { review: 'drop' }), action(OTHER, 'Otra', { review: 'keep' }, 300)]));
+    setup(notes);
+    expect(screen.getByRole('status').textContent).toBe(es.notes.action.pending(0));
+  });
+
+  it('lets only the facilitator keep or drop an action, and sends the decision', async () => {
+    const { notes, send } = book();
+    notes.applyNotes(update([action(ID, 'Alertas')]));
+    setup(notes);
+    pick(/Alertas/);
+    expect(screen.queryByRole('button', { name: es.notes.action.keep })).toBeNull();
+    cleanup();
+    setup(notes, { facilitating: true });
+    send.mockClear();
+    pick(/Alertas/);
+    await userEvent.setup().click(await screen.findByRole('button', { name: es.notes.action.keep }));
+    expect(send).toHaveBeenCalledWith('reviewAction', { id: ID, status: 'keep' });
+  });
+
+  it('does not offer to keep or drop anything before the closing review', () => {
+    const { notes } = book();
+    notes.applyNotes(update([action(ID, 'Alertas')]));
+    setup(notes, { phase: 'discussion', facilitating: true });
+    pick(/Alertas/);
+    expect(screen.queryByRole('button', { name: es.notes.action.keep })).toBeNull();
+    expect(screen.getByRole('button', { name: es.notes.action.setOwner })).toBeTruthy();
+  });
+
+  it('says that a carried action has no author, and gives it no way to be edited by anybody but the facilitator', () => {
+    const { notes } = book();
+    notes.applyNotes(update([action(ID, 'Alertas', { carried: 1 })]));
+    setup(notes);
+    pick(/Alertas/);
+    expect(screen.getByText(es.notes.action.carriedHint)).toBeTruthy();
+    for (const name of [es.notes.selection.edit, es.notes.selection.delete, es.notes.action.setOwner]) expect(screen.queryByRole('button', { name })).toBeNull();
+    cleanup();
+    setup(notes, { facilitating: true });
+    pick(/Alertas/);
+    for (const name of [es.notes.selection.edit, es.notes.selection.delete, es.notes.action.setOwner]) expect(screen.getByRole('button', { name })).toBeTruthy();
+  });
+
+  it('names the owner with the key of its author, and the facilitator without one', async () => {
+    const { notes, send } = book();
+    void notes.create('actions', textDocument('mia'), { x: 0, y: 0 });
+    const [mine] = Object.entries(recallNoteKeys('retro'));
+    notes.applyNotes(update([action(mine![0], 'mia'), action(OTHER, 'ajena', {}, 300)]));
+    setup(notes, { phase: 'discussion' });
+    const user = userEvent.setup();
+    send.mockClear();
+    pick(/mia/);
+    await user.click(screen.getByRole('button', { name: es.notes.action.setOwner }));
+    await user.type(await screen.findByLabelText(es.notes.action.ownerDialog.field), '  Ana   y Luis ');
+    await user.click(screen.getByRole('button', { name: es.notes.action.ownerDialog.save }));
+    expect(send).toHaveBeenCalledWith('setActionOwner', { id: mine![0], owner: 'Ana y Luis', key: mine![1] });
+    cleanup();
+    setup(notes, { phase: 'discussion', facilitating: true });
+    send.mockClear();
+    pick(/ajena/);
+    await user.click(screen.getByRole('button', { name: es.notes.action.setOwner }));
+    await user.type(await screen.findByLabelText(es.notes.action.ownerDialog.field), 'Eva');
+    await user.click(screen.getByRole('button', { name: es.notes.action.ownerDialog.save }));
+    expect(send).toHaveBeenCalledWith('setActionOwner', { id: OTHER, owner: 'Eva' });
+  });
+
+  it('keeps an owner of only blanks from being sent', async () => {
+    const { notes, send } = book();
+    notes.applyNotes(update([action(ID, 'Alertas')]));
+    setup(notes, { phase: 'discussion', facilitating: true });
+    pick(/Alertas/);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: es.notes.action.setOwner }));
+    send.mockClear();
+    await user.type(await screen.findByLabelText(es.notes.action.ownerDialog.field), '   ');
+    await user.click(screen.getByRole('button', { name: es.notes.action.ownerDialog.save }));
+    expect(send).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toContain(es.notes.action.ownerDialog.empty);
   });
 });
 

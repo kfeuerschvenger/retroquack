@@ -171,6 +171,43 @@ export class NoteBoard {
     });
   }
 
+  /**
+   * Names who is responsible for an action, or takes the name away. Whoever may edit the text may name the owner, which is the key of its author or the facilitator: the author knows what was agreed, the facilitator runs the meeting, and nobody else gets to put a name on somebody else's action. An action that was carried over has no author key, so only the facilitator does. Naming an owner says nothing about who wrote the action, because the owner is any name that the author or the facilitator types.
+   */
+  setOwner(session: string, { id, owner, key }: Request<'setActionOwner'>): void {
+    const open = this.open(session, 'owner', id);
+    if (!open) return;
+    const { storage, retroId, phase } = open;
+    const note = this.mine(storage, retroId, id);
+    if (!note) return void this.refuse(session, 'owner', 'absent', id);
+    if (note.region !== 'actions') return void this.refuse(session, 'owner', 'invalid', id);
+    if (regionAccess(phase, note.region) !== 'open') return void this.refuse(session, 'owner', 'closed', id);
+    const proof = this.proof(session, note, key);
+    if (!proof && !this.link.isFacilitator(session)) return void this.refuse(session, 'owner', 'foreign', id);
+    this.attempt(session, 'owner', id, () => {
+      storage.notes.setResponsible(id, owner);
+      this.publish([storage.notes.find(id)!], proof);
+      this.answer(session, 'owner', id);
+    });
+  }
+
+  /** The closing review: the facilitator keeps an action for the next retro or drops it. */
+  review(session: string, { id, status }: Request<'reviewAction'>): void {
+    const open = this.open(session, 'review', id);
+    if (!open) return;
+    const { storage, retroId, phase } = open;
+    if (!this.link.isFacilitator(session)) return void this.refuse(session, 'review', 'notFacilitator', id);
+    const note = this.mine(storage, retroId, id);
+    if (!note) return void this.refuse(session, 'review', 'absent', id);
+    if (note.region !== 'actions') return void this.refuse(session, 'review', 'invalid', id);
+    if (phase !== 'closing') return void this.refuse(session, 'review', 'closed', id);
+    this.attempt(session, 'review', id, () => {
+      storage.notes.setReview(id, status);
+      this.publish([storage.notes.find(id)!]);
+      this.answer(session, 'review', id);
+    });
+  }
+
   /** Takes a note out of its stack, after the reveal. */
   unstack(session: string, { id }: Request<'unstackNote'>): void {
     const open = this.open(session, 'unstack', id);

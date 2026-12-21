@@ -81,4 +81,35 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX vote_by_retro ON vote (retro_id, ended_at);
     `,
   },
+  {
+    version: 6,
+    name: 'closed retros are read-only',
+    // A closed retro is the archive, so the database itself refuses to change what it holds, whatever code tries. The triggers also check what a column may hold, which SQLite cannot add to a column that exists. Discarding a retro touches an open one only, and a retro receives its carried actions while it is open, so neither is in the way.
+    sql: `
+      CREATE TRIGGER note_insert_open BEFORE INSERT ON note
+      WHEN EXISTS (SELECT 1 FROM retro WHERE id = NEW.retro_id AND closed_at IS NOT NULL)
+      BEGIN SELECT RAISE(ABORT, 'the retro is closed'); END;
+      CREATE TRIGGER note_update_open BEFORE UPDATE ON note
+      WHEN EXISTS (SELECT 1 FROM retro WHERE id IN (OLD.retro_id, NEW.retro_id) AND closed_at IS NOT NULL)
+      BEGIN SELECT RAISE(ABORT, 'the retro is closed'); END;
+      CREATE TRIGGER note_delete_open BEFORE DELETE ON note
+      WHEN EXISTS (SELECT 1 FROM retro WHERE id = OLD.retro_id AND closed_at IS NOT NULL)
+      BEGIN SELECT RAISE(ABORT, 'the retro is closed'); END;
+      CREATE TRIGGER vote_insert_open BEFORE INSERT ON vote
+      WHEN EXISTS (SELECT 1 FROM retro WHERE id = NEW.retro_id AND closed_at IS NOT NULL)
+      BEGIN SELECT RAISE(ABORT, 'the retro is closed'); END;
+      CREATE TRIGGER vote_update_open BEFORE UPDATE ON vote
+      WHEN EXISTS (SELECT 1 FROM retro WHERE id IN (OLD.retro_id, NEW.retro_id) AND closed_at IS NOT NULL)
+      BEGIN SELECT RAISE(ABORT, 'the retro is closed'); END;
+      CREATE TRIGGER vote_delete_open BEFORE DELETE ON vote
+      WHEN EXISTS (SELECT 1 FROM retro WHERE id = OLD.retro_id AND closed_at IS NOT NULL)
+      BEGIN SELECT RAISE(ABORT, 'the retro is closed'); END;
+      CREATE TRIGGER note_review_insert BEFORE INSERT ON note
+      WHEN (NEW.review_status IS NOT NULL AND NEW.review_status NOT IN ('keep', 'drop')) OR NEW.times_carried < 0
+      BEGIN SELECT RAISE(ABORT, 'invalid review or carried count'); END;
+      CREATE TRIGGER note_review_update BEFORE UPDATE ON note
+      WHEN (NEW.review_status IS NOT NULL AND NEW.review_status NOT IN ('keep', 'drop')) OR NEW.times_carried < 0
+      BEGIN SELECT RAISE(ABORT, 'invalid review or carried count'); END;
+    `,
+  },
 ];

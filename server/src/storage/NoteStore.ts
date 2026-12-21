@@ -1,6 +1,10 @@
+import { randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { imageHashes, type Region } from '@retroquack/shared';
+import { imageHashes, tidyCell, type Region, type ReviewStatus } from '@retroquack/shared';
 import type { Json } from './Storage.ts';
+
+/** The hash of a note that nobody holds the key of: no key has this hash, so nobody proves that they wrote it. */
+export const NO_OWNER_KEY_HASH = '';
 
 /** A note as it is stored. It holds the hash of its ownership key and nothing that names a person or a connection. */
 export interface NoteRecord {
@@ -12,6 +16,12 @@ export interface NoteRecord {
   stackId: string | null;
   x: number;
   y: number;
+  /** Who is responsible for an action, as free text. */
+  responsible: string | null;
+  /** What the closing review decided about an action. */
+  reviewStatus: ReviewStatus | null;
+  /** How many retros an action has been carried through. A note written in its retro has 0. */
+  timesCarried: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -34,15 +44,30 @@ export interface NotePlacement {
   stackId: string | null;
 }
 
+/**
+ * Every change to a note is refused when its retro is closed: a closed board is read-only here, in the storage, and not only in the code that decides who may ask. A refused change throws.
+ */
 export interface NoteStore {
-  /** Keeps a note. It throws when the id is taken or the retro does not exist. */
+  /** Keeps a note. It throws when the id is taken, or the retro does not exist or is closed. */
   create(note: NewNote): NoteRecord;
   find(id: string): NoteRecord | undefined;
   /** The notes of a retro, the oldest first. */
   list(retroId: string): NoteRecord[];
   /** How many notes a retro has, in all its regions or in one. */
   count(retroId: string, region?: Region): number;
+  /** How many notes of a retro were written in it, which leaves out the actions that it received from an earlier retro. */
+  countWritten(retroId: string): number;
   setContent(id: string, content: Json): void;
+  /** Names who is responsible for an action, or takes the name away with `null`. */
+  setResponsible(id: string, responsible: string | null): void;
+  /** Marks an action as kept or dropped, or takes the mark back with `null`. */
+  setReview(id: string, status: ReviewStatus | null): void;
+  /** How many actions of a retro the review has not decided about. */
+  countUnreviewed(retroId: string): number;
+  /**
+   * Copies the actions that the last closed retro kept into an open retro, one more retro carried and with the same owner. The copies have no author key and no stack, and they are set out in a grid. It answers how many it copied, and copies nothing into a retro that already holds a note, so that asking twice never duplicates them.
+   */
+  carryActions(retroId: string): number;
   /** The hash of every image that a note of any retro shows. */
   imageHashes(): Set<string>;
   /** Moves notes and sets their stacks, all or none. */
@@ -59,6 +84,9 @@ interface NoteRow {
   stack_id: string | null;
   x: number;
   y: number;
+  responsible: string | null;
+  review_status: ReviewStatus | null;
+  times_carried: number;
   created_at: string;
   updated_at: string;
 }
@@ -73,12 +101,17 @@ function toRecord(row: NoteRow): NoteRecord {
     stackId: row.stack_id,
     x: row.x,
     y: row.y,
+    responsible: row.responsible,
+    reviewStatus: row.review_status,
+    timesCarried: row.times_carried,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+/** Restricts a statement to the notes of a retro that is still open. */
+const IN_OPEN_RETRO = 'retro_id IN (SELECT id FROM retro WHERE closed_at IS NULL)';
 
 export class SqliteNoteStore implements NoteStore {
   private readonly db: DatabaseSync;
@@ -88,7 +121,10 @@ export class SqliteNoteStore implements NoteStore {
   }
 
   create({ id, retroId, region, content, ownerKeyHash, x, y }: NewNote): NoteRecord {
-    this.db.prepare('INSERT INTO note (id, retro_id, region, content, owner_key_hash, x, y) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, retroId, region, JSON.stringify(content), ownerKeyHash, x, y);
+    const { changes } = this.db
+      .prepare('INSERT INTO note (id, retro_id, region, content, owner_key_hash, x, y) SELECT ?, id, ?, ?, ?, ?, ? FROM retro WHERE id = ? AND closed_at IS NULL')
+      .run(id, region, JSON.stringify(content), ownerKeyHash, x, y, retroId);
+    if (Number(changes) === 0) throw new Error(`The retro ${retroId} is closed or does not exist`);
     return this.find(id)!;
   }
 
@@ -108,8 +144,55 @@ export class SqliteNoteStore implements NoteStore {
     return row.total;
   }
 
+  countWritten(retroId: string): number {
+    return (this.db.prepare('SELECT COUNT(*) AS total FROM note WHERE retro_id = ? AND times_carried = 0').get(retroId) as { total: number }).total;
+  }
+
   setContent(id: string, content: Json): void {
-    this.requireOne(this.db.prepare(`UPDATE note SET content = ?, updated_at = ${NOW} WHERE id = ?`).run(JSON.stringify(content), id).changes, id);
+    this.requireOne(this.db.prepare(`UPDATE note SET content = ?, updated_at = ${NOW} WHERE id = ? AND ${IN_OPEN_RETRO}`).run(JSON.stringify(content), id).changes, id);
+  }
+
+  setResponsible(id: string, responsible: string | null): void {
+    this.requireOne(this.db.prepare(`UPDATE note SET responsible = ?, updated_at = ${NOW} WHERE id = ? AND region = 'actions' AND ${IN_OPEN_RETRO}`).run(responsible, id).changes, id);
+  }
+
+  setReview(id: string, status: ReviewStatus | null): void {
+    this.requireOne(this.db.prepare(`UPDATE note SET review_status = ?, updated_at = ${NOW} WHERE id = ? AND region = 'actions' AND ${IN_OPEN_RETRO}`).run(status, id).changes, id);
+  }
+
+  countUnreviewed(retroId: string): number {
+    return (this.db.prepare("SELECT COUNT(*) AS total FROM note WHERE retro_id = ? AND region = 'actions' AND review_status IS NULL").get(retroId) as { total: number }).total;
+  }
+
+  carryActions(retroId: string): number {
+    // A savepoint, so that the copy is one step both on its own and inside the transaction that opens the retro.
+    this.db.exec('SAVEPOINT carry');
+    try {
+      const target = this.db.prepare('SELECT COUNT(*) AS total FROM note WHERE retro_id = ?').get(retroId) as { total: number };
+      // The most recent retro that was closed, which is the one whose review the next retro follows. A retro that was discarded left nothing behind, so it is never the source.
+      const source = this.db.prepare('SELECT id FROM retro WHERE closed_at IS NOT NULL ORDER BY closed_at DESC, rowid DESC LIMIT 1').get() as { id: string } | undefined;
+      if (target.total > 0 || !source) {
+        this.db.exec('RELEASE carry');
+        return 0;
+      }
+      const kept = this.db
+        .prepare("SELECT * FROM note WHERE retro_id = ? AND region = 'actions' AND review_status = 'keep' ORDER BY y, x, created_at, rowid")
+        .all(source.id) as unknown as NoteRow[];
+      const insert = this.db.prepare(
+        `INSERT INTO note (id, retro_id, region, content, owner_key_hash, stack_id, x, y, responsible, review_status, times_carried)
+         SELECT ?, id, 'actions', ?, ?, NULL, ?, ?, ?, NULL, ? FROM retro WHERE id = ? AND closed_at IS NULL`,
+      );
+      kept.forEach((note, index) => {
+        const at = tidyCell(index);
+        insert.run(randomBytes(12).toString('hex'), note.content, NO_OWNER_KEY_HASH, at.x, at.y, note.responsible, note.times_carried + 1, retroId);
+      });
+      this.db.exec('RELEASE carry');
+      return kept.length;
+    } catch (error) {
+      this.db.exec('ROLLBACK TO carry');
+      this.db.exec('RELEASE carry');
+      throw error;
+    }
   }
 
   imageHashes(): Set<string> {
@@ -119,7 +202,7 @@ export class SqliteNoteStore implements NoteStore {
   }
 
   place(placements: readonly NotePlacement[]): void {
-    const update = this.db.prepare(`UPDATE note SET x = ?, y = ?, stack_id = ?, updated_at = ${NOW} WHERE id = ?`);
+    const update = this.db.prepare(`UPDATE note SET x = ?, y = ?, stack_id = ?, updated_at = ${NOW} WHERE id = ? AND ${IN_OPEN_RETRO}`);
     this.db.exec('BEGIN IMMEDIATE');
     try {
       for (const { id, x, y, stackId } of placements) this.requireOne(update.run(x, y, stackId, id).changes, id);
@@ -131,7 +214,7 @@ export class SqliteNoteStore implements NoteStore {
   }
 
   remove(id: string): void {
-    this.requireOne(this.db.prepare('DELETE FROM note WHERE id = ?').run(id).changes, id);
+    this.requireOne(this.db.prepare(`DELETE FROM note WHERE id = ? AND ${IN_OPEN_RETRO}`).run(id).changes, id);
   }
 
   private requireOne(changes: number | bigint, id: string): void {

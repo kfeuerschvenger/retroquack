@@ -98,6 +98,8 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
   const present = roster.people.filter((person) => person.online).length;
   const tallies = voteTallies(vote);
   const readable = noteState.notes.filter((note) => !note.hidden);
+  /** The closing review decides about every action before the retro closes. */
+  const unreviewed = retro.phase === 'closing' ? noteState.notes.filter((note) => note.region === 'actions' && note.review === null).length : 0;
   const subject = vote && vote.noteIds.length === 1 ? (readable.find((note) => note.id === vote.noteIds[0])?.text ?? null) : null;
 
   /** The panel of the vote on show, over the office or inside the board, which keeps everything outside it out of reach while it is open. */
@@ -201,6 +203,7 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
             onEdit={(title, subtitle, sprint) => session.editRetro(title, subtitle, sprint)}
             onDiscard={() => session.discardRetro()}
             openFailed={openFailed}
+            unreviewed={unreviewed}
             onMove={(from, direction) => session.moveRetro(from, direction)}
             onClose={() => session.closeRetro()}
             onStartTimer={(minutes) => session.startTimer(minutes)}
@@ -248,7 +251,7 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
         onClose={close}
         onFiled={() => bridge.emit('filed', 'board')}
       />
-      <ArchiveFolder open={open === 'cabinet'} cabinet={bridge.getState().objects.cabinet} onClose={close} onFiled={() => bridge.emit('filed', 'cabinet')} />
+      <ArchiveFolder open={open === 'cabinet'} cabinet={bridge.getState().objects.cabinet} book={session.archive} onClose={close} onFiled={() => bridge.emit('filed', 'cabinet')} />
       <NewsBoard open={open === 'news'} news={bridge.getState().objects.news} entries={CHANGELOG} since={news.since} onClose={close} onFiled={() => bridge.emit('filed', 'news')} />
       <WardrobeWindow
         open={open === 'wardrobe'}

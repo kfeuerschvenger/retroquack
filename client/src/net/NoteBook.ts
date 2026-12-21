@@ -1,4 +1,4 @@
-import { documentText, imageHashes, type NoteAction, type NoteAnswer, type NoteRefusal, type NotesUpdate, type NoteView, type Region, type RichDocument, type Spotlight } from '@retroquack/shared';
+import { documentText, imageHashes, type NoteAction, type NoteAnswer, type NoteRefusal, type NotesUpdate, type NoteView, type Region, type ReviewStatus, type RichDocument, type Spotlight } from '@retroquack/shared';
 import { newNoteId, newOwnerKey, recallNoteKeys, rememberNoteKey, forgetNoteKey, type NoteKeys } from './noteKeys.ts';
 
 /** A note as the interface draws it. It has no author, because nothing that reaches the browser names one. */
@@ -16,6 +16,12 @@ export interface NoteItem {
   content: RichDocument | null;
   /** This browser holds the key of the note, so it may edit and delete it. */
   mine: boolean;
+  /** Who is responsible for the action, when it has an owner. */
+  owner: string | null;
+  /** How many retros the action has been carried through. A carried action has no author, so only the facilitator changes it. */
+  carried: number;
+  /** What the closing review decided about the action. */
+  review: ReviewStatus | null;
 }
 
 /** A refusal that nobody was waiting for, shown until the person dismisses it. `count` makes a repeated refusal a new one. */
@@ -140,11 +146,15 @@ export class NoteBook {
   applyAnswer(answer: NoteAnswer): void {
     const waiter = this.waiting.get(this.waitKey(answer.action, answer.id));
     if (waiter) return waiter(answer);
-    if (!answer.ok) {
-      this.problems += 1;
-      this.problem = { action: answer.action, reason: answer.reason, count: this.problems };
-      this.publish();
-    }
+    this.report(answer);
+  }
+
+  /** Shows a refusal that nobody else is going to show, until the person dismisses it. */
+  report(answer: NoteAnswer): void {
+    if (answer.ok) return;
+    this.problems += 1;
+    this.problem = { action: answer.action, reason: answer.reason, count: this.problems };
+    this.publish();
   }
 
   dismissProblem(): void {
@@ -175,6 +185,16 @@ export class NoteBook {
       if (answer.ok) this.drop(id);
       return answer;
     });
+  }
+
+  /** Names who is responsible for an action, or takes the name away with `null`. */
+  setOwner(id: string, owner: string | null): Promise<NoteAnswer> {
+    return this.ask('owner', id, () => this.send('setActionOwner', { id, owner, ...this.proof(id) }));
+  }
+
+  /** The facilitator keeps an action for the next retro or drops it. */
+  review(id: string, status: ReviewStatus | null): Promise<NoteAnswer> {
+    return this.ask('review', id, () => this.send('reviewAction', { id, status }));
   }
 
   /** Moves a note on this screen at once and tells the server, which has the last word. */
@@ -255,6 +275,9 @@ export class NoteBook {
       text: view.hidden ? '' : documentText(view.content) || (imageHashes(view.content).length > 0 ? imageLabel(view.content) : ''),
       content: view.hidden ? null : view.content,
       mine: view.id in this.keys,
+      owner: view.hidden ? null : view.owner,
+      carried: view.hidden ? 0 : view.carried,
+      review: view.hidden ? null : view.review,
     }));
     this.snapshot = { notes, spotlight: this.spotlighted, problem: this.problem };
     this.listeners.forEach((listener) => listener());
