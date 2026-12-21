@@ -37,6 +37,12 @@ export interface NoteState {
   problem: NoteProblem | null;
 }
 
+interface PublishedItem {
+  view: NoteView;
+  mine: boolean;
+  item: NoteItem;
+}
+
 type Send = (type: string, payload: object) => void;
 
 /** The description of the image of a note, or a plain word for it when it has none. */
@@ -55,6 +61,8 @@ const ANSWER_TIMEOUT_MS = 10_000;
 export class NoteBook {
   private readonly send: Send;
   private views = new Map<string, NoteView>();
+  /** The item that each note was last published as, with what it was made from. */
+  private items = new Map<string, PublishedItem>();
   private spotlighted: Spotlight | null = null;
   private problem: NoteProblem | null = null;
   private problems = 0;
@@ -264,7 +272,22 @@ export class NoteBook {
   }
 
   private publish(): void {
-    const notes: NoteItem[] = [...this.views.values()].map((view) => ({
+    const items = new Map<string, PublishedItem>();
+    const notes = [...this.views.values()].map((view) => {
+      const mine = view.id in this.keys;
+      const before = this.items.get(view.id);
+      // A note that did not change keeps its object, so that what shows it can tell that there is nothing to draw again.
+      const item = before && before.view === view && before.mine === mine ? before.item : this.itemOf(view, mine);
+      items.set(view.id, { view, mine, item });
+      return item;
+    });
+    this.items = items;
+    this.snapshot = { notes, spotlight: this.spotlighted, problem: this.problem };
+    this.listeners.forEach((listener) => listener());
+  }
+
+  private itemOf(view: NoteView, mine: boolean): NoteItem {
+    return {
       id: view.id,
       region: view.region,
       x: view.x,
@@ -274,12 +297,10 @@ export class NoteBook {
       // A note that is only an image is read by its description, or just as an image.
       text: view.hidden ? '' : documentText(view.content) || (imageHashes(view.content).length > 0 ? imageLabel(view.content) : ''),
       content: view.hidden ? null : view.content,
-      mine: view.id in this.keys,
+      mine,
       owner: view.hidden ? null : view.owner,
       carried: view.hidden ? 0 : view.carried,
       review: view.hidden ? null : view.review,
-    }));
-    this.snapshot = { notes, spotlight: this.spotlighted, problem: this.problem };
-    this.listeners.forEach((listener) => listener());
+    };
   }
 }

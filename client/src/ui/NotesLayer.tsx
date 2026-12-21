@@ -1,6 +1,6 @@
 import { FIELD, findClearSpot, NOTE_SIZE, notesRevealed, regionAccess, TIDY_GAP, tidyCell, type Phase, type Region, type RichDocument } from '@retroquack/shared';
 import { AlertDialog } from 'radix-ui';
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { NoteBook, NoteItem } from '../net/NoteBook.ts';
 import { ActionOwnerDialog } from './ActionOwnerDialog.tsx';
 import { es } from './es.ts';
@@ -41,6 +41,12 @@ export function NotesLayer({ region, phase, notes, book, facilitating, spotlight
   const title = es.regions[region].title;
   const open = regionAccess(phase, region) === 'open';
   const revealed = notesRevealed(phase);
+  // The cards skip drawing again when their props are the same, which holds only if these functions are the same between renders.
+  const moveNote = useCallback((id: string, x: number, y: number) => book.move(id, x, y), [book]);
+  const stackNote = useCallback((id: string, onto: string) => book.stack(id, onto), [book]);
+  const editNote = useCallback((id: string) => setDialog({ mode: 'edit', id }), []);
+  const deleteNote = useCallback((id: string) => setDialog({ mode: 'delete', id }), []);
+  const clearSelection = useCallback(() => setSelectedId(null), []);
 
   useLayoutEffect(() => {
     const element = root.current;
@@ -122,11 +128,11 @@ export function NotesLayer({ region, phase, notes, book, facilitating, spotlight
             tally={tallies?.get(note.id)}
             showReview={reviewing}
             onSelect={setSelectedId}
-            onMove={(id, x, y) => book.move(id, x, y)}
-            onStack={(id, onto) => book.stack(id, onto)}
-            onEdit={(id) => setDialog({ mode: 'edit', id })}
-            onDelete={(id) => setDialog({ mode: 'delete', id })}
-            onEscape={() => setSelectedId(null)}
+            onMove={moveNote}
+            onStack={stackNote}
+            onEdit={editNote}
+            onDelete={deleteNote}
+            onEscape={clearSelection}
           />
         ))}
       </div>

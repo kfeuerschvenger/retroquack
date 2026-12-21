@@ -2,7 +2,7 @@
   "name": "retroquack",
   "description": "A virtual pixel art office for sprint retrospectives, ducks included.",
   "private": true,
-  "version": "0.13.1",
+  "version": "0.14.0",
   "license": "MIT",
   "author": "Kevin Feuerschvenger (https://feuerschvenger.com/)",
   "engines": {

@@ -1,9 +1,10 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
+import { retroquackAssets } from './build/assets.ts';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), retroquackAssets()],
   build: {
     // Phaser is one large vendor file that only changes on an upgrade. The limit sits above it and still flags anything else that grows.
     chunkSizeWarningLimit: 1600,

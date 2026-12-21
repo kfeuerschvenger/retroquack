@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useCallback, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import type { ObjectId, OfficeBridge } from '../bridge/officeBridge.ts';
 import { es } from './es.ts';
 
@@ -12,25 +12,50 @@ const clamp = (value: number, low: number, high: number) => Math.max(low, Math.m
 
 /**
  * The label over an object that opens a window. It is a real button that is always in the tab order, which is how someone without a mouse reaches the object from anywhere.
+ *
+ * The object moves on screen with the camera, which is every frame while a person walks. The button follows it through its own style, outside React, and only while it can be seen: an invisible label cannot be pointed at, and it is put in place before it shows or takes the focus.
  */
 export function ObjectLabel({ bridge, id }: { bridge: OfficeBridge; id: ObjectId }) {
-  const { objects, highlight } = useSyncExternalStore(bridge.subscribe, bridge.getState);
-  const place = objects[id];
-  if (!place) return null;
-  const shown = highlight?.id === id;
+  const present = useSyncExternalStore(bridge.subscribe, () => bridge.getState().objects[id] !== undefined);
+  const mode = useSyncExternalStore(bridge.subscribe, () => {
+    const { highlight } = bridge.getState();
+    return highlight?.id === id ? highlight.by : 'off';
+  });
+  const shown = mode !== 'off';
+  const button = useRef<HTMLButtonElement>(null);
+
+  const follow = useCallback(() => {
+    const place = bridge.getState().objects[id];
+    const element = button.current;
+    if (!place || !element) return;
+    const left = clamp(place.x + place.width / 2, HALF_WIDTH, window.innerWidth - HALF_WIDTH);
+    const top = clamp(place.y - GAP, HEIGHT, window.innerHeight);
+    element.style.transform = `translate(${left}px, ${top}px)`;
+  }, [bridge, id]);
+
+  useLayoutEffect(() => {
+    follow();
+    return shown ? bridge.subscribeLayout(follow) : undefined;
+  }, [bridge, follow, shown, present]);
+
+  if (!present) return null;
   const { name, action } = es.objects[id];
   return (
     <button
+      ref={button}
       type="button"
       onClick={() => bridge.emit('open', id)}
-      onFocus={() => bridge.emit('focusObject', id)}
+      onFocus={() => {
+        follow();
+        bridge.emit('focusObject', id);
+      }}
       onBlur={() => bridge.emit('focusObject', null)}
-      style={{ left: clamp(place.x + place.width / 2, HALF_WIDTH, window.innerWidth - HALF_WIDTH), top: clamp(place.y - GAP, HEIGHT, window.innerHeight) }}
+      style={{ left: 0, top: 0 }}
       className={`object-label ${shown ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
     >
       <strong className="font-pixel text-base">{name}</strong>
       <span>{action}</span>
-      <kbd>{es.objects[shown && highlight.by === 'pointer' ? 'pointer' : 'key']}</kbd>
+      <kbd>{es.objects[mode === 'pointer' ? 'pointer' : 'key']}</kbd>
     </button>
   );
 }

@@ -43,7 +43,11 @@ The script pulls `main`, rebuilds the image on the Pi, restarts the container an
 | `CLIENT_IP_HEADER` | `x-real-ip` | nginx-proxy-manager overwrites `X-Real-IP` with the address of the visitor, so the limit of failed keys counts each visitor apart. |
 | `PROXY_NETWORK` | `nginxproxymanager_default` | The Docker network of the proxy. `CLIENT_IP_HEADER` is trusted from any container on this network, so it must hold only the proxy and services that you trust. |
 
-Cache Assets stays off because the server sets its own `Cache-Control`: content-hashed files are immutable, and the rest are checked on every visit.
+Cache Assets stays off because the server sets its own `Cache-Control`: content-hashed files are immutable, and the rest are checked on every visit. The sprites under `/assets/office` and `/assets/lpc` carry a version of their folder in the address (`?v=<hash>`) and are immutable too, so a browser asks for them only after a build changes them.
+
+Compression is done once, by the build, and not by the proxy or by the server on each request: `npm run build` writes a `.br` and a `.gz` next to every script, style, page and other text file, and the server sends the one that the browser accepts, with `Vary: Accept-Encoding`. Images and fonts are not compressed again. This costs the Pi no processor, because every file is compressed before the deploy.
+
+SQLite runs in WAL mode with `synchronous = NORMAL`, so a write does not wait for the disk. The database stays consistent after any crash. After a power cut, the writes since the last checkpoint may be missing: that is up to a few tens of seconds, until SQLite checkpoints the log (about every 1000 pages) and the operating system flushes it. A crash of the process loses nothing that was committed.
 
 A server started with `--development` and no hashes uses the keys `cuac` for the team and `pato` for the facilitator, and says so in its log.
 

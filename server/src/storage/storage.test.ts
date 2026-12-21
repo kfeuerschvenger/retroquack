@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { dataDir, databasePath } from './dataDir.ts';
 import { currentVersion, migrate } from './migrate.ts';
 import { MIGRATIONS, type Migration } from './migrations.ts';
-import { openStorage } from './Storage.ts';
+import { configure, openStorage } from './Storage.ts';
 
 const folders: string[] = [];
 const tempFolder = () => {
@@ -243,6 +243,33 @@ describe('the lifecycle of a retro in the storage', () => {
     expect(() => retros.setTimer(id, 1)).toThrow(/closed/);
     expect(() => retros.close(id)).toThrow(/closed/);
     expect(retros.find(id)).toMatchObject({ phase: 'closing', closedAt: closed.closedAt });
+  });
+});
+
+describe('the connection', () => {
+  const pragma = (db: DatabaseSync, name: string) => Object.values(db.prepare(`PRAGMA ${name}`).get() as Record<string, unknown>)[0];
+
+  it('uses the write-ahead log and syncs it when it is checkpointed, on a file', () => {
+    const db = new DatabaseSync(join(tempFolder(), 'test.db'));
+    configure(db, true);
+    expect(pragma(db, 'journal_mode')).toBe('wal');
+    // 1 is NORMAL, and 2 is FULL.
+    expect(pragma(db, 'synchronous')).toBe(1);
+    expect(pragma(db, 'foreign_keys')).toBe(1);
+    db.close();
+  });
+
+  it('answers the hot reads of a retro from an index', () => {
+    const db = new DatabaseSync(':memory:');
+    configure(db, false);
+    migrate(db);
+    const plan = (sql: string) => (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as { detail: string }[]).map(({ detail }) => detail).join(' | ');
+    expect(plan('SELECT * FROM note WHERE retro_id = ? ORDER BY created_at, rowid')).toMatch(/USING INDEX note_by_retro/);
+    expect(plan('SELECT COUNT(*) FROM note WHERE retro_id = ? AND region = ?')).toMatch(/USING (COVERING )?INDEX note_by_retro/);
+    expect(plan('SELECT * FROM vote WHERE retro_id = ? ORDER BY ended_at, rowid')).toMatch(/USING INDEX vote_by_retro/);
+    expect(plan('SELECT * FROM note WHERE id = ?')).toMatch(/PRIMARY KEY|autoindex/);
+    expect(plan('SELECT * FROM retro WHERE closed_at IS NULL')).toMatch(/INDEX one_open_retro/);
+    db.close();
   });
 });
 
