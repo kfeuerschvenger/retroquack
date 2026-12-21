@@ -6,13 +6,14 @@
  * The keys are read from TEAM_KEY and FACILITATOR_KEY, never from the command line. A server on this machine falls back to the keys of the development server. A retro that is closed stays in the filing cabinet for good, so `--through archive` belongs on a throwaway data directory.
  */
 import { parseArgs } from 'node:util';
+import { PHASE } from '@retroquack/shared';
 import { readKeys, ToolError } from './lib/office.ts';
 import { describeSeed, runSeed, SEED_STAGES, type SeedStage } from './lib/seedRetro.ts';
 
 const { values } = parseArgs({
   options: {
     url: { type: 'string', default: 'http://localhost:2567' },
-    through: { type: 'string', default: 'discussion' },
+    through: { type: 'string', default: PHASE.discussion },
     bots: { type: 'string', default: '5' },
     force: { type: 'boolean', default: false },
   },

@@ -6,6 +6,7 @@ import {
 import { ArchiveBook } from './ArchiveBook.ts';
 import { recallVoted, rememberVoted } from './ballot.ts';
 import { NoteBook } from './NoteBook.ts';
+import type { Send } from './send.ts';
 
 /** Why someone could not enter, or had to leave. */
 export type Problem = 'wrongKey' | 'tooManyAttempts' | 'invalid' | 'full' | 'unreachable' | 'lost';
@@ -44,10 +45,12 @@ export class OfficeSession {
   private readonly markListeners = new Set<() => void>();
   /** What the server last said about the marks: the own one, and the names behind the counts when this person facilitates. */
   marks: MarksUpdate = { mine: null };
+  /** Every message to the room goes through here, so that its type and payload are checked against the protocol. */
+  private readonly send: Send = (type, payload) => this.room.send(type, payload);
   /** The notes of the open retro, with the keys that this browser holds for its own. */
-  readonly notes = new NoteBook((type, payload) => this.room.send(type, payload));
+  readonly notes = new NoteBook(this.send);
   /** The closed retros of the filing cabinet. */
-  readonly archive = new ArchiveBook((type, payload) => this.room.send(type, payload));
+  readonly archive = new ArchiveBook(this.send);
   /** The id of the last anonymous vote that this browser answered. It says that the answer counted and nothing about which one it was. */
   private votedIn: string | null = recallVoted();
   private readonly votedListeners = new Set<() => void>();
@@ -93,7 +96,7 @@ export class OfficeSession {
 
   private askForClock(): void {
     this.clockSentAt = Date.now();
-    this.room.send('clock', {});
+    this.send('clock', {});
   }
 
   /** The server answered at some moment between the request and the answer, and the middle is the best guess. A slower measure than the best one is likely to be skewed, so it is ignored. */
@@ -133,19 +136,19 @@ export class OfficeSession {
   }
 
   move({ x, y }: Point): void {
-    this.room.send('move', { x, y });
+    this.send('move', { x, y });
   }
 
   emote(emote: Emote): void {
-    this.room.send('emote', { emote });
+    this.send('emote', { emote });
   }
 
   changeCharacter(character: Character): void {
-    this.room.send('character', character);
+    this.send('character', character);
   }
 
   pokeDuck(): void {
-    this.room.send('pokeDuck', {});
+    this.send('pokeDuck', {});
   }
 
   /** The session id of whoever holds the role of facilitator, or an empty text while it is vacant. */
@@ -154,75 +157,75 @@ export class OfficeSession {
   }
 
   claimFacilitator(key: string): Promise<FacilitatorAnswer> {
-    return this.askAboutRole('claim', () => this.room.send('claimFacilitator', { key }));
+    return this.askAboutRole('claim', () => this.send('claimFacilitator', { key }));
   }
 
   handOverFacilitator(to: string): Promise<FacilitatorAnswer> {
-    return this.askAboutRole('handOver', () => this.room.send('handOverFacilitator', { to }));
+    return this.askAboutRole('handOver', () => this.send('handOverFacilitator', { to }));
   }
 
   dropFacilitator(): Promise<FacilitatorAnswer> {
-    return this.askAboutRole('drop', () => this.room.send('dropFacilitator', {}));
+    return this.askAboutRole('drop', () => this.send('dropFacilitator', {}));
   }
 
   createRetro(): Promise<RetroAnswer> {
-    return this.askAboutRetro('create', () => this.room.send('createRetro', {}));
+    return this.askAboutRetro('create', () => this.send('createRetro', {}));
   }
 
   editRetro(title: RichDocument, subtitle: RichDocument | null, sprint: number): Promise<RetroAnswer> {
-    return this.askAboutRetro('edit', () => this.room.send('editRetro', { title, subtitle, sprint }));
+    return this.askAboutRetro('edit', () => this.send('editRetro', { title, subtitle, sprint }));
   }
 
   discardRetro(): Promise<RetroAnswer> {
-    return this.askAboutRetro('discard', () => this.room.send('discardRetro', {}));
+    return this.askAboutRetro('discard', () => this.send('discardRetro', {}));
   }
 
   moveRetro(from: Phase, direction: 'next' | 'back'): Promise<RetroAnswer> {
-    return this.askAboutRetro('move', () => this.room.send('moveRetro', { from, direction }));
+    return this.askAboutRetro('move', () => this.send('moveRetro', { from, direction }));
   }
 
   closeRetro(): Promise<RetroAnswer> {
-    return this.askAboutRetro('close', () => this.room.send('closeRetro', {}));
+    return this.askAboutRetro('close', () => this.send('closeRetro', {}));
   }
 
   startTimer(minutes: number): Promise<RetroAnswer> {
-    return this.askAboutRetro('timer', () => this.room.send('startTimer', { minutes }));
+    return this.askAboutRetro('timer', () => this.send('startTimer', { minutes }));
   }
 
   addTime(minutes: number): Promise<RetroAnswer> {
-    return this.askAboutRetro('timer', () => this.room.send('addTime', { minutes }));
+    return this.askAboutRetro('timer', () => this.send('addTime', { minutes }));
   }
 
   stopTimer(): Promise<RetroAnswer> {
-    return this.askAboutRetro('timer', () => this.room.send('stopTimer', {}));
+    return this.askAboutRetro('timer', () => this.send('stopTimer', {}));
   }
 
   /** The facilitator expands a region to full screen for everybody, or collapses it. */
   expandRegion(region: Region | null): Promise<RetroAnswer> {
-    return this.askAboutRetro('expand', () => this.room.send('expandRegion', { region }));
+    return this.askAboutRetro('expand', () => this.send('expandRegion', { region }));
   }
 
   /** The facilitator opens a vote, ends the one that runs, or takes its results off the screen. */
   startVote(request: VoteStart): Promise<RetroAnswer> {
-    return this.askAboutRetro('vote', () => this.room.send('startVote', request));
+    return this.askAboutRetro('vote', () => this.send('startVote', request));
   }
 
   endVote(): Promise<RetroAnswer> {
-    return this.askAboutRetro('vote', () => this.room.send('endVote', {}));
+    return this.askAboutRetro('vote', () => this.send('endVote', {}));
   }
 
   dismissVote(): Promise<RetroAnswer> {
-    return this.askAboutRetro('vote', () => this.room.send('dismissVote', {}));
+    return this.askAboutRetro('vote', () => this.send('dismissVote', {}));
   }
 
   /** Answers an anonymous vote. The server counts it once and keeps no record of who sent it, and neither does this browser beyond the id of the vote. */
   castVote(id: string, option: number): Promise<VoteAnswer> {
-    return this.ask<VoteAnswer>('voteAnswer', 'cast', () => this.room.send('castVote', { id, option })).then((answer) => (answer.ok || answer.reason ? answer : { ...answer, reason: 'unavailable' }));
+    return this.ask<VoteAnswer>('voteAnswer', 'cast', () => this.send('castVote', { id, option })).then((answer) => (answer.ok || answer.reason ? answer : { ...answer, reason: 'unavailable' }));
   }
 
   /** Sends an opinion to the suggestion box, where everybody in the office and the developer read it. Without an answer in time, the answer is that the server is not available. */
   sendFeedback(request: FeedbackRequest): Promise<FeedbackAnswer> {
-    return this.ask<FeedbackAnswer>('feedbackAnswer', 'send', () => this.room.send('sendFeedback', request)).then((answer) => (answer.ok || answer.reason ? answer : { ...answer, reason: 'unavailable' }));
+    return this.ask<FeedbackAnswer>('feedbackAnswer', 'send', () => this.send('sendFeedback', request)).then((answer) => (answer.ok || answer.reason ? answer : { ...answer, reason: 'unavailable' }));
   }
 
   /** Asks for one page of the opinions of the office, the newest first: the first page for `null`, or the ones older than the opinion with that id. Without an answer in time, the answer is that the server is not available. */
@@ -238,7 +241,7 @@ export class OfficeSession {
         if (page.before === before) finish(page);
       });
       const timer = setTimeout(() => finish({ ok: false, before, reason: 'unavailable' }), ANSWER_TIMEOUT_MS);
-      this.room.send('requestFeedback', { before });
+      this.send('requestFeedback', { before });
     });
   }
 
@@ -259,7 +262,7 @@ export class OfficeSession {
 
   /** Tells the room whether this person is done with their private writing. */
   markReady(mark: ReadyMark | 'none'): void {
-    this.room.send('markReady', { mark });
+    this.send('markReady', { mark });
   }
 
   leave(): void {

@@ -1,4 +1,4 @@
-import { PHASES, type ReadyMark } from '@retroquack/shared';
+import { isPrivateWriting, PHASES, type ReadyMark } from '@retroquack/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { recallRetroBarCollapsed, rememberRetroBarCollapsed } from '../net/retroBarCollapsed.ts';
 import { formatClock, useCountdown, type RetroView } from '../net/useRetro.ts';
@@ -25,7 +25,7 @@ export function RetroBar({ retro, now, onMark, facilitating, children }: Props) 
   const [collapsed, setCollapsed] = useState(recallRetroBarCollapsed);
   // The only things announced are a change of phase and the end of the timer. This region is always in the page, so that a change of its text is read once, expanded or not.
   const announcement = phase ? `${es.retro.step(PHASES.indexOf(phase) + 1, PHASES.length)}: ${es.retro.phases[phase]}` : '';
-  const timing = phase === 'writing' ? remaining : null;
+  const timing = isPrivateWriting(phase) ? remaining : null;
   const over = timing !== null && timing <= 0;
   const [changed, setChanged] = useState(false);
   const previousPhase = useRef(phase);
@@ -78,7 +78,7 @@ export function RetroBar({ retro, now, onMark, facilitating, children }: Props) 
                   {retro.title}
                   {retro.subtitle && <span className="retro-subtitle"> · {retro.subtitle}</span>}
                 </p>
-                {phase === 'writing' && (
+                {isPrivateWriting(phase) && (
                   <>
                     {remaining !== null && <Countdown remaining={remaining} />}
                     <Marks retro={retro} onMark={onMark} facilitating={facilitating} />

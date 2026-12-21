@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
-  clampToField, findClearSpot, imageHashes, IMAGES_PER_BOARD, NOTE_SIZE, NOTES_PER_BOARD, NOTES_PER_REGION, notesRevealed, regionAccess, stackOffset, tidyCell,
+  clampToField, dissolvesStacks, findClearSpot, imageHashes, IMAGES_PER_BOARD, NOTE_SIZE, NOTES_PER_BOARD, NOTES_PER_REGION, notesRevealed, regionAccess, reviewingActions, stackOffset, tidyCell,
   type NoteAction, type NoteRefusal, type NoteRequest as Request, type Phase, type Placement, type Region, type ServerMessages, type Spotlight,
 } from '@retroquack/shared';
 import { viewOf } from './noteViews.ts';
@@ -200,7 +200,7 @@ export class NoteBoard {
     const note = this.mine(storage, retroId, id);
     if (!note) return void this.refuse(session, 'review', 'absent', id);
     if (note.region !== 'actions') return void this.refuse(session, 'review', 'invalid', id);
-    if (phase !== 'closing') return void this.refuse(session, 'review', 'closed', id);
+    if (!reviewingActions(phase)) return void this.refuse(session, 'review', 'closed', id);
     this.attempt(session, 'review', id, () => {
       storage.notes.setReview(id, status);
       this.publish([storage.notes.find(id)!]);
@@ -342,7 +342,7 @@ export class NoteBoard {
   private dissolveStacks(): void {
     const { storage } = this;
     const phase = this.context.phase();
-    if (!storage || !phase || notesRevealed(phase)) return;
+    if (!storage || !phase || !dissolvesStacks(phase)) return;
     this.attempt('', 'unstack', undefined, () => {
       const all = storage.notes.list(this.context.retroId());
       const settled = all.filter((note) => note.stackId === null).map(({ id, region, x, y }) => ({ id, region, x, y }));

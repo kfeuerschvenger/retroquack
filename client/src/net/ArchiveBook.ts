@@ -1,4 +1,5 @@
 import type { ArchivedBoard, ArchivedBoardAnswer, ArchiveList } from '@retroquack/shared';
+import type { Send } from './send.ts';
 
 /** Why a board is not on screen: the archive no longer has it, or the office did not answer. */
 export type ArchiveFailure = 'absent' | 'unavailable';
@@ -15,8 +16,6 @@ export interface ArchiveState {
   /** The boards that were asked for and have not come yet. */
   loading: readonly string[];
 }
-
-type Send = (type: string, payload: object) => void;
 
 const NOTHING: ArchiveState = { list: null, listFailed: false, boards: {}, failures: {}, loading: [] };
 const ANSWER_TIMEOUT_MS = 10_000;

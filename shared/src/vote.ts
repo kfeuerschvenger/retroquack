@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { noteIdSchema } from './notes.ts';
 import type { Point } from './path.ts';
-import { hasVisibleText, notesRevealed, tidyText, type Phase } from './retro.ts';
+import { hasVisibleText, PHASE_RULES, tidyText, type Phase } from './retro.ts';
 
 /** How a vote is answered: by standing in a zone of the office floor, where everybody sees who stands where, or with buttons that nobody can trace. */
 export const VOTE_MODES = ['zones', 'anonymous'] as const;
@@ -23,7 +23,7 @@ export const VOTE_MIN_ANONYMOUS = 3;
 
 /** Votes are about notes that everybody can read, so they open in the phases where the notes are turned over. */
 export function votingAllowed(phase: Phase | undefined): boolean {
-  return phase !== undefined && notesRevealed(phase);
+  return phase !== undefined && PHASE_RULES[phase].voting;
 }
 
 const text = (max: number) =>

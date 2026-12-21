@@ -1,5 +1,5 @@
 import {
-  documentText, hasVisibleText, neighbourPhase, REFUSAL, SPRINT_MAX, SUBTITLE_MAX_LENGTH, TIMER_ADD_PRESETS, TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, TIMER_PRESETS, TITLE_MAX_LENGTH, votingAllowed,
+  documentText, hasVisibleText, isPrivateWriting, neighbourPhase, REFUSAL, retroEditable, SPRINT_MAX, SUBTITLE_MAX_LENGTH, TIMER_ADD_PRESETS, TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, TIMER_PRESETS, TITLE_MAX_LENGTH, votingAllowed,
   type Phase, type RetroAnswer, type RichDocument, type VoteStart,
 } from '@retroquack/shared';
 import type { Editor } from '@tiptap/react';
@@ -91,12 +91,12 @@ export function RetroControls({ retro, voteNotes = [], onBusy, openFailed = fals
         </>
       ) : (
         <div className="flex flex-wrap gap-2">
-          {phase === 'waiting' && (
+          {retroEditable(phase) && (
             <button type="button" className="small-button" aria-haspopup="dialog" onClick={() => setDialog('edit')}>
               {es.retro.controls.edit}
             </button>
           )}
-          {phase === 'waiting' && (
+          {retroEditable(phase) && (
             <button type="button" className="small-button" aria-haspopup="dialog" onClick={() => setDialog('discard')}>
               {es.retro.controls.discard}
             </button>
@@ -120,7 +120,7 @@ export function RetroControls({ retro, voteNotes = [], onBusy, openFailed = fals
               {es.vote.start}
             </button>
           )}
-          {phase === 'writing' &&
+          {isPrivateWriting(phase) &&
             (timerRunning ? (
               <>
                 {TIMER_ADD_PRESETS.map((minutes) => (
