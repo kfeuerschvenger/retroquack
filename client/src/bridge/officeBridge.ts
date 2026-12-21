@@ -51,6 +51,7 @@ export class OfficeBridge {
   private locked = false;
   private state: OfficeState = { objects: {}, zones: [], highlight: null, hasMoved: false, newsUnseen: false };
   private readonly stateListeners = new Set<() => void>();
+  private readonly layoutListeners = new Set<() => void>();
   private readonly eventListeners = new Map<keyof OfficeEvents, Set<Listener<never>>>();
 
   get inputLocked(): boolean {
@@ -63,17 +64,29 @@ export class OfficeBridge {
 
   getState = (): OfficeState => this.state;
 
+  /** Runs when something changes that the interface draws with React: which objects exist, what is highlighted, and the rest. It does not run when objects and zones only move on screen. */
   subscribe = (listener: () => void): (() => void) => {
     this.stateListeners.add(listener);
     return () => this.stateListeners.delete(listener);
   };
 
+  /** Runs each time the rectangles of the objects or of the zones change, which is every frame while the camera follows a person. What listens writes into the page itself and does not render, because a render of React per frame costs more than the walk. */
+  subscribeLayout = (listener: () => void): (() => void) => {
+    this.layoutListeners.add(listener);
+    return () => this.layoutListeners.delete(listener);
+  };
+
   /** Merges a change into the state, and notifies only when a value is different. */
   update(change: Partial<OfficeState>): void {
-    const keys = Object.keys(change) as (keyof OfficeState)[];
-    if (keys.every((key) => sameValue(this.state[key], change[key]))) return;
+    const keys = (Object.keys(change) as (keyof OfficeState)[]).filter((key) => !sameValue(this.state[key], change[key]));
+    if (keys.length === 0) return;
+    const before = this.state;
     this.state = { ...this.state, ...change };
-    this.stateListeners.forEach((listener) => listener());
+    const moved = keys.some((key) => key === 'objects' || key === 'zones');
+    if (moved) this.layoutListeners.forEach((listener) => listener());
+    // Moving a rectangle is not news to React. Having or losing one is: an object appears when the office is ready, and zones when a vote starts.
+    const drawn = keys.some((key) => (key === 'objects' ? !sameObjects(before.objects, this.state.objects) : key === 'zones' ? before.zones.length !== this.state.zones.length : true));
+    if (drawn) this.stateListeners.forEach((listener) => listener());
   }
 
   on<K extends keyof OfficeEvents>(event: K, listener: Listener<OfficeEvents[K]>): () => void {
@@ -86,6 +99,10 @@ export class OfficeBridge {
   emit<K extends keyof OfficeEvents>(event: K, payload: OfficeEvents[K]): void {
     this.eventListeners.get(event)?.forEach((listener) => (listener as Listener<OfficeEvents[K]>)(payload));
   }
+}
+
+function sameObjects(a: OfficeState['objects'], b: OfficeState['objects']): boolean {
+  return OBJECT_IDS.every((id) => (a[id] === undefined) === (b[id] === undefined));
 }
 
 function sameValue(a: unknown, b: unknown): boolean {

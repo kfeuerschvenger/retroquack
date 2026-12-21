@@ -1,5 +1,6 @@
 import { clampToField, NOTE_SIZE, NUDGE, NUDGE_FAR, type Region } from '@retroquack/shared';
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { memo, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { assetUrl } from '../assetUrl.ts';
 import type { NoteItem } from '../net/NoteBook.ts';
 import { es } from './es.ts';
 import { REGION_TONES } from './regionTones.ts';
@@ -9,6 +10,7 @@ import { RichText } from './RichText.tsx';
 const DRAG_THRESHOLD = 5;
 /** A held arrow key sends one move after this pause, so that the server sees one step and not thirty. */
 const NUDGE_SETTLE_MS = 160;
+const INCOGNITO_DUCK = assetUrl('office/incognito-duck.png');
 const TILTS = ['-0.8deg', '0.6deg', '-0.3deg', '1deg'];
 
 interface Props {
@@ -51,8 +53,12 @@ function noteUnder(x: number, y: number, except: string): string | null {
   return null;
 }
 
-/** One post-it on the board. It shows its text, or the incognito duck when the text is not for this person yet. It never shows who wrote it. */
-export function NoteCard({ note, region, scale, stackSize, selected, movable, editable, spotlit, turning, tally, showReview = false, onSelect, onMove, onStack, onEdit, onDelete, onEscape }: Props) {
+/**
+ * One post-it on the board. It shows its text, or the incognito duck when the text is not for this person yet. It never shows who wrote it.
+ *
+ * It renders again only when one of its own props changes, so a change to one note leaves the others alone. That holds as long as the callbacks it receives are stable and the note keeps its identity while it is unchanged.
+ */
+export const NoteCard = memo(function NoteCard({ note, region, scale, stackSize, selected, movable, editable, spotlit, turning, tally, showReview = false, onSelect, onMove, onStack, onEdit, onDelete, onEscape }: Props) {
   const { id, x, y, hidden } = note;
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -153,10 +159,10 @@ export function NoteCard({ note, region, scale, stackSize, selected, movable, ed
       onFocus={() => onSelect(id)}
       onKeyDown={key}
     >
-      {hidden ? <img className="incognito" src="/assets/office/incognito-duck.png" alt="" draggable={false} /> : note.content && <RichText className="note-text" document={note.content} />}
+      {hidden ? <img className="incognito" src={INCOGNITO_DUCK} alt="" draggable={false} /> : note.content && <RichText className="note-text" document={note.content} />}
       {turning && !hidden && (
         <span className="note-turn-duck" aria-hidden>
-          <img className="incognito" src="/assets/office/incognito-duck.png" alt="" draggable={false} />
+          <img className="incognito" src={INCOGNITO_DUCK} alt="" draggable={false} />
         </span>
       )}
       {tally && !hidden && (
@@ -182,4 +188,4 @@ export function NoteCard({ note, region, scale, stackSize, selected, movable, ed
       )}
     </div>
   );
-}
+});

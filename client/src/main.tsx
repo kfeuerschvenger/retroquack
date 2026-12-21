@@ -7,6 +7,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import './index.css';
+import { watchStaleChunks } from './net/staleChunks.ts';
+
+watchStaleChunks();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

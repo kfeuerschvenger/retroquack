@@ -1,5 +1,6 @@
 import { EMOTES, type Emote } from '@retroquack/shared';
 import { useEffect } from 'react';
+import { assetUrl } from '../assetUrl.ts';
 import type { OfficeBridge } from '../bridge/officeBridge.ts';
 import { es } from './es.ts';
 
@@ -32,7 +33,7 @@ export function EmoteBar({ bridge, onEmote }: { bridge: OfficeBridge; onEmote: (
             if (event.detail > 0) event.currentTarget.blur();
           }}
         >
-          <img src={`/assets/office/emote-${emote}.png`} alt="" width={40} height={42} />
+          <img src={assetUrl(`office/emote-${emote}.png`)} alt="" width={40} height={42} />
           <kbd>{index + 1}</kbd>
         </button>
       ))}

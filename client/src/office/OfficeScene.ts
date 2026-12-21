@@ -3,6 +3,7 @@ import {
   type Point, type VoteZone,
 } from '@retroquack/shared';
 import Phaser from 'phaser';
+import { assetUrl } from '../assetUrl.ts';
 import type { Highlight, ObjectId, OfficeBridge, ScreenRect } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { Avatar } from './Avatar.ts';
@@ -64,16 +65,15 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   preload(): void {
-    this.load.setPath('assets/');
-    for (const name of OFFICE_SPRITES) this.load.image(name, `office/${name}.png`);
-    this.load.spritesheet('duck', 'office/duck.png', { frameWidth: 32, frameHeight: 32 });
+    for (const name of OFFICE_SPRITES) this.load.image(name, assetUrl(`office/${name}.png`));
+    this.load.spritesheet('duck', assetUrl('office/duck.png'), { frameWidth: 32, frameHeight: 32 });
   }
 
   create(): void {
     this.buildRoom();
     const { id, state } = this.session;
     const { x, y } = state.people.get(id)!;
-    this.me = new Avatar(this, id, { x, y }, true);
+    this.me = new Avatar(this, { x, y }, true);
     this.lastSent = { x, y };
     this.duck = new Duck(this, state.duck, () => this.session.pokeDuck());
     this.buildAtmosphere();
@@ -237,7 +237,7 @@ export class OfficeScene extends Phaser.Scene {
       }
       let colleague = this.colleagues.get(key);
       if (!colleague) {
-        colleague = { avatar: new Avatar(this, key, person, false), track: new Track(person) };
+        colleague = { avatar: new Avatar(this, person, false), track: new Track(person) };
         this.colleagues.set(key, colleague);
       }
       colleague.avatar.describe(person.name, person.look, person.online, key === facilitator);

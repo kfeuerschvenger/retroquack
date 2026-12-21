@@ -204,6 +204,18 @@ export class SqliteStorage implements Storage {
   }
 }
 
+/** The settings of a connection. A database in memory has no file to log or to flush. */
+export function configure(db: DatabaseSync, onDisk: boolean): void {
+  if (onDisk) {
+    // Write-ahead logging lets a copy of the volume be consistent with the file, and a crash never leaves half a write.
+    db.exec('PRAGMA journal_mode = WAL');
+    // With WAL, NORMAL flushes the log when it is checkpointed and not on every commit, so a write does not wait for the disk. It never corrupts the database, whatever the crash. The tradeoff is durability: after a power cut, and not after a crash of the process, the commits since the last checkpoint may be missing. SQLite checkpoints when the log reaches about 1000 pages, and the operating system flushes dirty pages within some tens of seconds, so the window is up to a few tens of seconds of writes. node:sqlite is synchronous, so FULL would stop the game loop for a flush on each write.
+    db.exec('PRAGMA synchronous = NORMAL');
+  }
+  db.exec('PRAGMA foreign_keys = ON');
+  db.exec('PRAGMA busy_timeout = 5000');
+}
+
 /**
  * Opens the database at `path`, or in memory for ':memory:', and brings its schema up to date. A file keeps its folder created.
  */
@@ -211,10 +223,7 @@ export function openStorage(path: string): Storage {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   try {
-    // Write-ahead logging lets a copy of the volume be consistent with the file, and a crash never leaves half a write.
-    if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
-    db.exec('PRAGMA foreign_keys = ON');
-    db.exec('PRAGMA busy_timeout = 5000');
+    configure(db, path !== ':memory:');
     migrate(db);
   } catch (error) {
     db.close();

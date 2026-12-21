@@ -40,24 +40,75 @@ export function createGlow(scene: Phaser.Scene, key: string, source: string, fra
 }
 
 function glowOf(source: ImageData): ImageData {
-  const { width, height, data } = source;
-  const result = new ImageData(width, height);
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      let nearest = Infinity;
-      for (let dy = -GLOW_REACH; dy <= GLOW_REACH; dy += 1) {
-        for (let dx = -GLOW_REACH; dx <= GLOW_REACH; dx += 1) {
-          const sx = x + dx;
-          const sy = y + dy;
-          if (sx < 0 || sy < 0 || sx >= width || sy >= height || data[(sy * width + sx) * 4 + 3] === 0) continue;
-          nearest = Math.min(nearest, Math.hypot(dx, dy));
-        }
-      }
-      const step = Math.max(0, Math.ceil(nearest) - 1);
-      result.data.set([...(step < 2 ? GLOW_EDGE : GLOW_HALO), GLOW_ALPHA[step] ?? 0], (y * width + x) * 4);
-    }
+  const { width, height } = source;
+  return new ImageData(glowPixels(width, height, source.data), width, height);
+}
+
+/**
+ * The glow of a sprite as RGBA pixels: each pixel takes its colour and opacity from its distance to the nearest visible pixel of `data`. The distances come from an exact squared-distance transform in two passes, so the cost grows with the number of pixels and not with the reach of the glow times that number.
+ */
+export function glowPixels(width: number, height: number, data: ArrayLike<number>): Uint8ClampedArray<ArrayBuffer> {
+  const opaque = new Uint8Array(width * height);
+  for (let index = 0; index < opaque.length; index += 1) opaque[index] = data[index * 4 + 3] === 0 ? 0 : 1;
+  const distances = squaredDistances(width, height, opaque);
+  const result = new Uint8ClampedArray(width * height * 4);
+  for (let index = 0; index < distances.length; index += 1) {
+    // Nothing visible within reach leaves an invisible pixel.
+    const step = Math.max(0, Math.ceil(Math.sqrt(distances[index])) - 1);
+    result.set([...(step < 2 ? GLOW_EDGE : GLOW_HALO), GLOW_ALPHA[step] ?? 0], index * 4);
   }
   return result;
+}
+
+const FAR = 1e20;
+
+/** For each pixel, the squared distance to the nearest pixel that is set. A pixel with none gets a number larger than any distance of the image. */
+function squaredDistances(width: number, height: number, set: Uint8Array): Float64Array {
+  const grid = new Float64Array(width * height);
+  for (let index = 0; index < grid.length; index += 1) grid[index] = set[index] ? 0 : FAR;
+  const size = Math.max(width, height);
+  const line = new Float64Array(size);
+  const out = new Float64Array(size);
+  const hull = new Int32Array(size);
+  const bounds = new Float64Array(size + 1);
+  for (let x = 0; x < width; x += 1) {
+    for (let y = 0; y < height; y += 1) line[y] = grid[y * width + x];
+    lowerEnvelope(line, out, hull, bounds, height);
+    for (let y = 0; y < height; y += 1) grid[y * width + x] = out[y];
+  }
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) line[x] = grid[y * width + x];
+    lowerEnvelope(line, out, hull, bounds, width);
+    for (let x = 0; x < width; x += 1) grid[y * width + x] = out[x];
+  }
+  return grid;
+}
+
+/** One pass of the transform of Felzenszwalb and Huttenlocher: the lower envelope of the parabolas that each value of `line` makes, read at every position. */
+function lowerEnvelope(line: Float64Array, out: Float64Array, hull: Int32Array, bounds: Float64Array, length: number): void {
+  let last = 0;
+  hull[0] = 0;
+  bounds[0] = -Infinity;
+  bounds[1] = Infinity;
+  for (let q = 1; q < length; q += 1) {
+    let crossing: number;
+    for (;;) {
+      const p = hull[last];
+      crossing = (line[q] + q * q - (line[p] + p * p)) / (2 * q - 2 * p);
+      if (crossing > bounds[last]) break;
+      last -= 1;
+    }
+    last += 1;
+    hull[last] = q;
+    bounds[last] = crossing;
+    bounds[last + 1] = Infinity;
+  }
+  last = 0;
+  for (let q = 0; q < length; q += 1) {
+    while (bounds[last + 1] < q) last += 1;
+    const p = hull[last];
+    out[q] = (q - p) * (q - p) + line[p];
+  }
 }
 
 /** A soft oval shadow, drawn pixel by pixel so that it matches the density of the sprites. */
