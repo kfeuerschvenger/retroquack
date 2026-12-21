@@ -146,15 +146,84 @@ docker compose exec retroquack node server/src/feedbackCommand.ts --delete 12 --
 
 Options go after `--` with npm: `--since <date>` (`2026-12-01` or `2026-12-01T09:30:00Z`, UTC), `--version <x.y.z>`, `--limit <n>` for the newest ones, and `--json`. It prints the oldest first, indents every line of the text and drops control characters from it, and opens the file read-only from `DATA_DIR`, so the server keeps running. Only `--prune-before` or `--delete <id>`, each with `--yes`, opens it for writing, and they take no other option. A deleted opinion leaves the list of anybody who opens the box again; a window that was already open keeps it until it is closed. The command needs nothing that the runtime image lacks: it uses `node:sqlite`, `server/src` and the `server/package.json` that the image copies, and no development dependency.
 
+## Seed
+
+The seed fills the open retro with invented content in Spanish, over the same protocol that a browser uses, so that a whole retro can be looked at without writing one. It enters as a facilitator and as a few bots, and it never names a real team or company. Run it from a machine with the repository installed, giving the keys through the environment and never on the command line, where they would stay in the history of the terminal:
+
+```sh
+read -rsp 'Team key: ' TEAM_KEY; echo
+read -rsp 'Facilitator key: ' FACILITATOR_KEY; echo
+export TEAM_KEY FACILITATOR_KEY
+npm run seed --workspace server -- --url https://<your-domain> --through closing
+```
+
+Against a server on this machine the keys of the development server are the fallback, and against any other address they are required.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--url` | `http://localhost:2567` | The address of the office, as `http`, `https`, `ws` or `wss`. |
+| `--through` | `discussion` | The last stage it reaches: `writing`, `reveal`, `discussion`, `closing` or `archive`. |
+| `--bots` | `5` | How many bots write and vote, from 3 to 20. An anonymous vote shows its split only with 3 answers. |
+| `--force` | off | Adds to a board that already has notes. Without it the seed refuses. |
+
+```mermaid
+flowchart LR
+    A[Waiting: title and sprint] --> B[Writing: 25 notes, 2 with an image]
+    B --> C[Reveal: 3 stacks]
+    C --> D[Discussion: 2 votes, 5 actions with owners]
+    D --> E[Closing: keep or drop each action]
+    E --> F[Archive: the retro is closed]
+```
+
+What it leaves on the board:
+
+- 25 notes in the three regions of private writing, with bold, italic, underline, strikethrough, bullet and numbered lists, line breaks, an emoji and two small images that it draws itself.
+- Three stacks of notes that say the same thing, made after the reveal.
+- An anonymous vote about one note, and a vote by position where the bots walk to the zone of a topic.
+- Five actions, four with an owner. The closing review keeps three and drops two, plus the actions that an earlier retro handed on (kept the first time they arrive, dropped when they have been carried twice).
+
+It needs a retro that is waiting, or writing with `--force`, and it takes the facilitator role while it runs and gives it back at the end. It stops with a message when somebody else holds the role, when the key is wrong, or when the board already has notes. Actions that an earlier retro handed on do not count as notes, so seeding again after an archived seed works.
+
+Warning: closing a retro makes it read-only for good, and it stays in the filing cabinet. A retro that holds notes cannot be discarded either, so a seeded retro ends as the open retro of the office or in the archive. To avoid that on a real office, seed a throwaway server instead: start a second server on another port with `DATA_DIR` pointing at an empty folder outside the repository, and aim `--url` at it. The only way back on the real office is to restore a backup taken before, as described under Restore.
+
 ## Load test
 
 Run from a machine with the repository installed, with the real key in the environment:
 
 ```sh
-TEAM_KEY='<key>' npm run load --workspace server -- --url https://retroquack.feuerschvenger.com --people 25 --seconds 30
+TEAM_KEY='<key>' npm run load --workspace server -- --url https://<your-domain> --people 25 --seconds 30
 ```
 
 A full room keeps dropped seats for 45 seconds, so wait that long between runs. Measure the container with `docker stats retroquack` on the Pi.
+
+### Board traffic
+
+With `--board`, the first person is the facilitator and takes the role with `FACILITATOR_KEY`. While all of them walk and react, `--writers` of them (8 by default) create, move and edit notes during private writing at the pace of a person, and at the end the facilitator turns the notes over. It reports the same measures as before, and in addition:
+
+- The traffic of each person, walking and board apart, in KB/s, and the reveal burst by itself.
+- The latency of each kind of note operation from sending it to its echo, and the time until the others see a new or moved note.
+- How long after the reveal each person holds the whole board.
+- How many requests the room refused and why. Each writer keeps well under the room's limits, so the count should be 0, and a number above 0 says that the test itself is asking too much.
+
+```sh
+read -rsp 'Team key: ' TEAM_KEY; echo
+read -rsp 'Facilitator key: ' FACILITATOR_KEY; echo
+export TEAM_KEY FACILITATOR_KEY
+npm run load --workspace server -- --url https://<your-domain> --people 25 --seconds 30 --board
+```
+
+The plain run needs only `TEAM_KEY`. A board run needs `FACILITATOR_KEY` too, and a retro that is waiting with no notes. When it ends, or fails, or is stopped with Ctrl+C, it deletes the notes that it wrote and moves the retro back to waiting. It discards the retro only when the run opened it. A retro that was already open is left waiting, and the run refuses to start on one that has a title, a subtitle or carried actions of its own. The last row says how the board was left. Pass `--keep` to leave the notes and the retro in the reveal phase. No retro is closed, so nothing enters the archive.
+
+Measured on a development machine against a local production build (not the Raspberry Pi), with 25 people for 30 seconds and 8 of them writing:
+
+| Measure | Value |
+|---|---|
+| Delay until the others see a step, median / 95% / 99% | 78 / 86 / 100 ms, the same as without `--board` |
+| Received by each person, walking / board | 3.9 / 0.3 KB/s |
+| Note requests, create / move / edit | 50 / 45 / 36, none refused |
+| Echo to the sender, median | 2 to 4 ms |
+| Until the others see a new or moved note, median / 99% | 3 / 7 ms |
+| Reveal, until everybody holds the board | 19 ms median, 32 ms at most, 9.6 KB each, 50 notes |
 
 Measured through the proxy, from the local network, with 25 people for 30 seconds:
 

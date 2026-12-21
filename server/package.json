@@ -13,6 +13,7 @@
     "hash-facilitator-key": "node tools/hash-key.ts --facilitator",
     "feedback": "node src/feedbackCommand.ts",
     "load": "node tools/load-test.ts",
+    "seed": "node tools/seed.ts",
     "images:latency": "node tools/image-latency.ts"
   },
   "dependencies": {
