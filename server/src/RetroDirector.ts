@@ -1,5 +1,5 @@
 import { DEFAULT_TITLE, documentText, hasVisibleText, isPhase, isPrivateWriting, neighbourPhase, PHASES, REFUSAL, retroEditable, reviewingActions, SPRINT_MAX, textDocument, type OfficeRoomState, type Phase, type ReadyMark, type Region, type RichDocument } from '@retroquack/shared';
-import type { RetroRecord, Storage } from './storage/Storage.ts';
+import { currentStorage, type RetroRecord, type Storage, type StorageSource } from './storage/Storage.ts';
 
 const MINUTE_MS = 60_000;
 const FIRST_PHASE = PHASES[0];
@@ -25,19 +25,23 @@ export interface NewRetroRequest {
  */
 export class RetroDirector {
   private readonly state: OfficeRoomState;
-  private readonly storage: Storage | undefined;
+  private readonly source: StorageSource;
   private readonly now: () => number;
   private readonly onMarks: () => void;
   private readonly onPhaseChanged: (change: PhaseChange) => void;
   /** Who said what, by session id. It never enters the shared state: everybody sees the counts, and only the facilitator is told the names. */
   private readonly marks = new Map<string, ReadyMark>();
 
-  constructor(state: OfficeRoomState, storage: Storage | undefined, now: () => number = Date.now, onMarks: () => void = () => {}, onPhaseChanged: (change: PhaseChange) => void = () => {}) {
+  constructor(state: OfficeRoomState, storage: StorageSource, now: () => number = Date.now, onMarks: () => void = () => {}, onPhaseChanged: (change: PhaseChange) => void = () => {}) {
     this.state = state;
-    this.storage = storage;
+    this.source = storage;
     this.now = now;
     this.onMarks = onMarks;
     this.onPhaseChanged = onPhaseChanged;
+  }
+
+  private get storage(): Storage | undefined {
+    return currentStorage(this.source);
   }
 
   /** Picks up the retro that a previous run left open, in the phase and with the timer that it had. */

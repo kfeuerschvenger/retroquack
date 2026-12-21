@@ -1,5 +1,5 @@
 import { ARCHIVE_LIST_MAX, documentText, readDocument, type ArchivedBoard, type ArchivedBoardAnswer, type ArchivedNote, type ArchiveList, type RichDocument } from '@retroquack/shared';
-import type { Storage } from './storage/Storage.ts';
+import { currentStorage, type Storage, type StorageSource } from './storage/Storage.ts';
 
 const EMPTY_NOTE: RichDocument = { type: 'doc', content: [{ type: 'paragraph' }] };
 const EMPTY_TITLE: RichDocument = { type: 'doc', content: [{ type: 'paragraph' }] };
@@ -8,10 +8,14 @@ const EMPTY_TITLE: RichDocument = { type: 'doc', content: [{ type: 'paragraph' }
  * The closed retros of the office, read for the people who are in it. Whatever leaves here is built field by field from what the storage holds, so that nothing of a note that the interface does not draw can travel with it: not the hash of its key, not the time it was written. The text of every note is public by then, because the retro was closed from a phase in which the notes were turned over.
  */
 export class Archive {
-  private readonly storage: Storage | undefined;
+  private readonly source: StorageSource;
 
-  constructor(storage: Storage | undefined) {
-    this.storage = storage;
+  constructor(storage: StorageSource) {
+    this.source = storage;
+  }
+
+  private get storage(): Storage | undefined {
+    return currentStorage(this.source);
   }
 
   /** The closed retros, the most recently closed first, cut at `ARCHIVE_LIST_MAX`. */

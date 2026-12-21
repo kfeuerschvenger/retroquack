@@ -1,7 +1,6 @@
 import { hashKey, isKeyHash } from './teamKey.ts';
-import { startServer, sweepQuietly } from './createServer.ts';
+import { createOfficeDeps, startServer, sweepQuietly } from './createServer.ts';
 import { createImages, imagesPath } from './images/index.ts';
-import { OfficeRoom } from './OfficeRoom.ts';
 import { databasePath, dataDir } from './storage/dataDir.ts';
 import { openStorage } from './storage/Storage.ts';
 
@@ -20,8 +19,8 @@ async function readKeyHash(variable: string, label: string, developmentKey: stri
   return hashKey(developmentKey);
 }
 
-OfficeRoom.addressHeader = process.env.CLIENT_IP_HEADER;
-if (!OfficeRoom.addressHeader && !DEVELOPMENT) {
+const addressHeader = process.env.CLIENT_IP_HEADER;
+if (!addressHeader && !DEVELOPMENT) {
   console.warn('No CLIENT_IP_HEADER, so failed keys, of the team and of the facilitator, are counted for everybody together, and one person can block the rest.');
 }
 
@@ -35,7 +34,8 @@ console.log(`The data lives in ${directory}`);
 sweepQuietly(images, storage);
 
 const port = Number(process.env.PORT ?? DEFAULT_PORT);
-const server = await startServer(port, { team, facilitator }, storage, images);
+const keys = { team, facilitator };
+const server = await startServer(port, keys, storage, images, createOfficeDeps(keys, storage, images, addressHeader));
 console.log(`RetroQuack is listening on port ${port}`);
 
 // Colyseus stops on SIGTERM, which is what Docker sends. The workers stop first and the database closes after the room, so no write is cut in half.

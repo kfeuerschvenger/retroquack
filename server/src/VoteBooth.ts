@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { countZones, REFUSAL, VOTE_MIN_ANONYMOUS, votingAllowed, type Phase, type Point, type ServerMessages, type VoteMode, type VoteStart, type VoteView } from '@retroquack/shared';
-import type { Storage } from './storage/Storage.ts';
+import { currentStorage, type Storage, type StorageSource } from './storage/Storage.ts';
 
 /** What the booth needs of the room: where to put what everybody sees, who stands where, and how to answer one person. */
 export interface VoteLink {
@@ -40,17 +40,21 @@ interface Running {
  * The votes of the open retro, one at a time. A zone vote is answered by where people stand, so the booth only counts the floor when it ends. An anonymous vote is answered with buttons: the booth keeps a tally and a set of the connections that answered, and publishes only how many did until the vote ends. It stores a vote once, when it ends, as counts.
  */
 export class VoteBooth {
-  private readonly storage: Storage | undefined;
+  private readonly source: StorageSource;
   private readonly context: VoteContext;
   private readonly link: VoteLink;
   private running: Running | null = null;
   /** What the room shows now, which is the vote that runs or the results of the last one. */
   private shown: { view: VoteView; retroId: string } | null = null;
 
-  constructor(storage: Storage | undefined, context: VoteContext, link: VoteLink) {
-    this.storage = storage;
+  constructor(storage: StorageSource, context: VoteContext, link: VoteLink) {
+    this.source = storage;
     this.context = context;
     this.link = link;
+  }
+
+  private get storage(): Storage | undefined {
+    return currentStorage(this.source);
   }
 
   /** Whether a vote is open. */
