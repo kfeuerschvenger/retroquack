@@ -1,7 +1,8 @@
-import { hasVisibleText, REFUSAL, VOTE_NOTES_MAX, VOTE_OPTION_MAX, VOTE_OPTIONS_MAX, VOTE_OPTIONS_MIN, VOTE_QUESTION_MAX, YES_NO_OPTIONS, type RetroAnswer, type VoteMode, type VoteStart } from '@retroquack/shared';
+import { hasVisibleText, VOTE_NOTES_MAX, VOTE_OPTION_MAX, VOTE_OPTIONS_MAX, VOTE_OPTIONS_MIN, VOTE_QUESTION_MAX, YES_NO_OPTIONS, type RetroAnswer, type VoteMode, type VoteStart } from '@retroquack/shared';
 import { Dialog } from 'radix-ui';
 import { useState, type FormEvent } from 'react';
 import { es } from './es.ts';
+import { useRequest } from './useRequest.ts';
 
 /** A note that a vote may be about: its id and its plain text. Only notes that this person can read are offered. */
 export interface VoteNote {
@@ -9,7 +10,6 @@ export interface VoteNote {
   text: string;
 }
 
-type Problem = keyof typeof es.vote.problems;
 type About = 'question' | 'notes';
 type Answers = 'yesNo' | 'several';
 
@@ -23,22 +23,6 @@ function labelOf(text: string): string {
 function labelsOf(notes: readonly VoteNote[]): string[] {
   const labels = notes.map((note) => labelOf(note.text));
   return labels.map((label, index) => (labels.filter((other) => other.toLowerCase() === label.toLowerCase()).length > 1 ? `${index + 1}. ${label}`.slice(0, VOTE_OPTION_MAX) : label));
-}
-
-function problemOf(answer: RetroAnswer): Problem | null {
-  if (answer.ok) return null;
-  switch (answer.code) {
-    case REFUSAL.conflict:
-      return 'conflict';
-    case REFUSAL.notFacilitator:
-      return 'notFacilitator';
-    case REFUSAL.invalid:
-      return 'invalid';
-    case REFUSAL.absent:
-      return 'absent';
-    default:
-      return 'unavailable';
-  }
 }
 
 interface Props {
@@ -56,8 +40,7 @@ export function VoteForm({ notes, onStart, onDone }: Props) {
   const [options, setOptions] = useState(['', '']);
   const [chosen, setChosen] = useState<string[]>([]);
   const [mode, setMode] = useState<VoteMode>('anonymous');
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [starting, setStarting] = useState(false);
+  const { run, pending: starting, message, fail } = useRequest(es.vote.problems);
 
   const picked = chosen.flatMap((id) => notes.find((note) => note.id === id) ?? []);
   // The question follows the choice of notes until the facilitator writes their own.
@@ -70,22 +53,17 @@ export function VoteForm({ notes, onStart, onDone }: Props) {
     event.preventDefault();
     if (starting) return;
     const text = shownQuestion.trim();
-    if (!hasVisibleText(text)) return setProblem('noQuestion');
+    if (!hasVisibleText(text)) return fail('noQuestion');
     let list: string[];
     if (about === 'notes') {
-      if (picked.length === 0) return setProblem('noNotes');
+      if (picked.length === 0) return fail('noNotes');
       list = picked.length === 1 ? [...YES_NO_OPTIONS] : labelsOf(picked);
     } else {
       list = answers === 'yesNo' ? [...YES_NO_OPTIONS] : options.map((option) => option.trim());
     }
     const distinct = new Set(list.map((option) => option.toLowerCase())).size === list.length;
-    if (list.some((option) => !hasVisibleText(option)) || !distinct) return setProblem('noOptions');
-    setProblem(null);
-    setStarting(true);
-    const answer = await onStart({ question: text, mode, options: list, noteIds: about === 'notes' ? picked.map((note) => note.id) : [] });
-    setStarting(false);
-    if (answer.ok) onDone();
-    else setProblem(problemOf(answer));
+    if (list.some((option) => !hasVisibleText(option)) || !distinct) return fail('noOptions');
+    if (await run(() => onStart({ question: text, mode, options: list, noteIds: about === 'notes' ? picked.map((note) => note.id) : [] }))) onDone();
   };
 
   return (
@@ -167,7 +145,7 @@ export function VoteForm({ notes, onStart, onDone }: Props) {
       </fieldset>
 
       <p role="alert" className="problem empty:hidden">
-        {problem && es.vote.problems[problem]}
+        {message}
       </p>
       <div className="flex justify-end gap-3">
         <Dialog.Close type="button" className="small-button">

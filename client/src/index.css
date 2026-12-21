@@ -53,6 +53,13 @@ body {
     background: var(--paper);
   }
 
+  .window-failed,
+  .window-opening {
+    @apply fixed top-16 left-1/2 z-50 flex -translate-x-1/2 flex-col items-center gap-3 px-5 py-3 text-center text-lg;
+    background: var(--paper);
+    border: 2px solid var(--ink, #271920);
+  }
+
   .hint {
     @apply absolute bottom-24 left-1/2 flex w-max max-w-[90vw] flex-col items-center gap-1 px-4 py-2 text-center text-xl;
     translate: -50% 0;

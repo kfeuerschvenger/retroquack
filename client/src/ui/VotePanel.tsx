@@ -1,26 +1,9 @@
-import { REFUSAL, VOTE_MIN_ANONYMOUS, type RetroAnswer, type VoteAnswer, type VoteView } from '@retroquack/shared';
-import { useState, type ReactNode } from 'react';
+import { VOTE_MIN_ANONYMOUS, type RetroAnswer, type VoteAnswer, type VoteView } from '@retroquack/shared';
+import type { ReactNode } from 'react';
 import type { ZoneStanding } from '../net/useVote.ts';
 import { es } from './es.ts';
+import { useRequest } from './useRequest.ts';
 import { ZONE_SWATCHES } from './voteTallies.ts';
-
-type Problem = keyof typeof es.vote.problems;
-
-/** What to tell somebody about a refusal. Any other refusal is something that they cannot act on. */
-function problemOfCode(code: number): Problem {
-  switch (code) {
-    case REFUSAL.conflict:
-      return 'conflict';
-    case REFUSAL.notFacilitator:
-      return 'notFacilitator';
-    case REFUSAL.absent:
-      return 'absent';
-    case REFUSAL.invalid:
-      return 'invalid';
-    default:
-      return 'unavailable';
-  }
-}
 
 interface Props {
   vote: VoteView;
@@ -46,28 +29,17 @@ interface Props {
  * The vote that is open or whose results are on show. A vote in zone mode says first that it is public, and offers a button that walks the character to each zone as the keyboard's way to answer. An anonymous vote says that nobody can tell who answered what, and shows only how many have answered until it ends.
  */
 export function VotePanel({ vote, placement, facilitating, voted, standing, present, subject, onCast, onGo, onEnd, onDismiss }: Props) {
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [pending, setPending] = useState(false);
+  const { run, pending, message } = useRequest(es.vote.problems);
   const zones = vote.mode === 'zones';
   const open = vote.status === 'open';
 
-  const run = async (request: () => Promise<RetroAnswer>) => {
-    if (pending) return;
-    setPending(true);
-    setProblem(null);
-    const answer = await request();
-    setPending(false);
-    if (!answer.ok) setProblem(problemOfCode(answer.code));
-  };
-
   const cast = async (option: number) => {
-    if (pending || voted) return;
-    setPending(true);
-    setProblem(null);
-    const answer = await onCast(option);
-    setPending(false);
-    // A vote that was answered before is already counted, so telling it again is the answer.
-    if (!answer.ok && answer.reason !== 'already') setProblem(answer.reason);
+    if (voted) return;
+    await run(async () => {
+      const answer = await onCast(option);
+      // A vote that was answered before is already counted, so telling it again is the answer.
+      return !answer.ok && answer.reason === 'already' ? { ok: true } : answer;
+    });
   };
 
   const endButton = (
@@ -113,7 +85,7 @@ export function VotePanel({ vote, placement, facilitating, voted, standing, pres
         </div>
       )}
       <p role="alert" className="problem empty:hidden">
-        {problem && es.vote.problems[problem]}
+        {message}
       </p>
     </section>
   );

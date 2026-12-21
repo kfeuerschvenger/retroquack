@@ -1,0 +1,15 @@
+import type { Character } from '@retroquack/shared';
+import { WardrobeWindow } from '../../editor/WardrobeWindow.tsx';
+import { useOffice } from '../OfficeContext.tsx';
+import type { WindowSlot } from '../windows.ts';
+
+/** The wardrobe: changing the look of this person's character, which the office and the memory of the browser both keep. */
+export function WardrobeSlot({ open, from, onClose, onFiled }: WindowSlot) {
+  const { session, character, onCharacter } = useOffice();
+  const save = (next: Character) => {
+    session.changeCharacter(next);
+    onCharacter(next);
+    onClose();
+  };
+  return <WardrobeWindow open={open} wardrobe={from} character={character} onSave={save} onClose={onClose} onFiled={onFiled} />;
+}

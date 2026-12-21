@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import type { ObjectId, OfficeBridge } from '../bridge/officeBridge.ts';
+import type { OfficeBridge } from '../bridge/officeBridge.ts';
+import { declarationOf, triggerObject, type ObjectId } from '../objects/registry.ts';
 import { es } from './es.ts';
 
 /** Room the label needs to stay inside the window, in CSS pixels. */
@@ -39,12 +40,12 @@ export function ObjectLabel({ bridge, id }: { bridge: OfficeBridge; id: ObjectId
   }, [bridge, follow, shown, present]);
 
   if (!present) return null;
-  const { name, action } = es.objects[id];
+  const { name, action } = declarationOf(id).label;
   return (
     <button
       ref={button}
       type="button"
-      onClick={() => bridge.emit('open', id)}
+      onClick={() => triggerObject(bridge, id)}
       onFocus={() => {
         follow();
         bridge.emit('focusObject', id);

@@ -11,6 +11,8 @@ interface Options {
   at: Point;
   /** Where a character stands to use it. */
   spot: Point;
+  /** The names of its pictures. Without an open one, using it does not change how it looks. */
+  sprites: { closed: string; open?: string };
   onUse: () => void;
   /** How far in front of the things at its height it is drawn, for an object that lies on a piece of furniture. Those have no shadow of their own. */
   lift?: number;
@@ -18,27 +20,29 @@ interface Options {
   arrow?: 'above' | 'below';
 }
 
-/** An object that opens a window. It glows when it can be used, and pulses under an arrow until its first use, so that nobody has to guess. */
+/** An object that people use, with a window or without. It glows when it can be used, and pulses under an arrow until its first use, so that nobody has to guess. */
 export class Furniture {
   readonly id: ObjectId;
   readonly spot: Point;
   hovered = false;
   private used = false;
   private readonly at: Point;
+  private readonly sprites: Options['sprites'];
   private readonly below: boolean;
   private readonly image: Phaser.GameObjects.Image;
   private readonly glow: Phaser.GameObjects.Image;
   private readonly arrow: Phaser.GameObjects.Image;
 
-  constructor(scene: Phaser.Scene, { id, at, spot, onUse, lift, arrow }: Options) {
+  constructor(scene: Phaser.Scene, { id, at, spot, sprites, onUse, lift, arrow }: Options) {
     this.id = id;
     this.at = at;
+    this.sprites = sprites;
     this.below = arrow === 'below';
     this.spot = spot;
     if (lift === undefined) scene.add.image(at.x, at.y - 1, shadowTexture(scene, 46)).setDepth(1);
     const depth = at.y + (lift ?? 0);
-    this.image = scene.add.image(at.x, at.y, `${id}-closed`).setOrigin(0.5, 1).setDepth(depth).setInteractive({ useHandCursor: true });
-    createGlow(scene, `${id}-glow`, `${id}-closed`, this.image.width, this.image.height);
+    this.image = scene.add.image(at.x, at.y, sprites.closed).setOrigin(0.5, 1).setDepth(depth).setInteractive({ useHandCursor: true });
+    createGlow(scene, `${id}-glow`, sprites.closed, this.image.width, this.image.height);
     this.glow = scene.add.image(at.x, at.y - this.image.height / 2, `${id}-glow`, 0).setDepth(depth - 0.5).setAlpha(0);
     this.arrow = scene.add.image(at.x, 0, 'arrow').setOrigin(0.5, this.below ? 0 : 1).setFlipY(this.below).setDepth(940);
     this.image.on('pointerover', () => (this.hovered = true));
@@ -55,11 +59,11 @@ export class Furniture {
 
   open(): void {
     this.used = true;
-    this.image.setTexture(`${this.id}-open`);
+    if (this.sprites.open) this.image.setTexture(this.sprites.open);
   }
 
   close(): void {
-    this.image.setTexture(`${this.id}-closed`);
+    this.image.setTexture(this.sprites.closed);
   }
 
   /** Whether it has been used yet. */

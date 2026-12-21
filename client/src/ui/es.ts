@@ -1,5 +1,7 @@
 /** Every text of the interface. A second language is a second object with this shape. */
 export const es = {
+  windowLoading: 'Abriendo...',
+  windowFailed: 'No se pudo abrir esta ventana. Puede que haya una versión nueva o que se haya cortado la conexión.',
   office: { label: 'Oficina virtual en pixel art', failed: 'No se pudo cargar la oficina. Puede que haya una versión nueva o que se haya cortado la conexión.', reload: 'Recargar' },
   hint: {
     /** The note hint is shown only once notes can be written. */

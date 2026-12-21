@@ -1,13 +1,15 @@
 import {
-  documentText, hasVisibleText, isPrivateWriting, neighbourPhase, REFUSAL, retroEditable, SPRINT_MAX, SUBTITLE_MAX_LENGTH, TIMER_ADD_PRESETS, TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, TIMER_PRESETS, TITLE_MAX_LENGTH, votingAllowed,
+  documentText, hasVisibleText, isPrivateWriting, neighbourPhase, retroEditable, SPRINT_MAX, SUBTITLE_MAX_LENGTH, TIMER_ADD_PRESETS, TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, TIMER_PRESETS, TITLE_MAX_LENGTH, votingAllowed,
   type Phase, type RetroAnswer, type RichDocument, type VoteStart,
 } from '@retroquack/shared';
 import type { Editor } from '@tiptap/react';
-import { AlertDialog, Dialog } from 'radix-ui';
+import { Dialog } from 'radix-ui';
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import type { RetroView } from '../net/useRetro.ts';
+import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { es } from './es.ts';
 import { LazyRichEditor } from './LazyRichEditor.tsx';
+import { useRequest } from './useRequest.ts';
 import { VoteForm, type VoteNote } from './VoteDialog.tsx';
 
 /** What the facilitator can ask of the retro. Each request answers with what the server said. */
@@ -35,46 +37,17 @@ interface Props extends RetroActions {
   unreviewed?: number;
 }
 
-type Problem = keyof typeof es.retro.problems;
 type Dialogue = 'edit' | 'timer' | 'close' | 'discard' | 'vote' | null;
-
-function problemOf(answer: RetroAnswer): Problem | null {
-  if (answer.ok) return null;
-  switch (answer.code) {
-    case REFUSAL.conflict:
-      return 'conflict';
-    case REFUSAL.notFacilitator:
-      return 'notFacilitator';
-    case REFUSAL.absent:
-      return 'absent';
-    case REFUSAL.invalid:
-      return 'invalid';
-    default:
-      return 'unavailable';
-  }
-}
 
 /** The controls of the facilitator: open the next retro, edit it while it waits, move between phases, run the timer and close. */
 export function RetroControls({ retro, voteNotes = [], onBusy, openFailed = false, unreviewed = 0, onCreate, onEdit, onDiscard, onMove, onClose, onStartTimer, onAddTime, onStopTimer, onStartVote }: Props) {
   const [dialog, setDialog] = useState<Dialogue>(null);
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [pending, setPending] = useState(false);
+  const { run, pending, message } = useRequest(es.retro.problems);
   const titleEditorRef = useRef<Editor | null>(null);
   useEffect(() => onBusy(dialog !== null), [dialog, onBusy]);
   // The role can be lost with a dialog open, which unmounts this component and must not leave the office locked.
   useEffect(() => () => onBusy(false), [onBusy]);
   const { phase } = retro;
-
-  /** Runs a request, keeps a second click out while it is on its way, and shows why it was refused. Resolves to whether it worked. */
-  const run = async (request: () => Promise<RetroAnswer>): Promise<boolean> => {
-    if (pending) return false;
-    setPending(true);
-    setProblem(null);
-    const answer = await request();
-    setPending(false);
-    setProblem(problemOf(answer));
-    return answer.ok;
-  };
 
   const next = phase && neighbourPhase(phase, 'next');
   const back = phase && neighbourPhase(phase, 'back');
@@ -145,7 +118,7 @@ export function RetroControls({ retro, voteNotes = [], onBusy, openFailed = fals
         </p>
       )}
       <p role="alert" className="problem empty:hidden">
-        {dialog === null && problem && es.retro.problems[problem]}
+        {dialog === null && message}
       </p>
 
       <Dialog.Root open={dialog === 'edit'} onOpenChange={(open) => !open && setDialog(null)}>
@@ -183,53 +156,25 @@ export function RetroControls({ retro, voteNotes = [], onBusy, openFailed = fals
         </Dialog.Portal>
       </Dialog.Root>
 
-      <AlertDialog.Root open={dialog === 'discard'} onOpenChange={(open) => !open && setDialog(null)}>
-        <AlertDialog.Portal>
-          <AlertDialog.Overlay className="fixed inset-0 bg-[#271920]/45" />
-          <AlertDialog.Content className="small-card">
-            <div className="flex flex-col gap-3">
-              <AlertDialog.Title className="font-display text-2xl font-bold">{es.retro.confirmDiscard.title}</AlertDialog.Title>
-              <AlertDialog.Description className="text-[#4b556b]">{es.retro.confirmDiscard.description}</AlertDialog.Description>
-              <div className="flex justify-end gap-3">
-                <AlertDialog.Cancel className="small-button">{es.retro.confirmDiscard.cancel}</AlertDialog.Cancel>
-                <AlertDialog.Action
-                  className="small-button danger-button"
-                  onClick={() => {
-                    setDialog(null);
-                    void run(onDiscard);
-                  }}
-                >
-                  {es.retro.confirmDiscard.confirm}
-                </AlertDialog.Action>
-              </div>
-            </div>
-          </AlertDialog.Content>
-        </AlertDialog.Portal>
-      </AlertDialog.Root>
+      <ConfirmDialog
+        open={dialog === 'discard'}
+        copy={es.retro.confirmDiscard}
+        onConfirm={() => {
+          setDialog(null);
+          void run(onDiscard);
+        }}
+        onCancel={() => setDialog(null)}
+      />
 
-      <AlertDialog.Root open={dialog === 'close'} onOpenChange={(open) => !open && setDialog(null)}>
-        <AlertDialog.Portal>
-          <AlertDialog.Overlay className="fixed inset-0 bg-[#271920]/45" />
-          <AlertDialog.Content className="small-card">
-            <div className="flex flex-col gap-3">
-              <AlertDialog.Title className="font-display text-2xl font-bold">{es.retro.confirmClose.title}</AlertDialog.Title>
-              <AlertDialog.Description className="text-[#4b556b]">{es.retro.confirmClose.description}</AlertDialog.Description>
-              <div className="flex justify-end gap-3">
-                <AlertDialog.Cancel className="small-button">{es.retro.confirmClose.cancel}</AlertDialog.Cancel>
-                <AlertDialog.Action
-                  className="small-button danger-button"
-                  onClick={() => {
-                    setDialog(null);
-                    void run(onClose);
-                  }}
-                >
-                  {es.retro.confirmClose.confirm}
-                </AlertDialog.Action>
-              </div>
-            </div>
-          </AlertDialog.Content>
-        </AlertDialog.Portal>
-      </AlertDialog.Root>
+      <ConfirmDialog
+        open={dialog === 'close'}
+        copy={es.retro.confirmClose}
+        onConfirm={() => {
+          setDialog(null);
+          void run(onClose);
+        }}
+        onCancel={() => setDialog(null)}
+      />
     </div>
   );
 }
@@ -239,21 +184,15 @@ function EditForm({ retro, titleEditorRef, onEdit, onDone }: { retro: RetroView;
   const [title, setTitle] = useState<RichDocument | null>(retro.titleDoc);
   const [subtitle, setSubtitle] = useState<RichDocument | null>(retro.subtitleDoc);
   const [sprint, setSprint] = useState(retro.sprint > 0 ? String(retro.sprint) : '');
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [saving, setSaving] = useState(false);
+  const { run, pending: saving, message, fail } = useRequest(es.retro.problems);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (saving) return;
     const number = Number(sprint);
-    if (!title || !hasVisibleText(documentText(title))) return setProblem('noTitle');
-    if (sprint.trim() === '' || !Number.isInteger(number) || number < 1 || number > SPRINT_MAX) return setProblem('badSprint');
-    setProblem(null);
-    setSaving(true);
-    const answer = await onEdit(title, subtitle, number);
-    setSaving(false);
-    if (answer.ok) onDone();
-    else setProblem(problemOf(answer));
+    if (!title || !hasVisibleText(documentText(title))) return fail('noTitle');
+    if (sprint.trim() === '' || !Number.isInteger(number) || number < 1 || number > SPRINT_MAX) return fail('badSprint');
+    if (await run(() => onEdit(title, subtitle, number))) onDone();
   };
 
   return (
@@ -273,7 +212,7 @@ function EditForm({ retro, titleEditorRef, onEdit, onDone }: { retro: RetroView;
         <input type="number" inputMode="numeric" min={1} max={SPRINT_MAX} value={sprint} onChange={(event) => setSprint(event.target.value)} />
       </label>
       <p role="alert" className="problem empty:hidden">
-        {problem && es.retro.problems[problem]}
+        {message}
       </p>
       <div className="flex justify-end gap-3">
         <Dialog.Close type="button" className="small-button">
@@ -289,18 +228,12 @@ function EditForm({ retro, titleEditorRef, onEdit, onDone }: { retro: RetroView;
 
 function TimerForm({ onStart, onDone }: { onStart: RetroActions['onStartTimer']; onDone: () => void }) {
   const [custom, setCustom] = useState('');
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [starting, setStarting] = useState(false);
+  const { run, pending: starting, message, fail } = useRequest(es.retro.problems);
 
   const start = async (minutes: number) => {
     if (starting) return;
-    if (!Number.isInteger(minutes) || minutes < TIMER_MIN_MINUTES || minutes > TIMER_MAX_MINUTES) return setProblem('badMinutes');
-    setProblem(null);
-    setStarting(true);
-    const answer = await onStart(minutes);
-    setStarting(false);
-    if (answer.ok) onDone();
-    else setProblem(problemOf(answer));
+    if (!Number.isInteger(minutes) || minutes < TIMER_MIN_MINUTES || minutes > TIMER_MAX_MINUTES) return fail('badMinutes');
+    if (await run(() => onStart(minutes))) onDone();
   };
 
   const submit = (event: FormEvent) => {
@@ -327,7 +260,7 @@ function TimerForm({ onStart, onDone }: { onStart: RetroActions['onStartTimer'];
           <input type="number" inputMode="numeric" min={TIMER_MIN_MINUTES} max={TIMER_MAX_MINUTES} value={custom} onChange={(event) => setCustom(event.target.value)} />
         </label>
         <p role="alert" className="problem empty:hidden">
-          {problem && es.retro.problems[problem]}
+          {message}
         </p>
         <div className="flex justify-end gap-3">
           <Dialog.Close type="button" className="small-button">
