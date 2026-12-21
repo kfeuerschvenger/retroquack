@@ -49,6 +49,18 @@ export function hasUnseen(entries: readonly ChangelogEntry[], seen: string | nul
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.12.0',
+    date: '2026-12-21',
+    items: [
+      'Las acciones pueden tener responsable.',
+      'En el cierre, quien facilita decide qué acciones se mantienen. La retro no se cierra hasta decidirlas todas.',
+      'La retro siguiente arranca con las acciones que se mantuvieron, y cada una cuenta por cuántas retros pasó.',
+      'El archivador abre las retros cerradas, en solo lectura, con una pestaña por retro.',
+      'Puedes descargar una retro cerrada en Markdown.',
+      'Una retro cerrada ya no admite cambios.',
+    ],
+  },
+  {
     version: '0.11.0',
     date: '2026-12-21',
     items: [

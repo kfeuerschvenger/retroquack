@@ -28,6 +28,8 @@ interface Props {
   turning?: boolean;
   /** What the last vote about this note came to, such as "3 votos", while its results are on show. */
   tally?: string | undefined;
+  /** What the closing review decided about the action is shown, which it is from that review on. */
+  showReview?: boolean;
   onSelect: (id: string) => void;
   onMove: (id: string, x: number, y: number) => void;
   /** The note was dropped on the middle of another one. */
@@ -50,7 +52,7 @@ function noteUnder(x: number, y: number, except: string): string | null {
 }
 
 /** One post-it on the board. It shows its text, or the incognito duck when the text is not for this person yet. It never shows who wrote it. */
-export function NoteCard({ note, region, scale, stackSize, selected, movable, editable, spotlit, turning, tally, onSelect, onMove, onStack, onEdit, onDelete, onEscape }: Props) {
+export function NoteCard({ note, region, scale, stackSize, selected, movable, editable, spotlit, turning, tally, showReview = false, onSelect, onMove, onStack, onEdit, onDelete, onEscape }: Props) {
   const { id, x, y, hidden } = note;
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -125,7 +127,9 @@ export function NoteCard({ note, region, scale, stackSize, selected, movable, ed
     }
   };
 
-  const label = hidden ? es.notes.hidden(es.regions[region].title) : `${es.notes.shown(note.text, stackSize)}${tally ? ` ${es.vote.tally.aria(tally)}` : ''}`;
+  const review = showReview ? note.review : null;
+  const facts = hidden ? [] : [note.owner ? es.notes.action.owner(note.owner) : null, note.carried > 0 ? es.notes.action.carried(note.carried) : null, review ? es.notes.action.review[review] : null].filter((fact): fact is string => fact !== null);
+  const label = hidden ? es.notes.hidden(es.regions[region].title) : `${es.notes.shown(note.text, stackSize)}${tally ? ` ${es.vote.tally.aria(tally)}` : ''}${facts.length > 0 ? `. ${facts.join('. ')}` : ''}`;
   return (
     <div
       role="group"
@@ -138,6 +142,8 @@ export function NoteCard({ note, region, scale, stackSize, selected, movable, ed
       data-dragging={dragging || undefined}
       data-spotlit={spotlit || undefined}
       data-turning={turning || undefined}
+      data-carried={(!hidden && note.carried > 0) || undefined}
+      data-review={review ?? undefined}
       className={`note-card ${REGION_TONES[region].note}`}
       style={{ left: at.x * scale, top: at.y * scale, width: NOTE_SIZE.width * scale, height: NOTE_SIZE.height * scale, zIndex: dragging ? 5000 : Math.round(at.x + at.y), rotate: tilt }}
       onPointerDown={press}
@@ -156,6 +162,17 @@ export function NoteCard({ note, region, scale, stackSize, selected, movable, ed
       {tally && !hidden && (
         <span className="note-tally" aria-hidden>
           {tally}
+        </span>
+      )}
+      {facts.length > 0 && (
+        <span className="note-facts" aria-hidden>
+          {note.owner && <span className="note-fact">{note.owner}</span>}
+          {note.carried > 0 && <span className="note-fact">{es.notes.action.carriedShort(note.carried)}</span>}
+          {review && (
+            <span className="note-fact" data-kind={review}>
+              {es.notes.action.review[review]}
+            </span>
+          )}
         </span>
       )}
       {stackSize > 1 && (

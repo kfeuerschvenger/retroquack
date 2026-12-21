@@ -2,6 +2,7 @@ import { FIELD, findClearSpot, NOTE_SIZE, notesRevealed, regionAccess, TIDY_GAP,
 import { AlertDialog } from 'radix-ui';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { NoteBook, NoteItem } from '../net/NoteBook.ts';
+import { ActionOwnerDialog } from './ActionOwnerDialog.tsx';
 import { es } from './es.ts';
 import { NoteCard } from './NoteCard.tsx';
 import { NoteDialog } from './NoteDialog.tsx';
@@ -28,11 +29,12 @@ interface Props {
   onWritten: () => void;
 }
 
-type Dialogue = { mode: 'create' } | { mode: 'edit'; id: string } | { mode: 'delete'; id: string } | null;
+type Dialogue = { mode: 'create' } | { mode: 'edit'; id: string } | { mode: 'delete'; id: string } | { mode: 'owner'; id: string } | null;
 
 /** The notes of one region, placed freely on a field that scales to the room the region has. */
 export function NotesLayer({ region, phase, notes, book, facilitating, spotlightId, turning = false, tallies, onWritten }: Props) {
   const root = useRef<HTMLDivElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(FALLBACK_SCALE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialogue>(null);
@@ -57,8 +59,17 @@ export function NotesLayer({ region, phase, notes, book, facilitating, spotlight
   const selected = notes.find((note) => note.id === selectedId);
   const stackSizes = new Map<string, number>();
   for (const note of notes) if (note.stackId) stackSizes.set(note.stackId, (stackSizes.get(note.stackId) ?? 0) + 1);
+  const hasSelection = notes.some((note) => note.id === selectedId);
+  // The toolbar sits after the field, which may be taller than the region: a selection brings the toolbar into view, so its buttons are never out of sight.
+  useLayoutEffect(() => {
+    if (hasSelection) toolbar.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [selectedId, hasSelection]);
   const canEdit = (note: NoteItem) => note.mine || facilitating;
   const target = dialog && dialog.mode !== 'create' ? notes.find((note) => note.id === dialog.id) : undefined;
+  /** Actions are named and reviewed once the group discusses them, which is when the region takes notes. */
+  const isActions = region === 'actions';
+  const reviewing = isActions && phase === 'closing';
+  const unreviewed = notes.filter((note) => !note.hidden && note.review === null).length;
 
   const write = async (content: RichDocument) => {
     if (dialog?.mode === 'edit') return book.edit(dialog.id, content);
@@ -79,6 +90,11 @@ export function NotesLayer({ region, phase, notes, book, facilitating, spotlight
           <button type="button" className="small-button" aria-label={es.notes.tidyTo(title)} onClick={() => book.tidy(region)}>
             {es.notes.tidy}
           </button>
+        )}
+        {reviewing && notes.length > 0 && (
+          <span role="status" className="notes-pending" data-done={unreviewed === 0 || undefined}>
+            {es.notes.action.pending(unreviewed)}
+          </span>
         )}
         <span className="notes-count">{es.notes.count(notes.length)}</span>
       </div>
@@ -104,6 +120,7 @@ export function NotesLayer({ region, phase, notes, book, facilitating, spotlight
             spotlit={note.id === spotlightId}
             turning={turning}
             tally={tallies?.get(note.id)}
+            showReview={reviewing}
             onSelect={setSelectedId}
             onMove={(id, x, y) => book.move(id, x, y)}
             onStack={(id, onto) => book.stack(id, onto)}
@@ -115,11 +132,25 @@ export function NotesLayer({ region, phase, notes, book, facilitating, spotlight
       </div>
 
       {selected && (
-        <div role="toolbar" aria-label={es.notes.selection.label} className="note-selection">
+        <div ref={toolbar} role="toolbar" aria-label={es.notes.selection.label} className="note-selection">
           {canEdit(selected) && !selected.hidden && (
             <button type="button" className="small-button" onClick={() => setDialog({ mode: 'edit', id: selected.id })}>
               {es.notes.selection.edit}
             </button>
+          )}
+          {isActions && open && canEdit(selected) && !selected.hidden && (
+            <button type="button" className="small-button" aria-haspopup="dialog" onClick={() => setDialog({ mode: 'owner', id: selected.id })}>
+              {es.notes.action.setOwner}
+            </button>
+          )}
+          {reviewing && facilitating && (
+            <>
+              {(['keep', 'drop'] as const).map((status) => (
+                <button key={status} type="button" className="small-button" data-status={status} aria-pressed={selected.review === status} onClick={() => void book.review(selected.id, selected.review === status ? null : status).then((answer) => book.report(answer))}>
+                  {es.notes.action[status]}
+                </button>
+              ))}
+            </>
           )}
           {canEdit(selected) && (
             <button type="button" className="small-button" onClick={() => setDialog({ mode: 'delete', id: selected.id })}>
@@ -153,10 +184,12 @@ export function NotesLayer({ region, phase, notes, book, facilitating, spotlight
               {spotlightId === selected.id ? es.notes.selection.unspotlight : es.notes.selection.spotlight}
             </button>
           )}
+          {selected.carried > 0 && <p className="note-selection-hint">{es.notes.action.carriedHint}</p>}
         </div>
       )}
 
-      {dialog && dialog.mode !== 'delete' && <NoteDialog mode={dialog.mode} initial={target?.content ?? null} onSave={write} ticket={() => book.imageTicket()} onClose={() => setDialog(null)} />}
+      {dialog?.mode === 'owner' && target && <ActionOwnerDialog initial={target.owner} onSave={(owner) => book.setOwner(target.id, owner)} onClose={() => setDialog(null)} />}
+      {dialog && dialog.mode !== 'delete' && dialog.mode !== 'owner' && <NoteDialog mode={dialog.mode} initial={target?.content ?? null} onSave={write} ticket={() => book.imageTicket()} onClose={() => setDialog(null)} />}
       <AlertDialog.Root open={dialog?.mode === 'delete'} onOpenChange={(next) => !next && setDialog(null)}>
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="fixed inset-0 bg-[#271920]/45" />

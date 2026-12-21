@@ -141,8 +141,26 @@ body {
     border-radius: 8px 8px 0 0;
   }
 
+  .folder-tablist {
+    @apply flex items-end gap-1;
+  }
+
+  /* The arrows that reach the tabs that do not fit: tabs of their own, narrower than the ones that hold a retro. */
+  .folder-tab-arrow {
+    @apply grid place-items-center px-2;
+    background: #b17c46;
+  }
+
+  .folder-tab-arrow[aria-disabled='true'] {
+    @apply cursor-default opacity-50;
+  }
+
   .folder-tab:hover {
     background: #e6bd84;
+  }
+
+  .folder-tab-arrow[aria-disabled='true']:hover {
+    background: #b17c46;
   }
 
   .folder-tab[data-state='active'] {
@@ -214,6 +232,102 @@ body {
     @apply w-33 shrink-0 p-3 text-lg leading-snug;
     font-family: var(--font-hand);
     box-shadow: 2px 3px 0 rgb(39 25 32 / 0.18);
+  }
+
+  /* What a note of a closed board says about itself besides its text: its pile, what the votes came to, who is responsible, and what the review decided. */
+  .note-facts {
+    @apply mt-2 flex flex-wrap gap-1;
+    font-family: system-ui, sans-serif;
+  }
+
+  .note-fact {
+    @apply px-1.5 py-0.5 text-xs font-semibold;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--ink);
+  }
+
+  .note-fact[data-kind='tally'] {
+    color: var(--paper);
+    background: #9c2a35;
+  }
+
+  .note-fact[data-kind='keep'] {
+    background: #bfe3b4;
+  }
+
+  .note-fact[data-kind='drop'] {
+    background: #f1b7b0;
+  }
+
+  /* On the live board the facts sit on the foot of the card, small and over the text, because the card is only as large as the room that the region has. */
+  .note-card .note-facts {
+    @apply absolute m-0;
+    left: calc(var(--s) * 6px);
+    right: calc(var(--s) * 6px);
+    bottom: calc(var(--s) * 6px);
+    pointer-events: none;
+  }
+
+  .note-card .note-fact {
+    @apply px-1 py-0 text-[11px] leading-4;
+  }
+
+  .note-card[data-carried] {
+    border-left: 4px solid var(--ink);
+  }
+
+  .folder-chips {
+    @apply mt-2 ml-0 flex-wrap;
+  }
+
+  .folder-tools {
+    @apply mb-4 flex flex-wrap items-center gap-2;
+  }
+
+  .folder-tools .small-button {
+    background: var(--paper);
+    border: 2px solid var(--ink);
+  }
+
+  .folder-message {
+    @apply flex flex-col items-start gap-3 p-4;
+    background: #fff4f2;
+    border: 2px solid var(--ink);
+  }
+
+  .folder-votes {
+    @apply mt-5 p-4;
+    background: #f2f5f8;
+    border: 1px solid #cdd6e2;
+  }
+
+  .folder-votes > ul {
+    @apply mt-3 flex flex-col gap-4;
+  }
+
+  .archive-results {
+    @apply my-2 flex flex-col gap-1;
+  }
+
+  .archive-results li {
+    @apply grid items-center gap-2 text-sm;
+    grid-template-columns: 14px minmax(0, 12rem) minmax(0, 1fr) 4.5rem;
+  }
+
+  .archive-swatch {
+    @apply size-3.5;
+    border: 2px solid var(--ink);
+  }
+
+  .archive-bar {
+    @apply block h-3;
+    background: #dde3ec;
+    border: 1px solid var(--ink);
+  }
+
+  .archive-bar > span {
+    @apply block h-full;
   }
 
   /* The close button of every window is a tab on its top edge, in the manner of the folder tabs. It overlaps the edge by the width of the border, so that the two read as one piece. */
@@ -603,6 +717,31 @@ body {
     @apply py-1;
     background: var(--paper);
     border: 2px solid var(--ink);
+  }
+
+  .note-selection .small-button[data-status='keep'][aria-pressed='true'] {
+    background: #bfe3b4;
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+
+  .note-selection .small-button[data-status='drop'][aria-pressed='true'] {
+    background: #f1b7b0;
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+
+  .note-selection-hint {
+    @apply basis-full text-sm;
+    color: var(--ink);
+  }
+
+  .notes-pending {
+    @apply px-2 py-0.5 text-xs font-semibold;
+    background: #ffe98f;
+    border: 1px solid var(--ink);
+  }
+
+  .notes-pending[data-done] {
+    background: #bfe3b4;
   }
 
   .note-notice {
@@ -1053,6 +1192,12 @@ body {
 
   .retro-controls .small-button {
     background: white;
+  }
+
+  .retro-pending {
+    @apply px-2 py-1 text-sm font-semibold;
+    background: #ffe98f;
+    border: 1px solid var(--ink);
   }
 
   .retro-controls .small-button:hover,

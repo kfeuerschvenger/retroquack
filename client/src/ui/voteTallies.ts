@@ -1,4 +1,4 @@
-import type { VoteView } from '@retroquack/shared';
+import type { ArchivedVote, VoteView } from '@retroquack/shared';
 import { es } from './es.ts';
 
 /** The tint of each zone as the office draws it, so that a swatch in the interface matches the floor. */
@@ -25,5 +25,14 @@ export function voteTallies(vote: VoteView | null): Map<string, string> {
   const [only] = noteIds;
   if (noteIds.length === 1 && only) tallies.set(only, options.map((option, index) => `${option} ${totals[index] ?? 0}`).join(' · '));
   else if (noteIds.length > 1 && noteIds.length === options.length) noteIds.forEach((id, index) => tallies.set(id, es.vote.tally.votes(totals[index] ?? 0)));
+  return tallies;
+}
+
+/** What the votes of a closed retro came to for each note that they were about. A note that two votes were about keeps the answer of the later one. */
+export function archivedTallies(votes: readonly ArchivedVote[]): Map<string, string> {
+  const tallies = new Map<string, string>();
+  for (const { id, question, mode, options, noteIds, totals, answered, eligible } of votes) {
+    voteTallies({ id, question, mode, options, noteIds, status: 'ended', answered, totals, eligible, saved: true }).forEach((tally, noteId) => tallies.set(noteId, tally));
+  }
   return tallies;
 }
