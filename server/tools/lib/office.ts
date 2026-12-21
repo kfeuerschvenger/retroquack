@@ -186,7 +186,8 @@ export async function claimFacilitator(session: Session, key: string): Promise<v
   type Answer = { action: string; ok: boolean; code?: number; retroFailed?: true };
   let answer = await session.request<Answer>('claimFacilitator', { key }, 'facilitatorAnswer', (body) => body.action === 'claim');
   // The person who held the role a moment ago may still be closing their connection, and the room frees the role when it sees it closed.
-  for (let attempt = 0; attempt < 5 && !answer.ok && answer.code === REFUSAL.taken; attempt += 1) {
+  const deadline = Date.now() + 8000;
+  while (!answer.ok && answer.code === REFUSAL.taken && Date.now() < deadline) {
     await sleep(400);
     answer = await session.request<Answer>('claimFacilitator', { key }, 'facilitatorAnswer', (body) => body.action === 'claim');
   }

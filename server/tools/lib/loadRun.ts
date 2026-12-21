@@ -1,7 +1,7 @@
 /**
  * Fills the office with simulated people who walk, change direction and react, and measures what each of them receives. With `board`, some of them also write on the board while the others walk, and the facilitator turns the notes over at the end.
  */
-import { DEFAULT_LOOK, DEFAULT_TITLE, FIELD, MOVE_INTERVAL_MS, NOTE_SIZE, PHASES, randomLook, REGIONS, textDocument, type NoteAnswer, type NotesUpdate, type Phase, type Point } from '@retroquack/shared';
+import { DEFAULT_LOOK, DEFAULT_TITLE, FIELD, MOVE_INTERVAL_MS, NOTE_SIZE, PHASES, randomLook, REFUSAL, REGIONS, textDocument, type NoteAnswer, type NotesUpdate, type Phase, type Point } from '@retroquack/shared';
 import { claimFacilitator, httpBase, pause, pick, randomHex, readBoard, Session, sleep, ToolError, until, writtenNotes, type Office } from './office.ts';
 import { Walker } from './walker.ts';
 
@@ -384,6 +384,8 @@ export async function runLoad(options: LoadOptions): Promise<LoadReport> {
       run.revealAt = performance.now();
       const code = await facilitator.retro('moveRetro', { from: 'writing', direction: 'next' });
       if (code !== undefined) throw new ToolError(`The facilitator could not turn the notes over (code ${code}).`);
+      // The answer can arrive before the state that it changed, and the cleanup reads that state to know where the retro is.
+      await until(() => facilitator!.room.state.retro.phase === 'reveal', 'the reveal');
       await until(() => run.board.reveal.length >= sessions.length, 'everybody to hold the board', 10_000).catch(() => undefined);
       run.board.notes = writers.reduce((total, writer) => total + writer.mine.length, 0);
     }
@@ -406,10 +408,16 @@ async function cleanUp(facilitator: Session, writers: Writer[], ownRetro: boolea
     const failed = (await Promise.all(writers.map((writer) => writer.clear()))).reduce((total, count) => total + count, 0);
     if (failed > 0) return `left in place: ${failed} notes could not be deleted`;
     const room: Office = facilitator.room;
+    let conflicts = 0;
     while (room.state.retro.phase !== 'waiting' && room.state.retro.phase !== '') {
       const from = room.state.retro.phase as Phase;
       const to = PHASES[PHASES.indexOf(from) - 1]!;
       const code = await facilitator.retro('moveRetro', { from, direction: 'back' });
+      // A conflict means that the phase seen here was not the phase of the room, which only happens while the state is still on its way. Looking again is safe, because the move names the phase that it leaves.
+      if (code === REFUSAL.conflict && ++conflicts <= 5) {
+        await sleep(100);
+        continue;
+      }
       if (code !== undefined) return `left in place: the retro could not go back to "${to}" (code ${code})`;
       await until(() => room.state.retro.phase === to, `the phase "${to}"`);
     }
