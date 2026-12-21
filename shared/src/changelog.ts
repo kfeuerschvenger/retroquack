@@ -49,6 +49,11 @@ export function hasUnseen(entries: readonly ChangelogEntry[], seen: string | nul
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.13.1',
+    date: '2026-12-21',
+    items: ['El buzón de sugerencias brilla y lleva una flecha hasta que lo abres, como los demás objetos.'],
+  },
+  {
     version: '0.13.0',
     date: '2026-12-21',
     items: [

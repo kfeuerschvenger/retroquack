@@ -335,7 +335,7 @@ export class OfficeScene extends Phaser.Scene {
     const wave = this.reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.time.now / 260);
     const { newsUnseen } = this.bridge.getState();
     // The suggestion box never asks for attention: it is there for whoever wants it.
-    for (const item of this.furniture) item.update(highlight?.id === item.id, wave, item.id === 'news' ? newsUnseen : item.id !== 'feedback' && !item.wasUsed);
+    for (const item of this.furniture) item.update(highlight?.id === item.id, wave, item.id === 'news' ? newsUnseen : !item.wasUsed);
     this.bridge.update({ highlight });
   }
 
