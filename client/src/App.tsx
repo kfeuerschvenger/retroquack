@@ -1,16 +1,16 @@
 import { CHANGELOG, notesRevealed, zoneSpot, type Character, type Emote, type Region } from '@retroquack/shared';
 import { AnimatePresence } from 'motion/react';
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { OBJECT_IDS, OfficeBridge, type ObjectId } from './bridge/officeBridge.ts';
 import { EntryScreen } from './editor/EntryScreen.tsx';
 import { WardrobeWindow } from './editor/WardrobeWindow.tsx';
 import { useAppVersion } from './net/appVersion.ts';
+import { prefetching } from './net/staleChunks.ts';
 import { useRetro } from './net/useRetro.ts';
 import { useRoster } from './net/useRoster.ts';
 import { spreadSeed, useVoted, useZoneStanding } from './net/useVote.ts';
 import { recallEntry, rememberEntry, type Entry } from './net/remembered.ts';
 import { enterOffice, type OfficeSession, type Problem } from './net/session.ts';
-import { Office } from './office/Office.tsx';
 import { ArchiveFolder } from './ui/ArchiveFolder.tsx';
 import { BoardButton } from './ui/BoardButton.tsx';
 import { BoardWindow } from './ui/BoardWindow.tsx';
@@ -22,6 +22,7 @@ import { HintCard } from './ui/HintCard.tsx';
 import { NewsBoard } from './ui/NewsBoard.tsx';
 import { NewVersionNotice } from './ui/NewVersionNotice.tsx';
 import { NoteNotice } from './ui/NoteNotice.tsx';
+import { OfficeBoundary } from './ui/OfficeBoundary.tsx';
 import { NotesLayer } from './ui/NotesLayer.tsx';
 import { SpotlightNote } from './ui/SpotlightNote.tsx';
 import { needsSpotlightNotice } from './ui/noticeRules.ts';
@@ -36,11 +37,26 @@ import { VotePanel } from './ui/VotePanel.tsx';
 import { voteOutcome, voteTallies } from './ui/voteTallies.ts';
 import { ZoneLabels } from './ui/ZoneLabels.tsx';
 
+/** The office is a separate file with the whole game engine, so the entry screen does not wait for it. */
+const loadOffice = () => import('./office/Office.tsx').then((module) => ({ default: module.Office }));
+const Office = lazy(loadOffice);
+
 /** The entry screen, and then the office. */
 export function App() {
   const [entry, setEntry] = useState(recallEntry);
   const [session, setSession] = useState<OfficeSession | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
+
+  // The engine downloads while the person types the key and dresses the character. It starts once the entry screen is on show and the browser has nothing else to do, so it never delays that screen.
+  useEffect(() => {
+    const start = () => void prefetching(loadOffice).catch(() => {});
+    if (typeof requestIdleCallback === 'function') {
+      const handle = requestIdleCallback(start, { timeout: 2000 });
+      return () => cancelIdleCallback(handle);
+    }
+    const handle = setTimeout(start, 200);
+    return () => clearTimeout(handle);
+  }, []);
 
   const remember = (next: Entry) => {
     rememberEntry(next);
@@ -167,7 +183,11 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
   return (
     // Phaser listens to the mouse on the whole window, so a click on a button of the interface would also reach the objects and the floor behind it.
     <main className="fixed inset-0 overflow-hidden" onMouseDown={(event) => event.stopPropagation()}>
-      <Office bridge={bridge} session={session} label={es.office.label} />
+      <OfficeBoundary>
+        <Suspense fallback={null}>
+          <Office bridge={bridge} session={session} label={es.office.label} />
+        </Suspense>
+      </OfficeBoundary>
       {OBJECT_IDS.map((id) => (
         <ObjectLabel key={id} bridge={bridge} id={id} />
       ))}

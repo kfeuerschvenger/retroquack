@@ -48,6 +48,11 @@ body {
     background: #fff09a;
   }
 
+  .office-failed {
+    @apply absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center text-lg;
+    background: var(--paper);
+  }
+
   .hint {
     @apply absolute bottom-24 left-1/2 flex w-max max-w-[90vw] flex-col items-center gap-1 px-4 py-2 text-center text-xl;
     translate: -50% 0;

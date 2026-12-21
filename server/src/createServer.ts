@@ -1,22 +1,18 @@
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineRoom, defineServer, matchMaker } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { ROOM_NAME } from '@retroquack/shared';
-import express from 'express';
 import { mountImageRoutes } from './images/routes.ts';
 import { sweepImages } from './images/sweep.ts';
 import type { Images } from './images/index.ts';
 import { OfficeRoom } from './OfficeRoom.ts';
+import { mountClient } from './staticFiles.ts';
 import type { Storage } from './storage/Storage.ts';
 import { APP_VERSION } from './version.ts';
 
 /** The largest message a client may send. A character is the biggest one, at about 1 KB. */
 const MAX_PAYLOAD = 8 * 1024;
 const CLIENT_FILES = fileURLToPath(new URL('../../client/dist/', import.meta.url));
-
-/** Files that the build names after their content. The rest keep their name when they change, so a browser has to ask each time. */
-const HASHED = /[\\/]assets[\\/][^\\/]+-[\w-]{8}\.(js|css|woff2?)$/;
 
 /** Removes the images that no note shows, and says so when it did. A failure here must never reach the room. */
 export function sweepQuietly(images: Images, storage: Storage): void {
@@ -56,7 +52,7 @@ export async function startServer(port: number, keys: KeyHashes, storage: Storag
       app.get('/health', (_request, response) => void response.json({ ok: true }));
       app.get('/version', (_request, response) => void response.set('Cache-Control', 'no-cache').json({ version: APP_VERSION }));
       if (images) mountImageRoutes(app, { ...images, addressHeader: () => OfficeRoom.addressHeader });
-      if (existsSync(CLIENT_FILES)) app.use(express.static(CLIENT_FILES, { setHeaders: (response, path) => void response.setHeader('Cache-Control', HASHED.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache') }));
+      mountClient(app, CLIENT_FILES);
     },
   });
   await server.listen(port);
