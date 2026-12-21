@@ -1,7 +1,7 @@
 import type { Server } from '@colyseus/core';
-import { textDocument } from '@retroquack/shared';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { claimFacilitator, randomHex, readBoard, Session, sleep, until } from '../tools/lib/office.ts';
+import { textDocument, type Phase } from '@retroquack/shared';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { claimFacilitator, randomHex, readBoard, Session, until } from '../tools/lib/office.ts';
 import { runLoad } from '../tools/lib/loadRun.ts';
 import { startServer } from './createServer.ts';
 import { openStorage, type Storage } from './storage/Storage.ts';
@@ -33,10 +33,25 @@ async function withRole<T>(work: (facilitator: Session) => Promise<T>): Promise<
     return await work(facilitator);
   } finally {
     await facilitator.leave();
-    // The room frees the role when it sees the connection closed.
-    await sleep(300);
+    // The next claim waits for the room to free the role, so there is nothing to sleep for.
   }
 }
+
+/** Puts the office back as a test found it: no notes, and a retro that waits. */
+async function restoreOffice(): Promise<void> {
+  const open = storage.retros.open();
+  if (!open || (open.phase === 'waiting' && storage.notes.count(open.id) === 0)) return;
+  await withRole(async (facilitator) => {
+    for (const { id } of await readBoard(facilitator)) await facilitator.note('deleteNote', { id }, 'delete');
+    while (facilitator.room.state.retro.phase !== 'waiting') {
+      const from = facilitator.room.state.retro.phase as Phase;
+      expect(await facilitator.retro('moveRetro', { from, direction: 'back' })).toBeUndefined();
+      await until(() => facilitator.room.state.retro.phase !== from, 'the retro to move back');
+    }
+  });
+}
+
+afterEach(restoreOffice);
 
 describe('the load test with board traffic', () => {
   it('walks people while some of them write, reveals the notes, and leaves the office as it found it', async () => {
@@ -101,13 +116,7 @@ describe('the load test with board traffic', () => {
     expect(kept.phase).toBe('reveal');
     expect(storage.notes.count(kept.id)).toBeGreaterThan(0);
     // Put the office back in order for the tests that follow.
-    await withRole(async (facilitator) => {
-      for (const { id } of await readBoard(facilitator)) await facilitator.note('deleteNote', { id }, 'delete');
-      await facilitator.retro('moveRetro', { from: 'reveal', direction: 'back' });
-      await until(() => facilitator.room.state.retro.phase === 'writing', 'writing');
-      await facilitator.retro('moveRetro', { from: 'writing', direction: 'back' });
-      await until(() => facilitator.room.state.retro.phase === 'waiting', 'waiting');
-    });
+    await restoreOffice();
     expect(storage.notes.count(kept.id)).toBe(0);
   });
 
