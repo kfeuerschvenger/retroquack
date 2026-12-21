@@ -1,0 +1,118 @@
+import { textDocument } from '@retroquack/shared';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from './App.tsx';
+import { OBJECT_IDS, type ObjectId, type OfficeBridge, type ScreenRect } from './bridge/officeBridge.ts';
+import { FakeRoom } from './net/fakeRoom.ts';
+import { OfficeSession } from './net/session.ts';
+import { es } from './ui/es.ts';
+
+const mocks = vi.hoisted(() => ({ enter: vi.fn(), bridge: null as unknown as OfficeBridge }));
+vi.mock('./net/session.ts', async (importOriginal) => ({ ...(await importOriginal<typeof import('./net/session.ts')>()), enterOffice: mocks.enter }));
+// The stub keeps the bridge that the interface gives the office, which is how the real office is told to open a window.
+vi.mock('./office/Office.tsx', () => ({
+  Office: ({ bridge, label }: { bridge: OfficeBridge; label: string }) => {
+    mocks.bridge = bridge;
+    return <div role="img" aria-label={label} />;
+  },
+}));
+vi.mock('./editor/CharacterCanvas.tsx', () => ({ CharacterCanvas: () => null }));
+
+let room: FakeRoom;
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
+  room = new FakeRoom();
+  mocks.enter.mockResolvedValue(new OfficeSession(room as never));
+});
+afterEach(() => {
+  cleanup();
+  room.trigger('leave');
+  localStorage.clear();
+  mocks.enter.mockReset();
+  vi.unstubAllGlobals();
+});
+
+const rect = (x: number): ScreenRect => ({ x, y: 300, width: 80, height: 60 });
+
+/** The office with its interface, entered through the entry screen, and its objects placed where a scene would put them. */
+async function mount() {
+  render(<App />);
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText(es.entry.name), 'Ana');
+  await user.type(screen.getByLabelText(es.entry.key), 'patito');
+  await user.click(screen.getByRole('button', { name: es.entry.enter }));
+  await screen.findByRole('img', { name: es.office.label });
+  act(() => mocks.bridge.update({ objects: Object.fromEntries(OBJECT_IDS.map((id, index) => [id, rect(100 * index)])) }));
+  return user;
+}
+
+const TITLES: Record<ObjectId, string> = { board: es.board.title, cabinet: es.folder.archive, wardrobe: es.wardrobe.title, news: es.news.title, feedback: es.feedback.title };
+
+describe('the office with its interface', () => {
+  it.each(OBJECT_IDS)('opens the window of the %s when the office asks, and closes it with Escape', async (id) => {
+    const user = await mount();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => mocks.bridge.emit('open', id));
+    expect(await screen.findByRole('dialog', { name: TITLES[id] })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('locks the office input while a window is open and frees it after', async () => {
+    const user = await mount();
+    expect(mocks.bridge.inputLocked).toBe(false);
+    act(() => mocks.bridge.emit('open', 'news'));
+    await screen.findByRole('dialog');
+    expect(mocks.bridge.inputLocked).toBe(true);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(mocks.bridge.inputLocked).toBe(false));
+  });
+
+  it('takes the notes that the server sends through every phase, in the board and out of it, without failing', async () => {
+    await mount();
+    act(() => {
+      room.state.retro.id = 'r1';
+      room.state.retro.title = 'Retro 4';
+      room.state.retro.phase = 'writing';
+      room.changeState();
+    });
+    act(() => mocks.bridge.emit('open', 'board'));
+    // With a retro open the board is named after it.
+    await screen.findByRole('dialog', { name: 'Retro 4' });
+    const SECRET = 'Todo salió bien';
+    const hidden = { id: 'a'.repeat(24), region: 'well', x: 10, y: 10, hidden: true };
+    act(() => room.emit('notes', { replace: true, notes: [hidden], removed: [] }));
+    act(() => room.emit('notes', { replace: false, notes: [{ ...hidden, x: 200, y: 120 }], removed: [] }));
+    // Before the reveal a person who did not write the note holds its place and nothing of its text.
+    expect(screen.queryAllByText(SECRET)).toHaveLength(0);
+
+    // The phase changes, so the notes are asked for again, once.
+    const asked = room.sentOf('requestNotes').length;
+    act(() => {
+      room.state.retro.phase = 'reveal';
+      room.changeState();
+    });
+    await waitFor(() => expect(room.sentOf('requestNotes')).toHaveLength(asked + 1));
+    expect(screen.queryAllByText(SECRET)).toHaveLength(0);
+
+    // The server answers with the note turned over, and a spotlight and a removal follow.
+    const shown = { ...hidden, hidden: false, stackId: null, content: textDocument(SECRET), owner: null, carried: 0, review: null };
+    act(() => room.emit('notes', { replace: true, notes: [shown], removed: [] }));
+    expect((await screen.findAllByText(SECRET)).length).toBeGreaterThan(0);
+    act(() => room.emit('spotlight', { id: shown.id, ask: false }));
+    act(() => room.emit('notes', { replace: false, notes: [], removed: [shown.id] }));
+    act(() => room.emit('spotlight', null));
+    await waitFor(() => expect(screen.queryAllByText(SECRET)).toHaveLength(0));
+    expect(screen.getByRole('dialog', { name: 'Retro 4' })).toBeTruthy();
+  });
+});
