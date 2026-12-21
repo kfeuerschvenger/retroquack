@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { archiveMessages, type ArchivedBoardAnswer, type ArchiveList } from './archive.ts';
 import { lookSchema } from './look.ts';
 import { noteMessages, type NoteAnswer, type NotesUpdate, type Spotlight } from './notes.ts';
 import { extraMinutesSchema, markSchema, minutesSchema, phaseSchema, regionSchema, sprintSchema } from './retro.ts';
@@ -77,6 +78,7 @@ export const clientMessages = {
   requestImageTicket: z.strictObject({}),
   ...noteMessages,
   ...voteMessages,
+  ...archiveMessages,
 };
 
 export type FacilitatorAction = 'claim' | 'handOver' | 'drop';
@@ -110,6 +112,10 @@ export interface ServerMessages {
   noteAnswer: NoteAnswer;
   /** Only to the person who answered an anonymous vote, and again when their connection comes back. It says that the answer counted, never which one it was. */
   voteAnswer: VoteAnswer;
+  /** The closed retros, only to the person who asked. */
+  archive: ArchiveList;
+  /** One closed board, only to the person who asked. */
+  archivedBoard: ArchivedBoardAnswer;
 }
 
 /** What the server says about the marks of private writing to one person. `ready` and `more` hold session ids, and only the facilitator receives them. */

@@ -3,6 +3,7 @@ import {
   clientMessages, DUCK_START, DuckState, entrySchema, Floor, FLOOR_BOUNDS, MAX_PEOPLE, NOTES_PER_PERSON, OBSTACLES, OfficeRoomState, PATCH_INTERVAL_MS, Person, PLAYER_START, RECONNECTION_SECONDS, REFUSAL, RetroState,
   type Character, type FacilitatorAction, type NoteRequest, type Point, type RetroAction, type ServerMessages,
 } from '@retroquack/shared';
+import { Archive } from './Archive.ts';
 import { AttemptLimiter } from './AttemptLimiter.ts';
 import { DuckBrain } from './DuckBrain.ts';
 import { MoveGuard } from './MoveGuard.ts';
@@ -32,6 +33,9 @@ const NOTE_EDIT_INTERVAL_MS = 250;
 const TICKET_INTERVAL_MS = 1000;
 /** Answering a vote takes one click, so a faster second answer is a double click or a script. */
 const VOTE_INTERVAL_MS = 250;
+const REVIEW_INTERVAL_MS = 100;
+/** Opening a folder asks for one board, and turning its tabs asks for another. A board is read from the database and sent whole, so this is what keeps a script from asking for them all at once. */
+const ARCHIVE_INTERVAL_MS = 100;
 /** What the server sees when the network fails. A closed or reloaded page says goodbye with another code, and so does someone that the server expels. */
 const LOST_CODES: readonly number[] = [CloseCode.NO_STATUS_RECEIVED, CloseCode.ABNORMAL_CLOSURE, CloseCode.MAY_TRY_RECONNECT];
 /** The address of everybody when no header tells them apart. */
@@ -50,11 +54,14 @@ interface Guest {
   nextNoteEdit: number;
   nextTicket: number;
   nextVote: number;
+  nextReview: number;
+  nextArchiveList: number;
+  nextArchiveBoard: number;
   /** How many notes this connection made in a retro. It is only a number: no note is tied to it, and it goes with the connection. */
   written: { retro: string; count: number };
 }
 
-type Turn = 'nextEmote' | 'nextCharacter' | 'nextMark' | 'nextClock' | 'nextNoteCreate' | 'nextNoteMove' | 'nextNoteEdit' | 'nextTicket' | 'nextVote';
+type Turn = 'nextEmote' | 'nextCharacter' | 'nextMark' | 'nextClock' | 'nextNoteCreate' | 'nextNoteMove' | 'nextNoteEdit' | 'nextTicket' | 'nextVote' | 'nextReview' | 'nextArchiveList' | 'nextArchiveBoard';
 
 /** The shared office: who is in it, where they are, and the duck. */
 export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
@@ -101,7 +108,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     editRetro: validate(clientMessages.editRetro, (client, request) => this.facilitated(client, 'edit', () => this.director.edit(request))),
     discardRetro: validate(clientMessages.discardRetro, (client) => this.facilitated(client, 'discard', () => this.director.discard())),
     moveRetro: validate(clientMessages.moveRetro, (client, { from, direction }) => this.facilitated(client, 'move', () => this.director.move(from, direction))),
-    closeRetro: validate(clientMessages.closeRetro, (client) => this.facilitated(client, 'close', () => this.director.close())),
+    closeRetro: validate(clientMessages.closeRetro, (client) => this.facilitated(client, 'close', () => this.closeRetro())),
     startTimer: validate(clientMessages.startTimer, (client, { minutes }) => this.facilitated(client, 'timer', () => this.director.startTimer(minutes))),
     addTime: validate(clientMessages.addTime, (client, { minutes }) => this.facilitated(client, 'timer', () => this.director.addTime(minutes))),
     stopTimer: validate(clientMessages.stopTimer, (client) => this.facilitated(client, 'timer', () => this.director.stopTimer())),
@@ -145,6 +152,23 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
       if (this.takeTurn(client, 'nextNoteEdit', NOTE_EDIT_INTERVAL_MS)) this.notes.spotlight(client.sessionId, request);
       else this.notes.refuse(client.sessionId, 'spotlight', 'throttled');
     }),
+    setActionOwner: validate(clientMessages.setActionOwner, (client, request) => {
+      if (this.takeTurn(client, 'nextNoteEdit', NOTE_EDIT_INTERVAL_MS)) this.notes.setOwner(client.sessionId, request);
+      else this.notes.refuse(client.sessionId, 'owner', 'throttled', request.id);
+    }),
+    reviewAction: validate(clientMessages.reviewAction, (client, request) => {
+      // A facilitator reviews a handful of actions by clicking, and a double click is the fastest honest use.
+      if (this.takeTurn(client, 'nextReview', REVIEW_INTERVAL_MS)) this.notes.review(client.sessionId, request);
+      else this.notes.refuse(client.sessionId, 'review', 'throttled', request.id);
+    }),
+    // Only a connection that entered with the team key is in the room to send these, and the answer goes to that connection alone.
+    requestArchive: validate(clientMessages.requestArchive, (client) => {
+      if (this.takeTurn(client, 'nextArchiveList', ARCHIVE_INTERVAL_MS)) client.send('archive', this.archive.list() satisfies ServerMessages['archive']);
+    }),
+    requestArchivedBoard: validate(clientMessages.requestArchivedBoard, (client, { id }) => {
+      if (this.takeTurn(client, 'nextArchiveBoard', ARCHIVE_INTERVAL_MS)) client.send('archivedBoard', this.archive.board(id) satisfies ServerMessages['archivedBoard']);
+      else client.send('archivedBoard', { ok: false, id, reason: 'throttled' } satisfies ServerMessages['archivedBoard']);
+    }),
     startVote: validate(clientMessages.startVote, (client, request) => this.facilitated(client, 'vote', () => this.votes.start(request))),
     endVote: validate(clientMessages.endVote, (client) => this.facilitated(client, 'vote', () => this.votes.end())),
     dismissVote: validate(clientMessages.dismissVote, (client) => this.facilitated(client, 'vote', () => this.votes.dismiss())),
@@ -160,6 +184,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   private director!: RetroDirector;
   private notes!: NoteBoard;
   private votes!: VoteBooth;
+  private archive!: Archive;
 
   /** Runs before a place is reserved, so a wrong key never reaches the room. */
   static override async onAuth(_token: string, options: unknown, context: AuthContext): Promise<{ address: string }> {
@@ -197,6 +222,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
       },
       OfficeRoom.images,
     );
+    this.archive = new Archive(OfficeRoom.storage);
     this.votes = new VoteBooth(
       OfficeRoom.storage,
       { retroId: () => this.state.retro.id, phase: () => this.director.phase },
@@ -214,7 +240,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     const start = this.spawnPoint();
     const person = new Person({ name: '', look: '', ...start, online: true });
     dress(person, character);
-    this.guests.set(client.sessionId, { guard: new MoveGuard(this.floor, start, Date.now()), address: auth?.address ?? SHARED_ADDRESS, nextEmote: 0, nextCharacter: 0, nextMark: 0, nextClock: 0, nextNoteCreate: 0, nextNoteMove: 0, nextNoteEdit: 0, nextTicket: 0, nextVote: 0, written: { retro: '', count: 0 } });
+    this.guests.set(client.sessionId, { guard: new MoveGuard(this.floor, start, Date.now()), address: auth?.address ?? SHARED_ADDRESS, nextEmote: 0, nextCharacter: 0, nextMark: 0, nextClock: 0, nextNoteCreate: 0, nextNoteMove: 0, nextNoteEdit: 0, nextTicket: 0, nextVote: 0, nextReview: 0, nextArchiveList: 0, nextArchiveBoard: 0, written: { retro: '', count: 0 } });
     this.state.people.set(client.sessionId, person);
   }
 
@@ -322,6 +348,12 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
       if (client.sessionId === this.state.facilitator) Object.assign(update, who);
       client.send('marks', update);
     }
+  }
+
+  /** Closes the retro. A vote that is still running ends first and is stored with the retro, because once the retro is closed it takes no more votes. */
+  private closeRetro(): number | undefined {
+    if (this.director.closable) this.votes.end();
+    return this.director.close();
   }
 
   /** Runs a request about the retro for the facilitator, and refuses it for anybody else. */

@@ -86,9 +86,20 @@ const richNote = (secret: string) => ({
 const answers = (room: Office) => log.get(room)!.filter(({ type }) => type === 'noteAnswer').map(({ payload }) => payload as NoteAnswer);
 const everything = (room: Office) => JSON.stringify(log.get(room)!);
 
+/** The action that each retro request is answered with. */
+const ACTION_OF: Record<string, string> = { createRetro: 'create', editRetro: 'edit', discardRetro: 'discard', moveRetro: 'move', closeRetro: 'close' };
+
+/** Sends a retro request and waits for the answer to that request: an answer to another action is not it, and a lost answer fails the test instead of hanging it. */
 function retroAsk(room: Office, type: string, payload: object = {}): Promise<RetroAnswer> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    const action = ACTION_OF[type];
+    const timer = setTimeout(() => {
+      stop();
+      reject(new Error(`No answer to ${type}`));
+    }, 5000);
     const stop = room.onMessage('retroAnswer', (answer: RetroAnswer) => {
+      if (action !== undefined && answer.action !== action) return;
+      clearTimeout(timer);
       stop();
       resolve(answer);
     });
@@ -114,9 +125,22 @@ async function writingRetro(...names: string[]): Promise<{ boss: Office; people:
 }
 
 async function finish(boss: Office): Promise<void> {
-  const phases: Phase[] = ['waiting', 'writing', 'reveal', 'discussion', 'closing'];
-  for (const from of phases.slice(phases.indexOf(phaseOf(boss) as Phase), -1)) await move(boss, from);
-  await retroAsk(boss, 'closeRetro');
+  // The phase that the facilitator sees may be one patch behind the last move that was answered, so a move that is refused for that is asked again from the phase that arrives.
+  for (let attempt = 0; phaseOf(boss) !== 'closing'; attempt += 1) {
+    expect(attempt).toBeLessThan(40);
+    const from = phaseOf(boss) as Phase;
+    const answer = await retroAsk(boss, 'moveRetro', { from, direction: 'next' });
+    if (answer.ok) await vi.waitFor(() => expect(phaseOf(boss)).not.toBe(from));
+    else await sleep(50);
+  }
+  // The closing review has to decide about every action before the retro closes.
+  boss.send('requestNotes', { keys: [] });
+  await sleep(300);
+  for (const note of held(boss).values()) {
+    if (note.region === 'actions') boss.send('reviewAction', { id: note.id, status: 'drop' });
+    await sleep(120);
+  }
+  expect(await retroAsk(boss, 'closeRetro')).toMatchObject({ ok: true });
   await vi.waitFor(() => expect(boss.state.retro.id).toBe(''));
   boss.send('dropFacilitator', {});
   await vi.waitFor(() => expect(boss.state.facilitator).toBe(''));

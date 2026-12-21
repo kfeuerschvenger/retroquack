@@ -42,13 +42,15 @@ export interface RetroStore {
   open(): RetroRecord | undefined;
   /** Every retro, the newest first. */
   list(): RetroRecord[];
+  /** The retros that were closed, the most recently closed first, and how many there are in all. `limit` cuts the list. */
+  closed(limit: number): { retros: RetroRecord[]; total: number };
   /** The sprint that follows the most recent retro that has one, or 1 when there is none. */
   nextSprint(): number;
   /** Moves an open retro to a phase, and clears its timer. It throws for a retro that is closed or missing. */
   setPhase(id: string, phase: string): void;
   /** Sets or clears the end of the timer of an open retro. It throws for a retro that is closed or missing. */
   setTimer(id: string, endsAt: number | null): void;
-  /** Deletes an open retro that has no notes, as if it had never been opened. It throws for a retro that is closed, missing or holding notes. */
+  /** Deletes an open retro that has no notes written in it, as if it had never been opened. The actions that it received from the last closed retro go with it, because that retro still holds them and the next one receives them again. It throws for a retro that is closed, missing or holding a note that was written in it. */
   discard(id: string): void;
   /** Closes an open retro, which makes it read-only. It throws for a retro that is already closed or missing. */
   close(id: string): RetroRecord;
@@ -59,6 +61,8 @@ export interface Storage {
   readonly retros: RetroStore;
   readonly notes: NoteStore;
   readonly votes: VoteStore;
+  /** Runs `change` as one step: when it throws, nothing that it wrote is kept. */
+  transaction<T>(change: () => T): T;
   close(): void;
 }
 
@@ -132,9 +136,10 @@ class SqliteRetroStore implements RetroStore {
   }
 
   discard(id: string): void {
-    // The foreign key of a note refuses the delete, so a retro that holds notes stays. The votes of a retro without notes are questions that were asked in a phase that the retro then left, and they go with it.
+    // The foreign key of a note refuses the delete, so a retro that holds a note of its own stays. The votes of a retro without notes are questions that were asked in a phase that the retro then left, and they go with it.
     this.db.exec('BEGIN IMMEDIATE');
     try {
+      this.db.prepare('DELETE FROM note WHERE times_carried > 0 AND retro_id IN (SELECT id FROM retro WHERE id = ? AND closed_at IS NULL)').run(id);
       this.db.prepare('DELETE FROM vote WHERE retro_id IN (SELECT id FROM retro WHERE id = ? AND closed_at IS NULL)').run(id);
       this.requireOpen(this.db.prepare('DELETE FROM retro WHERE id = ? AND closed_at IS NULL').run(id).changes, id);
       this.db.exec('COMMIT');
@@ -156,6 +161,12 @@ class SqliteRetroStore implements RetroStore {
   list(): RetroRecord[] {
     return (this.db.prepare('SELECT * FROM retro ORDER BY created_at DESC, rowid DESC').all() as unknown as RetroRow[]).map(toRecord);
   }
+
+  closed(limit: number): { retros: RetroRecord[]; total: number } {
+    const rows = this.db.prepare('SELECT * FROM retro WHERE closed_at IS NOT NULL ORDER BY closed_at DESC, rowid DESC LIMIT ?').all(limit) as unknown as RetroRow[];
+    const { total } = this.db.prepare('SELECT COUNT(*) AS total FROM retro WHERE closed_at IS NOT NULL').get() as { total: number };
+    return { retros: rows.map(toRecord), total };
+  }
 }
 
 /** The SQLite implementation of the storage. */
@@ -170,6 +181,18 @@ export class SqliteStorage implements Storage {
     this.retros = new SqliteRetroStore(db);
     this.notes = new SqliteNoteStore(db);
     this.votes = new SqliteVoteStore(db);
+  }
+
+  transaction<T>(change: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = change();
+      this.db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   close(): void {

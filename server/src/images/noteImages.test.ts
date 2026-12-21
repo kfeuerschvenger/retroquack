@@ -62,7 +62,7 @@ describe('the images of a note, at the board', () => {
 });
 
 describe('what leaves the server', () => {
-  const note = (content: unknown) => ({ id: id(1), retroId: 'r', region: 'well' as const, content: content as never, ownerKeyHash: 'h', stackId: null, x: 1, y: 2, createdAt: '', updatedAt: '' });
+  const note = (content: unknown) => ({ id: id(1), retroId: 'r', region: 'well' as const, content: content as never, ownerKeyHash: 'h', stackId: null, x: 1, y: 2, responsible: null, reviewStatus: null, timesCarried: 0, createdAt: '', updatedAt: '' });
 
   it('never puts the image of a hidden note in what another person receives', () => {
     for (const view of [viewOf(note(withImage(7, 'secreto')), 'writing', false), viewOf(note(withImage(7, 'secreto')), undefined, false)]) {

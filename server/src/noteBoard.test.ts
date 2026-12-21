@@ -133,7 +133,7 @@ describe('what each person may read', () => {
     for (const person of ['ana', 'luis', 'eva', 'fac']) {
       const notes = [...held(person).values()];
       expect(notes.map((note) => (note.hidden ? null : documentText(note.content))).sort()).toEqual(['bien uno', 'mal dos']);
-      for (const note of notes) expect(Object.keys(note).sort()).toEqual(['content', 'hidden', 'id', 'region', 'stackId', 'x', 'y']);
+      for (const note of notes) expect(Object.keys(note).sort()).toEqual(['carried', 'content', 'hidden', 'id', 'owner', 'region', 'review', 'stackId', 'x', 'y']);
     }
     board.request('eva', []);
     expect(held('eva').size).toBe(2);
@@ -458,7 +458,7 @@ describe('persistence', () => {
     const rows = JSON.stringify(storage.notes.list(retro));
     expect(rows).not.toContain('ana');
     expect(rows).not.toContain(key(1));
-    expect(Object.keys(storage.notes.list(retro)[0]!).sort()).toEqual(['content', 'createdAt', 'id', 'ownerKeyHash', 'region', 'retroId', 'stackId', 'updatedAt', 'x', 'y']);
+    expect(Object.keys(storage.notes.list(retro)[0]!).sort()).toEqual(['content', 'createdAt', 'id', 'ownerKeyHash', 'region', 'responsible', 'retroId', 'reviewStatus', 'stackId', 'timesCarried', 'updatedAt', 'x', 'y']);
   });
 });
 

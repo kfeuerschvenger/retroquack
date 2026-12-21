@@ -1,8 +1,9 @@
-import { CHANGELOG, readDocument, textDocument } from '@retroquack/shared';
+import { CHANGELOG, readDocument, textDocument, type ArchivedBoard, type ArchivedNote, type Region } from '@retroquack/shared';
 import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OfficeBridge } from '../bridge/officeBridge.ts';
+import { ArchiveBook } from '../net/ArchiveBook.ts';
 import { isNewerVersion, useAppVersion } from '../net/appVersion.ts';
 import { formatClock, type RetroView } from '../net/useRetro.ts';
 import { ArchiveFolder } from './ArchiveFolder.tsx';
@@ -40,44 +41,304 @@ describe('flightOrigin', () => {
   });
 });
 
+/** A retro of the archive. The notes of its regions are the texts given, in the order of the region. */
+function closedBoard(sprint: number, notes: Partial<Record<Region, (string | Partial<ArchivedNote> & { text: string })[]>> = {}, extra: Partial<ArchivedBoard> = {}): ArchivedBoard {
+  let count = 0;
+  const made = (Object.keys(notes) as Region[]).flatMap((region) =>
+    (notes[region] ?? []).map((entry): ArchivedNote => {
+      count += 1;
+      const { text, ...rest } = typeof entry === 'string' ? { text: entry } : entry;
+      return { id: (sprint * 1000 + count).toString(16).padStart(24, '0'), region, x: 20, y: 20 + count * 130, stackId: null, content: textDocument(text) as never, owner: null, carried: 0, review: null, ...rest };
+    }),
+  );
+  return { id: `00000000-0000-4000-8000-${String(sprint).padStart(12, '0')}`, title: textDocument(`Retro del sprint ${sprint}`) as never, subtitle: null, sprint, createdAt: '2026-12-01T10:00:00.000Z', closedAt: '2026-12-14T15:00:00.000Z', notes: made, votes: [], ...extra };
+}
+const entryOf = (board: ArchivedBoard) => ({ id: board.id, sprint: board.sprint, title: `Retro del sprint ${board.sprint}`, closedAt: board.closedAt });
+
+/** A filing cabinet whose office answers from memory. */
+function cabinetOf(boards: ArchivedBoard[], total = boards.length) {
+  const send = vi.fn();
+  const book = new ArchiveBook(send);
+  const answerList = () => book.applyList({ retros: boards.map(entryOf), total });
+  const answerBoard = (id: string) => {
+    const board = boards.find((candidate) => candidate.id === id);
+    book.applyBoard(board ? { ok: true, board } : { ok: false, id, reason: 'absent' });
+  };
+  return { book, send, answerList, answerBoard };
+}
+
 describe('ArchiveFolder', () => {
-  it('shows the board and asks to close on Escape', async () => {
+  const props = { cabinet, onClose: () => {}, onFiled: () => {} };
+  const latest = closedBoard(41, {
+    well: ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis', 'Siete'],
+    actions: ['Alertas', 'Tapa para el botón'],
+  });
+
+  it('asks the office for the closed retros when it opens, and then for the one on top', async () => {
+    const { book, send, answerList } = cabinetOf([latest, closedBoard(40)]);
+    render(<ArchiveFolder open book={book} {...props} />);
+    expect(send).toHaveBeenCalledWith('requestArchive', {});
+    expect(screen.getByRole('status').textContent).toBe(es.folder.loading);
+    act(answerList);
+    await waitFor(() => expect(send).toHaveBeenCalledWith('requestArchivedBoard', { id: latest.id }));
+    expect(send).not.toHaveBeenCalledWith('requestArchivedBoard', { id: closedBoard(40).id });
+  });
+
+  it('shows the board as it was closed and asks to close on Escape', async () => {
     const onClose = vi.fn();
-    render(<ArchiveFolder open cabinet={cabinet} onClose={onClose} onFiled={() => {}} />);
+    const { book, answerList, answerBoard } = cabinetOf([latest]);
+    render(<ArchiveFolder open book={book} {...props} onClose={onClose} />);
+    act(() => {
+      answerList();
+      answerBoard(latest.id);
+    });
     expect(screen.getByRole('dialog').textContent).toContain('¿Cómo deberíamos actuar?');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Retro del sprint 41');
+    expect(screen.getByText(es.folder.archived)).toBeTruthy();
     await userEvent.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('opens the latest retro and switches to another with its tab', async () => {
-    render(<ArchiveFolder open cabinet={cabinet} onClose={() => {}} onFiled={() => {}} />);
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Sprint 41');
+    const boards = [latest, closedBoard(40), closedBoard(39)];
+    const { book, send, answerList, answerBoard } = cabinetOf(boards);
+    render(<ArchiveFolder open book={book} {...props} />);
+    act(() => {
+      answerList();
+      answerBoard(latest.id);
+    });
+    expect(screen.getByRole('tab', { name: 'Sprint 41' }).getAttribute('aria-selected')).toBe('true');
     await userEvent.click(screen.getByRole('tab', { name: 'Sprint 39' }));
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Sprint 39');
+    expect(send).toHaveBeenCalledWith('requestArchivedBoard', { id: boards[2]!.id });
+    expect(screen.getByRole('status').textContent).toBe(es.folder.loading);
+    act(() => answerBoard(boards[2]!.id));
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Retro del sprint 39');
+  });
+
+  it('does not ask again for a board that it already has', async () => {
+    const boards = [latest, closedBoard(40)];
+    const { book, send, answerList, answerBoard } = cabinetOf(boards);
+    render(<ArchiveFolder open book={book} {...props} />);
+    act(() => {
+      answerList();
+      answerBoard(latest.id);
+    });
+    await userEvent.click(screen.getByRole('tab', { name: 'Sprint 40' }));
+    act(() => answerBoard(boards[1]!.id));
+    send.mockClear();
+    await userEvent.click(screen.getByRole('tab', { name: 'Sprint 41' }));
+    expect(send).not.toHaveBeenCalledWith('requestArchivedBoard', expect.anything());
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Retro del sprint 41');
+  });
+
+  it('shows a bounded number of tabs, and reaches the older ones with the arrow', async () => {
+    const boards = Array.from({ length: 12 }, (_, index) => closedBoard(50 - index));
+    const { book, answerList, answerBoard } = cabinetOf(boards, 40);
+    render(<ArchiveFolder open book={book} {...props} />);
+    act(() => {
+      answerList();
+      answerBoard(boards[0]!.id);
+    });
+    const tabs = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
+    expect(tabs()).toEqual(['Sprint 50', 'Sprint 49', 'Sprint 48', 'Sprint 47', 'Sprint 46']);
+    const older = screen.getByRole('button', { name: es.folder.olderTabs });
+    const newer = screen.getByRole('button', { name: es.folder.newerTabs });
+    expect(newer.getAttribute('aria-disabled')).toBe('true');
+    const selectedTab = () => screen.getAllByRole('tab').filter((tab) => tab.getAttribute('aria-selected') === 'true').map((tab) => tab.textContent);
+    expect(selectedTab()).toEqual(['Sprint 50']);
+    await userEvent.click(older);
+    expect(tabs()).toEqual(['Sprint 45', 'Sprint 44', 'Sprint 43', 'Sprint 42', 'Sprint 41']);
+    // Turning the page opens its first tab, so that the page on view always has a selected tab.
+    expect(selectedTab()).toEqual(['Sprint 45']);
+    await userEvent.click(older);
+    expect(tabs()).toEqual(['Sprint 40', 'Sprint 39']);
+    expect(selectedTab()).toEqual(['Sprint 40']);
+    expect(older.getAttribute('aria-disabled')).toBe('true');
+    await userEvent.click(newer);
+    expect(tabs()).toHaveLength(5);
+    expect(selectedTab()).toEqual(['Sprint 45']);
+  });
+
+  it('has no arrows on the tabs when they all fit', () => {
+    const { book, answerList } = cabinetOf([latest, closedBoard(40)]);
+    render(<ArchiveFolder open book={book} {...props} />);
+    act(answerList);
+    expect(screen.queryByRole('button', { name: es.folder.olderTabs })).toBeNull();
   });
 
   it('turns the pages of a region and stops at both ends', async () => {
-    render(<ArchiveFolder open cabinet={cabinet} onClose={() => {}} onFiled={() => {}} />);
+    const { book, answerList, answerBoard } = cabinetOf([latest]);
+    render(<ArchiveFolder open book={book} {...props} />);
+    act(() => {
+      answerList();
+      answerBoard(latest.id);
+    });
     const region = within(screen.getByRole('region', { name: es.regions.well.title }));
     const next = region.getByRole('button', { name: es.folder.nextNotes(es.regions.well.title) });
     expect(region.getByText('1 de 3')).toBeTruthy();
     for (let click = 0; click < 4; click += 1) await userEvent.click(next);
     expect(region.getByText('3 de 3')).toBeTruthy();
-    expect(region.getByText('La documentación está al día')).toBeTruthy();
+    expect(region.getByText('Siete')).toBeTruthy();
     expect(next.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('shows no arrows when every note fits', () => {
-    render(<ArchiveFolder open cabinet={cabinet} onClose={() => {}} onFiled={() => {}} />);
+    const { book, answerList, answerBoard } = cabinetOf([latest]);
+    render(<ArchiveFolder open book={book} {...props} />);
+    act(() => {
+      answerList();
+      answerBoard(latest.id);
+    });
     expect(within(screen.getByRole('region', { name: es.regions.actions.title })).queryByRole('button')).toBeNull();
   });
 
+  it('draws the rich text and the images of a note, the stacks, the owners of actions and the votes, as they were closed', () => {
+    const hash = 'cd'.repeat(32);
+    const board = closedBoard(
+      12,
+      {
+        ideas: [
+          { text: 'x', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Con negrita', marks: [{ type: 'bold' }] }] }, { type: 'image', attrs: { hash, alt: 'Un pato' } }] } },
+          { text: 'pila uno', stackId: 's' },
+          { text: 'pila dos', stackId: 's' },
+          'suelta',
+        ],
+        actions: [{ text: 'Alertas', owner: 'Ana', carried: 2, review: 'keep' }],
+        well: [{ text: 'Una idea con voto' }],
+      },
+      {},
+    );
+    const about = board.notes.find((note) => note.region === 'well')!;
+    board.votes = [
+      { id: 'a', question: '¿La hacemos?', mode: 'zones', options: ['Sí', 'No'], noteIds: [about.id], totals: [4, 1], answered: 5, eligible: 6 },
+      { id: 'b', question: '¿Cómo estamos?', mode: 'anonymous', options: ['Bien', 'Mal'], noteIds: [], totals: null, answered: 2, eligible: 6 },
+    ];
+    const { book, answerList, answerBoard } = cabinetOf([board]);
+    render(<ArchiveFolder open book={book} {...props} />);
+    act(() => {
+      answerList();
+      answerBoard(board.id);
+    });
+    const ideas = within(screen.getByRole('region', { name: es.regions.ideas.title }));
+    expect(ideas.getByText('Con negrita').tagName).toBe('STRONG');
+    expect(ideas.getByAltText('Un pato').getAttribute('src')).toBe(`/images/${hash}.webp`);
+    expect(ideas.getAllByText(es.folder.stack(1))).toHaveLength(2);
+    const actions = within(screen.getByRole('region', { name: es.regions.actions.title }));
+    expect(actions.getByText(es.notes.action.owner('Ana'))).toBeTruthy();
+    expect(actions.getByText(es.notes.action.carried(2))).toBeTruthy();
+    expect(actions.getByText(es.notes.action.review.keep)).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: es.regions.well.title })).getByText('Sí 4 · No 1')).toBeTruthy();
+    const votes = within(screen.getByRole('region', { name: es.folder.votes }));
+    expect(votes.getByText('¿La hacemos?')).toBeTruthy();
+    expect(votes.getByText(es.folder.vote.count(4))).toBeTruthy();
+    expect(votes.getByText(es.folder.vote.answered(5, 6))).toBeTruthy();
+    expect(votes.getByText(es.folder.vote.hidden(2))).toBeTruthy();
+    expect(votes.queryByText('Bien')).toBeNull();
+  });
+
+  it('offers nothing to change: no way to add, edit, move or review anything', () => {
+    const { book, answerList, answerBoard } = cabinetOf([latest]);
+    render(<ArchiveFolder open book={book} {...props} />);
+    act(() => {
+      answerList();
+      answerBoard(latest.id);
+    });
+    const dialog = within(screen.getByRole('dialog'));
+    for (const name of [es.notes.add, es.notes.tidy, es.notes.selection.edit, es.notes.selection.delete, es.notes.action.keep, es.notes.action.drop, es.notes.action.setOwner]) expect(dialog.queryByRole('button', { name })).toBeNull();
+    expect(dialog.queryAllByRole('textbox')).toHaveLength(0);
+    expect(screen.queryByText(es.folder.readOnly) ?? screen.getByText(es.folder.readOnly)).toBeTruthy();
+  });
+
+  it('says that there are no closed retros yet', () => {
+    const { book, answerList } = cabinetOf([]);
+    render(<ArchiveFolder open book={book} {...props} />);
+    act(answerList);
+    expect(screen.getByText(es.folder.empty)).toBeTruthy();
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+  });
+
+  it('says when a board cannot be opened, and tries again when asked', async () => {
+    const { book, send, answerList } = cabinetOf([latest]);
+    render(<ArchiveFolder open book={book} {...props} />);
+    act(answerList);
+    act(() => book.applyBoard({ ok: false, id: latest.id, reason: 'unavailable' }));
+    expect(screen.getByRole('alert').textContent).toContain(es.folder.failed);
+    send.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: es.folder.retry }));
+    expect(send).toHaveBeenCalledWith('requestArchivedBoard', { id: latest.id });
+  });
+
+  it('asks once more for a board that was refused for coming too soon, and shows no failure for it', () => {
+    vi.useFakeTimers();
+    try {
+      const { book, send, answerList } = cabinetOf([latest]);
+      render(<ArchiveFolder open book={book} {...props} />);
+      act(answerList);
+      send.mockClear();
+      act(() => book.applyBoard({ ok: false, id: latest.id, reason: 'throttled' }));
+      expect(screen.queryByRole('alert')).toBeNull();
+      act(() => void vi.advanceTimersByTime(200));
+      expect(send).toHaveBeenCalledWith('requestArchivedBoard', { id: latest.id });
+      act(() => book.applyBoard({ ok: false, id: latest.id, reason: 'throttled' }));
+      expect(screen.getByRole('alert').textContent).toContain(es.folder.failed);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks again for the list when the first request is dropped, and forgets a board that closed at another moment', () => {
+    vi.useFakeTimers();
+    try {
+      const { book, send, answerList, answerBoard } = cabinetOf([latest]);
+      book.refresh();
+      act(() => void vi.advanceTimersByTime(200));
+      expect(send.mock.calls.filter(([type]) => type === 'requestArchive')).toHaveLength(2);
+      act(() => {
+        answerList();
+        answerBoard(latest.id);
+      });
+      expect(book.getSnapshot().boards[latest.id]).toBeDefined();
+      book.applyList({ retros: [{ ...entryOf(latest), closedAt: '2027-01-01T00:00:00.000Z' }], total: 1 });
+      expect(book.getSnapshot().boards[latest.id]).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('downloads the board as a Markdown file with underline as <u> and nobody named as its author', async () => {
+    const underlined = closedBoard(7, { well: [{ text: 'x', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'subrayado', marks: [{ type: 'underline' }] }] }] } }] });
+    const { book, answerList, answerBoard } = cabinetOf([underlined]);
+    const created: Blob[] = [];
+    const clicked: HTMLAnchorElement[] = [];
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (blob: Blob) => (created.push(blob), 'blob:test'), revokeObjectURL: () => {} }));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this);
+    });
+    try {
+      render(<ArchiveFolder open book={book} {...props} />);
+      act(() => {
+        answerList();
+        answerBoard(underlined.id);
+      });
+      await userEvent.click(screen.getByRole('button', { name: es.folder.export.button }));
+      expect(click).toHaveBeenCalledOnce();
+      expect(clicked[0]!.download).toBe('retro-sprint-7.md');
+      const markdown = await created[0]!.text();
+      expect(markdown).toContain('# Retro del sprint 7');
+      expect(markdown).toContain('<u>subrayado</u>');
+      expect(markdown).toContain(`## ${es.regions.well.title}`);
+    } finally {
+      click.mockRestore();
+    }
+  });
+
   it('gives the focus back to where it was', async () => {
-    const props = { cabinet, onClose: () => {}, onFiled: () => {} };
+    const { book } = cabinetOf([]);
+    const folder = { cabinet, book, onClose: () => {}, onFiled: () => {} };
     const { rerender } = render(
       <>
         <button>origin</button>
-        <ArchiveFolder open={false} {...props} />
+        <ArchiveFolder open={false} {...folder} />
       </>,
     );
     const button = screen.getByText('origin');
@@ -86,7 +347,7 @@ describe('ArchiveFolder', () => {
       rerender(
         <>
           <button>origin</button>
-          <ArchiveFolder open={open} {...props} />
+          <ArchiveFolder open={open} {...folder} />
         </>,
       );
     show(true);
@@ -97,9 +358,10 @@ describe('ArchiveFolder', () => {
 
   it('reports when the folder is back in the drawer', async () => {
     const onFiled = vi.fn();
-    const props = { cabinet, onClose: () => {}, onFiled };
-    const { rerender } = render(<ArchiveFolder open {...props} />);
-    rerender(<ArchiveFolder open={false} {...props} />);
+    const { book } = cabinetOf([]);
+    const folder = { cabinet, book, onClose: () => {}, onFiled };
+    const { rerender } = render(<ArchiveFolder open {...folder} />);
+    rerender(<ArchiveFolder open={false} {...folder} />);
     await waitFor(() => expect(onFiled).toHaveBeenCalledOnce(), { timeout: 3000 });
     expect(screen.queryByText(es.folder.archived)).toBeNull();
   });

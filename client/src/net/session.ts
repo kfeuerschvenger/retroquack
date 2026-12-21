@@ -3,6 +3,7 @@ import {
   OfficeRoomState, REFUSAL, ROOM_NAME,
   type Character, type Emote, type FacilitatorAnswer, type MarksUpdate, type Phase, type Point, type ReadyMark, type Region, type RetroAction, type RetroAnswer, type RichDocument, type ServerMessages, type VoteAnswer, type VoteStart,
 } from '@retroquack/shared';
+import { ArchiveBook } from './ArchiveBook.ts';
 import { recallVoted, rememberVoted } from './ballot.ts';
 import { NoteBook } from './NoteBook.ts';
 
@@ -45,6 +46,8 @@ export class OfficeSession {
   marks: MarksUpdate = { mine: null };
   /** The notes of the open retro, with the keys that this browser holds for its own. */
   readonly notes = new NoteBook((type, payload) => this.room.send(type, payload));
+  /** The closed retros of the filing cabinet. */
+  readonly archive = new ArchiveBook((type, payload) => this.room.send(type, payload));
   /** The id of the last anonymous vote that this browser answered. It says that the answer counted and nothing about which one it was. */
   private votedIn: string | null = recallVoted();
   private readonly votedListeners = new Set<() => void>();
@@ -65,6 +68,8 @@ export class OfficeSession {
     room.onMessage('imageTicket', ({ ticket }: ServerMessages['imageTicket']) => this.notes.applyTicket(ticket));
     room.onMessage('spotlight', (spotlight: ServerMessages['spotlight']) => this.notes.applySpotlight(spotlight));
     room.onMessage('noteAnswer', (answer: ServerMessages['noteAnswer']) => this.notes.applyAnswer(answer));
+    room.onMessage('archive', (list: ServerMessages['archive']) => this.archive.applyList(list));
+    room.onMessage('archivedBoard', (answer: ServerMessages['archivedBoard']) => this.archive.applyBoard(answer));
     room.onMessage('marks', (update: MarksUpdate) => {
       this.marks = update;
       this.markListeners.forEach((listener) => listener());

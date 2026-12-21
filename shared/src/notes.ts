@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { regionSchema, type Region } from './retro.ts';
+import { hasVisibleText, regionSchema, tidyText, type Region } from './retro.ts';
 import { noteDocumentSchema, type RichDocument } from './richText.ts';
 
 /** How many notes a region, the whole board and one person's connection may hold in a retro. The first keeps the layout of a region able to place every note. */
@@ -29,6 +29,21 @@ export const ownerKeySchema = z.string().regex(/^[a-f0-9]{48}$/);
 
 const coordinate = z.number().min(-100_000).max(100_000);
 
+/** The longest name that an action may have as its owner, in characters. An owner is free text, so it may be a person, a pair or a team. */
+export const OWNER_MAX = 40;
+/** What the closing review decides about an action: it goes on into the next retro, or it ends here. */
+export const REVIEW_STATUSES = ['keep', 'drop'] as const;
+export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
+export const reviewStatusSchema = z.enum(REVIEW_STATUSES);
+
+/** The owner of an action as plain text, tidied up, with something to see. */
+export const ownerSchema = z
+  .string()
+  .max(OWNER_MAX * 4)
+  .transform(tidyText)
+  .pipe(z.string().min(1).max(OWNER_MAX))
+  .refine(hasVisibleText);
+
 /** Messages about notes, from a client to the room. */
 export const noteMessages = {
   /** Asks for the notes that this client may see now. The keys are the ones of the notes that this browser wrote, which is how an author gets their own text back during private writing. */
@@ -43,6 +58,10 @@ export const noteMessages = {
   tidyRegion: z.strictObject({ region: regionSchema }),
   /** The facilitator puts a note in front of everybody, or takes it away with `null`. `ask` asks whoever wrote it whether they want to expand on it. */
   spotlightNote: z.strictObject({ id: noteIdSchema.nullable(), ask: z.boolean() }),
+  /** Names who is responsible for an action, or takes the name away with `null`. Only the author's key or the facilitator may. */
+  setActionOwner: z.strictObject({ id: noteIdSchema, owner: ownerSchema.nullable(), key: ownerKeySchema.optional() }),
+  /** The facilitator keeps an action for the next retro or drops it, or takes the mark back with `null`. */
+  reviewAction: z.strictObject({ id: noteIdSchema, status: reviewStatusSchema.nullable() }),
 };
 
 /** A note that its recipient may not read. Only where it is and in which region. */
@@ -63,11 +82,17 @@ export interface ShownNote {
   hidden: false;
   stackId: string | null;
   content: RichDocument;
+  /** Who is responsible for the action, when the note is an action that has an owner. */
+  owner: string | null;
+  /** How many retros the action has been carried through, which is 0 for a note that was written in this retro. A carried action has no author key, so only the facilitator changes it. */
+  carried: number;
+  /** What the closing review decided about the action, once it did. */
+  review: ReviewStatus | null;
 }
 
 export type NoteView = HiddenNote | ShownNote;
 
-export type NoteAction = 'create' | 'move' | 'edit' | 'delete' | 'unstack' | 'tidy' | 'spotlight';
+export type NoteAction = 'create' | 'move' | 'edit' | 'delete' | 'unstack' | 'tidy' | 'spotlight' | 'owner' | 'review';
 
 /** Why a request about a note was refused. */
 export type NoteRefusal = 'closed' | 'absent' | 'foreign' | 'notFacilitator' | 'throttled' | 'limitPerson' | 'limitRegion' | 'limitBoard' | 'noSpace' | 'early' | 'invalid' | 'unavailable' | 'imageMissing' | 'limitImages' | 'inVote';

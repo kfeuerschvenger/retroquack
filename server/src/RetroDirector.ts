@@ -34,8 +34,22 @@ export class RetroDirector {
     const { storage } = this;
     if (!storage) return;
     const record = storage.retros.open();
+    if (record && record.phase === FIRST_PHASE) {
+      // A retro that a crash left without its carried actions gets them now. The copy does nothing when the retro already has notes.
+      try {
+        storage.notes.carryActions(record.id);
+      } catch (error) {
+        console.error('The actions could not be carried into the open retro', error);
+      }
+    }
     if (record) this.show(record);
     else this.showNone();
+  }
+
+  /** Whether the retro can close now, which is when it is in its last phase and every action was decided about. */
+  get closable(): boolean {
+    const { storage } = this;
+    return !!storage && this.isOpen && this.phase === 'closing' && storage.notes.countUnreviewed(this.state.retro.id) === 0;
   }
 
   /** Whether a retro is open. */
@@ -56,8 +70,12 @@ export class RetroDirector {
     if (this.isOpen) return REFUSAL.conflict;
     // The database allows one open retro, so a request that lost a race against another one is a conflict and not a failure.
     return this.persist(() => {
-      // Copying the actions that the last retro kept belongs here, once notes and the closing review exist (tasks 5 and 9).
-      const record = storage.retros.create({ title, subtitle: tidySubtitle(subtitle), sprint: Math.min(sprint ?? storage.retros.nextSprint(), SPRINT_MAX) });
+      // The retro and its actions are one step: a retro that opened without the actions it should have would lose them for good once it was closed, so a failure keeps neither. The actions come from the last closed retro and not from a discarded one, so a retro that was thrown away never loses them.
+      const record = storage.transaction(() => {
+        const created = storage.retros.create({ title, subtitle: tidySubtitle(subtitle), sprint: Math.min(sprint ?? storage.retros.nextSprint(), SPRINT_MAX) });
+        storage.notes.carryActions(created.id);
+        return created;
+      });
       this.show(record);
     }, true);
   }
@@ -90,25 +108,25 @@ export class RetroDirector {
     });
   }
 
-  /** Throws away a retro that is still waiting and has no notes, which leaves no trace in the history and in the sprint that comes next. */
+  /** Throws away a retro that is still waiting and has no notes of its own, which leaves no trace in the history and in the sprint that comes next. The actions that it received are not notes of its own: they go with it and come back with the next retro. */
   discard(): number | undefined {
     const { storage } = this;
     if (!storage) return REFUSAL.unavailable;
     if (!this.isOpen) return REFUSAL.absent;
     const { id } = this.state.retro;
-    if (this.phase !== 'waiting' || storage.notes.count(id) > 0) return REFUSAL.conflict;
+    if (this.phase !== 'waiting' || storage.notes.countWritten(id) > 0) return REFUSAL.conflict;
     return this.persist(() => {
       storage.retros.discard(id);
       this.showNone();
     });
   }
 
-  /** Closes the retro, which turns it read-only, and leaves the office ready for the next one. */
+  /** Closes the retro, which turns it read-only, and leaves the office ready for the next one. The closing review has to decide about every action first, because an action that nobody decided about would either be lost or be carried by chance. */
   close(): number | undefined {
     const { storage } = this;
     if (!storage) return REFUSAL.unavailable;
     if (!this.isOpen) return REFUSAL.absent;
-    if (this.phase !== 'closing') return REFUSAL.conflict;
+    if (this.phase !== 'closing' || storage.notes.countUnreviewed(this.state.retro.id) > 0) return REFUSAL.conflict;
     return this.persist(() => {
       storage.retros.close(this.state.retro.id);
       this.showNone();
