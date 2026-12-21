@@ -112,4 +112,19 @@ export const MIGRATIONS: readonly Migration[] = [
       BEGIN SELECT RAISE(ABORT, 'invalid review or carried count'); END;
     `,
   },
+  {
+    version: 7,
+    name: 'create feedback',
+    // An opinion about the app, with the version it was written in. The whole office reads it, and so does the developer. It holds no session, no address and no character: the name is only what the person chose to type, and it is NULL for an anonymous opinion. It belongs to no retro. AUTOINCREMENT keeps a number from being given twice, so that the number which a moderator reads is never that of an opinion deleted since.
+    sql: `
+      CREATE TABLE feedback (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        version TEXT NOT NULL,
+        text TEXT NOT NULL,
+        name TEXT,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      ) STRICT;
+      CREATE INDEX feedback_by_date ON feedback (created_at);
+    `,
+  },
 ];

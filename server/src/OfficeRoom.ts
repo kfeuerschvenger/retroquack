@@ -1,18 +1,21 @@
 import { CloseCode, Room, ServerError, validate, type AuthContext, type Client } from '@colyseus/core';
 import {
   clientMessages, DUCK_START, DuckState, entrySchema, Floor, FLOOR_BOUNDS, MAX_PEOPLE, NOTES_PER_PERSON, OBSTACLES, OfficeRoomState, PATCH_INTERVAL_MS, Person, PLAYER_START, RECONNECTION_SECONDS, REFUSAL, RetroState,
-  type Character, type FacilitatorAction, type NoteRequest, type Point, type RetroAction, type ServerMessages,
+  FEEDBACK_PAGE, type Character, type FacilitatorAction, type FeedbackItem, type FeedbackRefusal, type FeedbackRequest, type NoteRequest, type Point, type RetroAction, type ServerMessages,
 } from '@retroquack/shared';
 import { Archive } from './Archive.ts';
 import { AttemptLimiter } from './AttemptLimiter.ts';
 import { DuckBrain } from './DuckBrain.ts';
+import { FeedbackLimiter } from './FeedbackLimiter.ts';
 import { MoveGuard } from './MoveGuard.ts';
 import { NoteBoard } from './NoteBoard.ts';
 import type { UploadTickets } from './images/UploadTickets.ts';
 import { RetroDirector } from './RetroDirector.ts';
+import type { FeedbackRecord } from './storage/FeedbackStore.ts';
 import type { Storage } from './storage/Storage.ts';
 import { matchesKey } from './teamKey.ts';
 import { VoteBooth } from './VoteBooth.ts';
+import { APP_VERSION } from './version.ts';
 
 const TICK_MS = 50;
 /** People appear in a circle of this size, so that they do not stand on top of each other. */
@@ -36,6 +39,10 @@ const VOTE_INTERVAL_MS = 250;
 const REVIEW_INTERVAL_MS = 100;
 /** Opening a folder asks for one board, and turning its tabs asks for another. A board is read from the database and sent whole, so this is what keeps a script from asking for them all at once. */
 const ARCHIVE_INTERVAL_MS = 100;
+/** Writing an opinion takes minutes, so a second one within half a minute from the same connection is a script. */
+const FEEDBACK_INTERVAL_MS = 30_000;
+/** Opening the window asks for one page, and "Ver más" asks for the next. */
+const FEEDBACK_LIST_INTERVAL_MS = 300;
 /** What the server sees when the network fails. A closed or reloaded page says goodbye with another code, and so does someone that the server expels. */
 const LOST_CODES: readonly number[] = [CloseCode.NO_STATUS_RECEIVED, CloseCode.ABNORMAL_CLOSURE, CloseCode.MAY_TRY_RECONNECT];
 /** The address of everybody when no header tells them apart. */
@@ -57,11 +64,13 @@ interface Guest {
   nextReview: number;
   nextArchiveList: number;
   nextArchiveBoard: number;
+  nextFeedback: number;
+  nextFeedbackList: number;
   /** How many notes this connection made in a retro. It is only a number: no note is tied to it, and it goes with the connection. */
   written: { retro: string; count: number };
 }
 
-type Turn = 'nextEmote' | 'nextCharacter' | 'nextMark' | 'nextClock' | 'nextNoteCreate' | 'nextNoteMove' | 'nextNoteEdit' | 'nextTicket' | 'nextVote' | 'nextReview' | 'nextArchiveList' | 'nextArchiveBoard';
+type Turn = 'nextEmote' | 'nextCharacter' | 'nextMark' | 'nextClock' | 'nextNoteCreate' | 'nextNoteMove' | 'nextNoteEdit' | 'nextTicket' | 'nextVote' | 'nextReview' | 'nextArchiveList' | 'nextArchiveBoard' | 'nextFeedback' | 'nextFeedbackList';
 
 /** The shared office: who is in it, where they are, and the duck. */
 export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
@@ -74,6 +83,8 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
    * Counts failed facilitator keys apart from failed team keys. Whoever knows the team key can try this one, so it has its own budget, and a person who mistypes one key never loses the other. Fewer attempts fit here, because very few people ever need it.
    */
   static facilitatorLimiter = new AttemptLimiter(5);
+  /** Counts the opinions of each address in a day. The address is kept in memory only. */
+  static feedbackLimiter = new FeedbackLimiter();
   /** Where the retros live. It is set once, before the server listens. */
   static storage: Storage | undefined;
   /** The header where the proxy writes the address of the client. Any other header can be invented by the client, so it is never read. */
@@ -169,6 +180,9 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
       if (this.takeTurn(client, 'nextArchiveBoard', ARCHIVE_INTERVAL_MS)) client.send('archivedBoard', this.archive.board(id) satisfies ServerMessages['archivedBoard']);
       else client.send('archivedBoard', { ok: false, id, reason: 'throttled' } satisfies ServerMessages['archivedBoard']);
     }),
+    // Open to everybody and in every phase: an opinion is about the app, so it belongs to no retro and needs no facilitator.
+    sendFeedback: validate(clientMessages.sendFeedback, (client, request) => this.sendFeedback(client, request)),
+    requestFeedback: validate(clientMessages.requestFeedback, (client, { before }) => this.listFeedback(client, before)),
     startVote: validate(clientMessages.startVote, (client, request) => this.facilitated(client, 'vote', () => this.votes.start(request))),
     endVote: validate(clientMessages.endVote, (client) => this.facilitated(client, 'vote', () => this.votes.end())),
     dismissVote: validate(clientMessages.dismissVote, (client) => this.facilitated(client, 'vote', () => this.votes.dismiss())),
@@ -240,7 +254,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     const start = this.spawnPoint();
     const person = new Person({ name: '', look: '', ...start, online: true });
     dress(person, character);
-    this.guests.set(client.sessionId, { guard: new MoveGuard(this.floor, start, Date.now()), address: auth?.address ?? SHARED_ADDRESS, nextEmote: 0, nextCharacter: 0, nextMark: 0, nextClock: 0, nextNoteCreate: 0, nextNoteMove: 0, nextNoteEdit: 0, nextTicket: 0, nextVote: 0, nextReview: 0, nextArchiveList: 0, nextArchiveBoard: 0, written: { retro: '', count: 0 } });
+    this.guests.set(client.sessionId, { guard: new MoveGuard(this.floor, start, Date.now()), address: auth?.address ?? SHARED_ADDRESS, nextEmote: 0, nextCharacter: 0, nextMark: 0, nextClock: 0, nextNoteCreate: 0, nextNoteMove: 0, nextNoteEdit: 0, nextTicket: 0, nextVote: 0, nextReview: 0, nextArchiveList: 0, nextArchiveBoard: 0, nextFeedback: 0, nextFeedbackList: 0, written: { retro: '', count: 0 } });
     this.state.people.set(client.sessionId, person);
   }
 
@@ -379,6 +393,45 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     if (this.notes.create(client.sessionId, request)) guest.written.count += 1;
   }
 
+  /** Keeps an opinion with the version of the app, and nothing that says who sent it: not the session, not the address and not the character. The name is whatever the person typed, and it is shown with the opinion. */
+  private sendFeedback(client: Client, request: FeedbackRequest): void {
+    const guest = this.guests.get(client.sessionId);
+    if (!guest) return;
+    const refuse = (reason: FeedbackRefusal) => client.send('feedbackAnswer', { action: 'send', ok: false, reason } satisfies ServerMessages['feedbackAnswer']);
+    const { storage } = OfficeRoom;
+    if (!storage) return refuse('unavailable');
+    // Both limits are only looked at first and spent once the opinion is kept, so that a full box or a failing disk costs the sender neither the wait nor a place in the day.
+    if (Date.now() < guest.nextFeedback) return refuse('throttled');
+    if (!OfficeRoom.feedbackLimiter.allows(guest.address)) return refuse('daily');
+    let kept: FeedbackRecord | null;
+    try {
+      kept = storage.feedback.add({ text: request.text, name: request.name === '' ? null : request.name, version: APP_VERSION });
+    } catch (error) {
+      console.error('An opinion could not be stored', error);
+      return refuse('unavailable');
+    }
+    if (!kept) return refuse('full');
+    guest.nextFeedback = Date.now() + FEEDBACK_INTERVAL_MS;
+    OfficeRoom.feedbackLimiter.take(guest.address);
+    client.send('feedbackAnswer', { action: 'send', ok: true, opinion: feedbackItem(kept) } satisfies ServerMessages['feedbackAnswer']);
+  }
+
+  /** One page of the opinions for a person in the office. The room is the only way to them, and it is reached with the team key. */
+  private listFeedback(client: Client, before: number | null): void {
+    const answer = (page: ServerMessages['feedbackList']) => client.send('feedbackList', page);
+    // A page is read from the database, so this is what keeps a script from asking for them all at once.
+    if (!this.takeTurn(client, 'nextFeedbackList', FEEDBACK_LIST_INTERVAL_MS)) return answer({ ok: false, before, reason: 'throttled' });
+    const { storage } = OfficeRoom;
+    if (!storage) return answer({ ok: false, before, reason: 'unavailable' });
+    try {
+      const { opinions, more } = storage.feedback.page(before, FEEDBACK_PAGE);
+      answer({ ok: true, before, opinions: opinions.map(feedbackItem), more });
+    } catch (error) {
+      console.error('The opinions could not be read', error);
+      answer({ ok: false, before, reason: 'unavailable' });
+    }
+  }
+
   private answer(client: Client, action: FacilitatorAction, code?: number, retroFailed = false): void {
     client.send('facilitatorAnswer', code === undefined ? { action, ok: true, ...(retroFailed && { retroFailed: true }) } : { action, ok: false, code });
   }
@@ -426,6 +479,11 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     const { x, y } = this.floor.nearestFree({ x: PLAYER_START.x + Math.cos(angle) * distance, y: PLAYER_START.y + Math.sin(angle) * distance });
     return { x: Math.round(x), y: Math.round(y) };
   }
+}
+
+/** An opinion as it leaves the server, built field by field so that nothing else of the row can travel with it. */
+function feedbackItem({ id, text, name, version, createdAt }: FeedbackRecord): FeedbackItem {
+  return { id, text, name, version, createdAt };
 }
 
 /** A proxy appends what it knows at the end of the header, after anything that the client wrote. */

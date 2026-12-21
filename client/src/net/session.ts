@@ -1,7 +1,7 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
   OfficeRoomState, REFUSAL, ROOM_NAME,
-  type Character, type Emote, type FacilitatorAnswer, type MarksUpdate, type Phase, type Point, type ReadyMark, type Region, type RetroAction, type RetroAnswer, type RichDocument, type ServerMessages, type VoteAnswer, type VoteStart,
+  type Character, type Emote, type FacilitatorAnswer, type FeedbackAnswer, type FeedbackPage, type FeedbackRequest, type MarksUpdate, type Phase, type Point, type ReadyMark, type Region, type RetroAction, type RetroAnswer, type RichDocument, type ServerMessages, type VoteAnswer, type VoteStart,
 } from '@retroquack/shared';
 import { ArchiveBook } from './ArchiveBook.ts';
 import { recallVoted, rememberVoted } from './ballot.ts';
@@ -58,7 +58,7 @@ export class OfficeSession {
     // The library reconnects only after a few seconds of good connection, which would expel someone who loses the network right after entering.
     room.reconnection.minUptime = 0;
     // Messages can arrive while the office is still loading, and they mean nothing until it is there.
-    for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer'] satisfies (keyof ServerMessages)[]) room.onMessage(type, () => {});
+    for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'feedbackAnswer', 'feedbackList'] satisfies (keyof ServerMessages)[]) room.onMessage(type, () => {});
     room.onMessage('voteAnswer', (answer: ServerMessages['voteAnswer']) => {
       // An answer that counted, and one that was refused because this connection had already answered, both mean that the vote has this person's answer.
       if (answer.id !== undefined && (answer.ok || answer.reason === 'already')) this.markVoted(answer.id);
@@ -220,6 +220,28 @@ export class OfficeSession {
     return this.ask<VoteAnswer>('voteAnswer', 'cast', () => this.room.send('castVote', { id, option })).then((answer) => (answer.ok || answer.reason ? answer : { ...answer, reason: 'unavailable' }));
   }
 
+  /** Sends an opinion to the suggestion box, where everybody in the office and the developer read it. Without an answer in time, the answer is that the server is not available. */
+  sendFeedback(request: FeedbackRequest): Promise<FeedbackAnswer> {
+    return this.ask<FeedbackAnswer>('feedbackAnswer', 'send', () => this.room.send('sendFeedback', request)).then((answer) => (answer.ok || answer.reason ? answer : { ...answer, reason: 'unavailable' }));
+  }
+
+  /** Asks for one page of the opinions of the office, the newest first: the first page for `null`, or the ones older than the opinion with that id. Without an answer in time, the answer is that the server is not available. */
+  loadFeedback(before: number | null): Promise<FeedbackPage> {
+    return new Promise((resolve) => {
+      const finish = (page: FeedbackPage) => {
+        clearTimeout(timer);
+        stop();
+        resolve(page);
+      };
+      // The answer repeats what was asked, so that a page that arrives late is never taken for the one that was asked after it.
+      const stop = this.room.onMessage('feedbackList', (page: FeedbackPage) => {
+        if (page.before === before) finish(page);
+      });
+      const timer = setTimeout(() => finish({ ok: false, before, reason: 'unavailable' }), ANSWER_TIMEOUT_MS);
+      this.room.send('requestFeedback', { before });
+    });
+  }
+
   /** The id of the last anonymous vote that this person answered. */
   getVoted = (): string | null => this.votedIn;
 
@@ -253,7 +275,7 @@ export class OfficeSession {
     return this.ask<RetroAnswer>('retroAnswer', action, send);
   }
 
-  private ask<A extends { action: string; ok: boolean }>(type: 'facilitatorAnswer' | 'retroAnswer' | 'voteAnswer', action: A['action'], send: () => void): Promise<A> {
+  private ask<A extends { action: string; ok: boolean }>(type: 'facilitatorAnswer' | 'retroAnswer' | 'voteAnswer' | 'feedbackAnswer', action: A['action'], send: () => void): Promise<A> {
     return new Promise((resolve) => {
       const finish = (answer: A) => {
         clearTimeout(timer);

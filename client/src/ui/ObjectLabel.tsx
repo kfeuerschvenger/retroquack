@@ -3,7 +3,7 @@ import type { ObjectId, OfficeBridge } from '../bridge/officeBridge.ts';
 import { es } from './es.ts';
 
 /** Room the label needs to stay inside the window, in CSS pixels. */
-const HALF_WIDTH = 150;
+const HALF_WIDTH = 200;
 const HEIGHT = 48;
 /** Space between the label and the glow of the object. */
 const GAP = 24;
