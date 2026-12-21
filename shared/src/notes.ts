@@ -70,7 +70,7 @@ export type NoteView = HiddenNote | ShownNote;
 export type NoteAction = 'create' | 'move' | 'edit' | 'delete' | 'unstack' | 'tidy' | 'spotlight';
 
 /** Why a request about a note was refused. */
-export type NoteRefusal = 'closed' | 'absent' | 'foreign' | 'notFacilitator' | 'throttled' | 'limitPerson' | 'limitRegion' | 'limitBoard' | 'noSpace' | 'early' | 'invalid' | 'unavailable' | 'imageMissing' | 'limitImages';
+export type NoteRefusal = 'closed' | 'absent' | 'foreign' | 'notFacilitator' | 'throttled' | 'limitPerson' | 'limitRegion' | 'limitBoard' | 'noSpace' | 'early' | 'invalid' | 'unavailable' | 'imageMissing' | 'limitImages' | 'inVote';
 
 /** What the server tells the person who asked for something about a note. */
 export type NoteAnswer = { action: NoteAction; id?: string; ok: true } | { action: NoteAction; id?: string; ok: false; reason: NoteRefusal };

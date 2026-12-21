@@ -11,6 +11,7 @@ import type { UploadTickets } from './images/UploadTickets.ts';
 import { RetroDirector } from './RetroDirector.ts';
 import type { Storage } from './storage/Storage.ts';
 import { matchesKey } from './teamKey.ts';
+import { VoteBooth } from './VoteBooth.ts';
 
 const TICK_MS = 50;
 /** People appear in a circle of this size, so that they do not stand on top of each other. */
@@ -29,6 +30,8 @@ const NOTE_CREATE_INTERVAL_MS = 300;
 const NOTE_MOVE_INTERVAL_MS = 100;
 const NOTE_EDIT_INTERVAL_MS = 250;
 const TICKET_INTERVAL_MS = 1000;
+/** Answering a vote takes one click, so a faster second answer is a double click or a script. */
+const VOTE_INTERVAL_MS = 250;
 /** What the server sees when the network fails. A closed or reloaded page says goodbye with another code, and so does someone that the server expels. */
 const LOST_CODES: readonly number[] = [CloseCode.NO_STATUS_RECEIVED, CloseCode.ABNORMAL_CLOSURE, CloseCode.MAY_TRY_RECONNECT];
 /** The address of everybody when no header tells them apart. */
@@ -46,11 +49,12 @@ interface Guest {
   nextNoteMove: number;
   nextNoteEdit: number;
   nextTicket: number;
+  nextVote: number;
   /** How many notes this connection made in a retro. It is only a number: no note is tied to it, and it goes with the connection. */
   written: { retro: string; count: number };
 }
 
-type Turn = 'nextEmote' | 'nextCharacter' | 'nextMark' | 'nextClock' | 'nextNoteCreate' | 'nextNoteMove' | 'nextNoteEdit' | 'nextTicket';
+type Turn = 'nextEmote' | 'nextCharacter' | 'nextMark' | 'nextClock' | 'nextNoteCreate' | 'nextNoteMove' | 'nextNoteEdit' | 'nextTicket' | 'nextVote';
 
 /** The shared office: who is in it, where they are, and the duck. */
 export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
@@ -141,6 +145,13 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
       if (this.takeTurn(client, 'nextNoteEdit', NOTE_EDIT_INTERVAL_MS)) this.notes.spotlight(client.sessionId, request);
       else this.notes.refuse(client.sessionId, 'spotlight', 'throttled');
     }),
+    startVote: validate(clientMessages.startVote, (client, request) => this.facilitated(client, 'vote', () => this.votes.start(request))),
+    endVote: validate(clientMessages.endVote, (client) => this.facilitated(client, 'vote', () => this.votes.end())),
+    dismissVote: validate(clientMessages.dismissVote, (client) => this.facilitated(client, 'vote', () => this.votes.dismiss())),
+    castVote: validate(clientMessages.castVote, (client, { id, option }) => {
+      if (this.takeTurn(client, 'nextVote', VOTE_INTERVAL_MS)) this.votes.cast(client.sessionId, id, option);
+      else client.send('voteAnswer', { action: 'cast', id, ok: false, reason: 'throttled' } satisfies ServerMessages['voteAnswer']);
+    }),
   };
 
   private readonly floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
@@ -148,6 +159,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   private readonly guests = new Map<string, Guest>();
   private director!: RetroDirector;
   private notes!: NoteBoard;
+  private votes!: VoteBooth;
 
   /** Runs before a place is reserved, so a wrong key never reaches the room. */
   static override async onAuth(_token: string, options: unknown, context: AuthContext): Promise<{ address: string }> {
@@ -170,7 +182,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   override onCreate(): void {
     this.state.facilitator = '';
     this.state.duck = new DuckState({ ...DUCK_START });
-    this.state.retro = new RetroState({ id: '', title: '', subtitle: '', titleDoc: '', subtitleDoc: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '' });
+    this.state.retro = new RetroState({ id: '', title: '', subtitle: '', titleDoc: '', subtitleDoc: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '', vote: '' });
     // A retro left open by a previous run resumes in the phase and with the timer that it had.
     this.director = new RetroDirector(this.state, OfficeRoom.storage, Date.now, () => this.publishMarks());
     this.director.load();
@@ -181,8 +193,18 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
         sessions: () => this.clients.map((client) => client.sessionId),
         send: (session, type, payload) => this.clients.getById(session)?.send(type, payload),
         isFacilitator: (session) => this.state.facilitator === session,
+        inOpenVote: (id) => this.votes.holdsNote(id),
       },
       OfficeRoom.images,
+    );
+    this.votes = new VoteBooth(
+      OfficeRoom.storage,
+      { retroId: () => this.state.retro.id, phase: () => this.director.phase },
+      {
+        show: (view) => void (this.state.retro.vote = view ? JSON.stringify(view) : ''),
+        people: () => [...this.state.people.values()].filter((person) => person.online).map(({ x, y }) => ({ x, y })),
+        send: (session, type, payload) => this.clients.getById(session)?.send(type, payload),
+      },
     );
     this.setSimulationInterval((elapsed) => this.tick(elapsed / 1000), TICK_MS);
   }
@@ -192,7 +214,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     const start = this.spawnPoint();
     const person = new Person({ name: '', look: '', ...start, online: true });
     dress(person, character);
-    this.guests.set(client.sessionId, { guard: new MoveGuard(this.floor, start, Date.now()), address: auth?.address ?? SHARED_ADDRESS, nextEmote: 0, nextCharacter: 0, nextMark: 0, nextClock: 0, nextNoteCreate: 0, nextNoteMove: 0, nextNoteEdit: 0, nextTicket: 0, written: { retro: '', count: 0 } });
+    this.guests.set(client.sessionId, { guard: new MoveGuard(this.floor, start, Date.now()), address: auth?.address ?? SHARED_ADDRESS, nextEmote: 0, nextCharacter: 0, nextMark: 0, nextClock: 0, nextNoteCreate: 0, nextNoteMove: 0, nextNoteEdit: 0, nextTicket: 0, nextVote: 0, written: { retro: '', count: 0 } });
     this.state.people.set(client.sessionId, person);
   }
 
@@ -213,13 +235,16 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     this.director.recount();
     // The last steps before the loss may not have arrived, so the client starts again from where everyone sees it.
     this.correct(client, guest);
+    // The connection is new and holds nothing, so it is told again that its answer to a running vote counted.
+    this.votes.resend(client.sessionId);
   }
 
   override onLeave(client: Client): void {
     // This runs once the reconnection window is over too, so a lost connection keeps the role for as long as it keeps its place.
-    if (this.state.facilitator === client.sessionId) this.setFacilitator('');
+    const wasFacilitator = this.state.facilitator === client.sessionId;
     this.state.people.delete(client.sessionId);
     this.guests.delete(client.sessionId);
+    if (wasFacilitator) this.setFacilitator('');
     OfficeRoom.tickets?.revoke(client.sessionId);
     this.director.forget(client.sessionId);
     this.director.recount();
@@ -278,10 +303,13 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     this.answer(client, 'drop');
   }
 
-  /** Changes who holds the role. An expanded region is a view that only the facilitator can undo, so it ends with the role of whoever expanded it. */
+  /**
+   * Changes who holds the role. An expanded region is a view that only the facilitator can undo, so it ends with the role of whoever expanded it. A vote belongs to the room and not to the person who started it, so a handover leaves it running for the next facilitator, and a role that falls vacant ends it, because nobody would be left to end it.
+   */
   private setFacilitator(id: string): void {
     this.state.facilitator = id;
     this.director.collapse();
+    if (id === '') this.votes.end();
   }
 
   /**
@@ -301,7 +329,10 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     const code = this.state.facilitator === client.sessionId ? run() : REFUSAL.notFacilitator;
     client.send('retroAnswer', code === undefined ? { action, ok: true } : { action, ok: false, code });
     // What each person may read depends on the retro and its phase, so a change of either tells everybody again.
-    if (code === undefined && (action === 'create' || action === 'discard' || action === 'move' || action === 'close')) this.notes.reset();
+    if (code === undefined && (action === 'create' || action === 'discard' || action === 'move' || action === 'close')) {
+      this.votes.settle();
+      this.notes.reset();
+    }
     if (code === undefined && action === 'close') OfficeRoom.afterClose?.();
   }
 

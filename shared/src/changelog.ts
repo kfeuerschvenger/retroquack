@@ -49,6 +49,20 @@ export function hasUnseen(entries: readonly ChangelogEntry[], seen: string | nul
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.11.0',
+    date: '2026-12-21',
+    items: [
+      'Ya se puede votar. Quien facilita inicia una votación desde la revelación en adelante, sobre uno a cuatro post-its revelados o sobre una pregunta libre, con sí o no o con dos a cuatro opciones.',
+      'En una votación por zonas respondes caminando a una de las zonas dibujadas en el piso. Es pública: todos ven quién está en cada una, y el panel lo avisa antes de votar.',
+      'Si prefieres el teclado, cada zona tiene un botón "Ir a la zona" que camina a tu personaje hasta ahí.',
+      'En una votación anónima respondes con botones, una vez por conexión y sin poder cambiar tu voto. Mientras corre solo se ve cuántas personas votaron.',
+      'Los totales de una votación anónima se muestran solo si votan al menos 3 personas. Con menos, solo se ve cuántas votaron. Si todas eligen lo mismo, se sabe que todas respondieron igual.',
+      'El servidor no liga un voto anónimo a nadie: solo anota que una conexión ya votó, sin su respuesta y mientras dura la votación. Si recargas la página, abres una conexión nueva.',
+      'Quien facilita termina la votación y todos ven el resultado en un panel, y sobre cada post-it si la votación era sobre post-its. Si el resultado no se pudo guardar, el panel lo avisa.',
+      'La votación termina sola si quien facilita cambia de fase, suelta el rol o se va, y un post-it que está en una votación abierta no se puede borrar. Si el servidor se reinicia, se pierde.',
+    ],
+  },
+  {
     version: '0.10.0',
     date: '2026-12-19',
     items: [

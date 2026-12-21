@@ -13,7 +13,7 @@ afterEach(() => {
 
 function office(storage: Storage | undefined, now: () => number = () => 1_000_000) {
   const state = new OfficeRoomState();
-  state.retro = new RetroState({ id: '', title: '', subtitle: '', titleDoc: '', subtitleDoc: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '' });
+  state.retro = new RetroState({ id: '', title: '', subtitle: '', titleDoc: '', subtitleDoc: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '', vote: '' });
   for (const id of ['ana', 'luis']) state.people.set(id, new Person({ name: id, look: '', x: 0, y: 0, online: true }));
   const changes = vi.fn();
   const director = new RetroDirector(state, storage, now, changes);

@@ -1,6 +1,6 @@
 import {
-  BOARD, BOARD_SPOT, CABINET, CABINET_SPOT, CHAIR, DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, NEWS, NEWS_SPOT, OBSTACLES, PROPS, RUG, TILE, WALL_HEIGHT, WALL_PROPS, WARDROBE, WARDROBE_SPOT, WORLD, frameSeconds, reportRoute, walkKeys, walkPath,
-  type Point,
+  BOARD, BOARD_SPOT, CABINET, CABINET_SPOT, CHAIR, DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, NEWS, NEWS_SPOT, OBSTACLES, PROPS, readVote, RUG, TILE, voteZones, WALL_HEIGHT, WALL_PROPS, WARDROBE, WARDROBE_SPOT, WORLD, frameSeconds, reportRoute, walkKeys, walkPath,
+  type Point, type VoteZone,
 } from '@retroquack/shared';
 import Phaser from 'phaser';
 import type { Highlight, ObjectId, OfficeBridge, ScreenRect } from '../bridge/officeBridge.ts';
@@ -19,6 +19,10 @@ const OFFICE_SPRITES = [
   'poster', 'bin', 'cooler', 'sofa', 'low-table', 'bookshelf', 'coffee-counter', 'meeting-table', 'arrow',
   ...EMOTES.map((emote) => `emote-${emote}`),
 ];
+
+/** The tint of each zone of a vote, from the palette of the office. They differ in hue and in lightness, and the interface names every zone as well, so that colour is never the only way to tell them apart. */
+const ZONE_COLOURS = [0x1f78e0, 0x468a47, 0xf0a826, 0xc0507e] as const;
+const ZONE_DEPTH = 0.5;
 
 type Keys = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
 
@@ -47,6 +51,10 @@ export class OfficeScene extends Phaser.Scene {
   private lastSentAt = 0;
   private focused: ObjectId | null = null;
   private unsubscribe: (() => void)[] = [];
+  private zoneLayer!: Phaser.GameObjects.Graphics;
+  /** The vote whose zones are drawn, so that they are drawn again only when it changes. */
+  private zoneKey = '';
+  private zones: VoteZone[] = [];
 
   constructor(bridge: OfficeBridge, session: OfficeSession, reducedMotion: boolean) {
     super('office');
@@ -115,6 +123,7 @@ export class OfficeScene extends Phaser.Scene {
       new Furniture(this, { id: 'wardrobe', at: WARDROBE, spot: WARDROBE_SPOT, onUse: opener('wardrobe') }),
       new Furniture(this, { id: 'news', at: NEWS, spot: NEWS_SPOT, lift: 50, onUse: opener('news') }),
     ];
+    this.zoneLayer = this.add.graphics().setDepth(ZONE_DEPTH);
     this.addShadow(CHAIR, 32);
     this.add.image(CHAIR.x, CHAIR.y, 'chair-seat').setOrigin(0.5, 1).setDepth(CHAIR.y - 2);
     this.add.image(CHAIR.x, CHAIR.y - 9, 'chair-back').setOrigin(0.5, 1).setDepth(CHAIR.y);
@@ -177,7 +186,11 @@ export class OfficeScene extends Phaser.Scene {
     this.events.on(Phaser.Scenes.Events.RENDER, () => {
       const objects: Partial<Record<ObjectId, ScreenRect>> = {};
       for (const item of this.furniture) objects[item.id] = item.onScreen(this);
-      this.bridge.update({ objects });
+      const { zoom, worldView } = this.cameras.main;
+      const scale = zoom * this.scale.zoom;
+      const round = (value: number) => Math.round(value * 10) / 10;
+      const zones = this.zones.map((zone) => ({ x: round((zone.x - worldView.x) * scale), y: round((zone.y - worldView.y) * scale), width: round(zone.width * scale), height: round(zone.height * scale) }));
+      this.bridge.update({ objects, zones });
     });
     const find = (id: ObjectId) => this.furniture.find((item) => item.id === id)!;
     this.unsubscribe = [
@@ -186,6 +199,9 @@ export class OfficeScene extends Phaser.Scene {
         this.walkTo(find(id).spot);
       }),
       this.bridge.on('filed', (id) => find(id).close()),
+      this.bridge.on('walkTo', (point) => {
+        if (this.session.getConnection().online) this.walkTo(point);
+      }),
       this.bridge.on('focusObject', (id) => (this.focused = id)),
       this.session.onState(() => this.syncState()),
       this.session.on('correct', (point) => {
@@ -232,6 +248,23 @@ export class OfficeScene extends Phaser.Scene {
       this.colleagues.delete(key);
     }
     this.duck.moveTo(state.duck, now);
+    this.drawZones();
+  }
+
+  /** Draws the zones of the vote that is shown, if it is a vote in zone mode, and clears them when there is none. */
+  private drawZones(): void {
+    const vote = readVote(this.session.state.retro.vote ?? '');
+    const shown = vote?.mode === 'zones' ? vote : null;
+    const key = shown ? `${shown.id}:${shown.status}` : '';
+    if (key === this.zoneKey) return;
+    this.zoneKey = key;
+    this.zones = shown ? voteZones(shown.options.length) : [];
+    const layer = this.zoneLayer.clear();
+    const ended = shown?.status === 'ended';
+    this.zones.forEach((zone, index) => {
+      layer.fillStyle(ZONE_COLOURS[index]!, ended ? 0.28 : 0.55).fillRect(zone.x, zone.y, zone.width, zone.height);
+      layer.lineStyle(2, 0x271920, ended ? 0.45 : 0.85).strokeRect(zone.x + 1, zone.y + 1, zone.width - 2, zone.height - 2);
+    });
   }
 
   /** Nobody starts walking behind an open window, nor while the server cannot see it. */

@@ -1,4 +1,4 @@
-import { CHANGELOG, notesRevealed, type Character, type Emote, type Region } from '@retroquack/shared';
+import { CHANGELOG, notesRevealed, zoneSpot, type Character, type Emote, type Region } from '@retroquack/shared';
 import { AnimatePresence } from 'motion/react';
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { OBJECT_IDS, OfficeBridge, type ObjectId } from './bridge/officeBridge.ts';
@@ -7,6 +7,7 @@ import { WardrobeWindow } from './editor/WardrobeWindow.tsx';
 import { useAppVersion } from './net/appVersion.ts';
 import { useRetro } from './net/useRetro.ts';
 import { useRoster } from './net/useRoster.ts';
+import { spreadSeed, useVoted, useZoneStanding } from './net/useVote.ts';
 import { recallEntry, rememberEntry, type Entry } from './net/remembered.ts';
 import { enterOffice, type OfficeSession, type Problem } from './net/session.ts';
 import { Office } from './office/Office.tsx';
@@ -30,6 +31,9 @@ import { RetroControls } from './ui/RetroControls.tsx';
 import { useHints } from './ui/useHints.ts';
 import { useNews } from './ui/useNews.ts';
 import { useRevealTurn } from './ui/useRevealTurn.ts';
+import { VotePanel } from './ui/VotePanel.tsx';
+import { voteOutcome, voteTallies } from './ui/voteTallies.ts';
+import { ZoneLabels } from './ui/ZoneLabels.tsx';
 
 /** The entry screen, and then the office. */
 export function App() {
@@ -88,6 +92,31 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
   const { phase: retroPhase } = retro;
   const spotlit = noteState.spotlight && noteState.notes.find((note) => note.id === noteState.spotlight?.id);
   const turning = useRevealTurn(retro.phase !== null && notesRevealed(retro.phase), noteState.notes);
+  const { vote } = retro;
+  const standing = useZoneStanding(session, vote?.mode === 'zones' && vote.status === 'open' ? vote.options.length : 0);
+  const voted = useVoted(session, vote?.id ?? null);
+  const present = roster.people.filter((person) => person.online).length;
+  const tallies = voteTallies(vote);
+  const readable = noteState.notes.filter((note) => !note.hidden);
+  const subject = vote && vote.noteIds.length === 1 ? (readable.find((note) => note.id === vote.noteIds[0])?.text ?? null) : null;
+
+  /** The panel of the vote on show, over the office or inside the board, which keeps everything outside it out of reach while it is open. */
+  const votePanel = (placement: 'office' | 'board'): ReactNode =>
+    vote && (
+      <VotePanel
+        vote={vote}
+        placement={placement}
+        facilitating={facilitator}
+        voted={voted}
+        standing={standing}
+        present={present}
+        subject={subject}
+        onCast={(option) => session.castVote(vote.id, option)}
+        onGo={(option) => bridge.emit('walkTo', zoneSpot(vote.options.length, option, spreadSeed(session.id)))}
+        onEnd={() => session.endVote()}
+        onDismiss={() => session.dismissVote()}
+      />
+    );
 
   // The notice about a retro that did not open is only true until one does.
   if (retroPhase && openFailed) setOpenFailed(false);
@@ -105,6 +134,7 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
         facilitating={facilitator}
         spotlightId={noteState.spotlight?.id ?? null}
         turning={turning}
+        tallies={tallies}
         onWritten={() => dismiss('note')}
       />
     );
@@ -138,6 +168,12 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
       {OBJECT_IDS.map((id) => (
         <ObjectLabel key={id} bridge={bridge} id={id} />
       ))}
+      <ZoneLabels bridge={bridge} vote={vote} standing={standing} />
+      {/* Always in the page, so that a vote that opens or ends is announced once, whoever has the board open. */}
+      <p role="status" className="sr-only">
+        {vote ? (vote.status === 'open' ? es.vote.opened(vote.question, vote.mode) : es.vote.over(voteOutcome(vote))) : ''}
+      </p>
+      {open !== 'board' && votePanel('office')}
       {version && <p className="version">{es.appVersion(version)}</p>}
       <a className="credits" href="/creditos.html" target="_blank" rel="noreferrer">
         {es.credits}
@@ -158,6 +194,8 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
         {facilitator && (
           <RetroControls
             retro={retro}
+            voteNotes={readable.map((note) => ({ id: note.id, text: note.text }))}
+            onStartVote={(request) => session.startVote(request)}
             onBusy={setRetroBusy}
             onCreate={() => session.createRetro()}
             onEdit={(title, subtitle, sprint) => session.editRetro(title, subtitle, sprint)}
@@ -204,6 +242,7 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
               />
             )}
             <NoteNotice problem={noteState.problem} onDismiss={() => session.notes.dismissProblem()} />
+            {votePanel('board')}
           </>
         }
         onClose={close}

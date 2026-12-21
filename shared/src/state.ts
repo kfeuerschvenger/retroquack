@@ -39,6 +39,8 @@ export const RetroState = schema(
     moreCount: t.uint16(),
     /** The region that the facilitator expanded to full screen for everybody, or an empty text when none is. It lives in the room only: a phase change, a closed retro or a restart clears it. */
     expanded: t.string(),
+    /** The vote that is open or whose results are on show, as JSON text, or an empty text when there is none. It never holds who answered what. */
+    vote: t.string(),
   },
   'RetroState',
 );

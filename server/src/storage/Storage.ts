@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { PHASES } from '@retroquack/shared';
 import { migrate } from './migrate.ts';
 import { SqliteNoteStore, type NoteStore } from './NoteStore.ts';
+import { SqliteVoteStore, type VoteStore } from './VoteStore.ts';
 
 const FIRST_PHASE = PHASES[0];
 
@@ -57,6 +58,7 @@ export interface RetroStore {
 export interface Storage {
   readonly retros: RetroStore;
   readonly notes: NoteStore;
+  readonly votes: VoteStore;
   close(): void;
 }
 
@@ -130,8 +132,16 @@ class SqliteRetroStore implements RetroStore {
   }
 
   discard(id: string): void {
-    // The foreign key of a note refuses the delete, so a retro that holds notes stays.
-    this.requireOpen(this.db.prepare('DELETE FROM retro WHERE id = ? AND closed_at IS NULL').run(id).changes, id);
+    // The foreign key of a note refuses the delete, so a retro that holds notes stays. The votes of a retro without notes are questions that were asked in a phase that the retro then left, and they go with it.
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.prepare('DELETE FROM vote WHERE retro_id IN (SELECT id FROM retro WHERE id = ? AND closed_at IS NULL)').run(id);
+      this.requireOpen(this.db.prepare('DELETE FROM retro WHERE id = ? AND closed_at IS NULL').run(id).changes, id);
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   private requireOpen(changes: number | bigint, id: string): void {
@@ -152,12 +162,14 @@ class SqliteRetroStore implements RetroStore {
 export class SqliteStorage implements Storage {
   readonly retros: RetroStore;
   readonly notes: NoteStore;
+  readonly votes: VoteStore;
   private readonly db: DatabaseSync;
 
   constructor(db: DatabaseSync) {
     this.db = db;
     this.retros = new SqliteRetroStore(db);
     this.notes = new SqliteNoteStore(db);
+    this.votes = new SqliteVoteStore(db);
   }
 
   close(): void {
