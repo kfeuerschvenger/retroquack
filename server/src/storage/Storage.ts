@@ -6,6 +6,7 @@ import { PHASES } from '@retroquack/shared';
 import { SqliteFeedbackStore, type FeedbackStore } from './FeedbackStore.ts';
 import { migrate } from './migrate.ts';
 import { SqliteNoteStore, type NoteStore } from './NoteStore.ts';
+import { Transactions } from './Transactions.ts';
 import { SqliteVoteStore, type VoteStore } from './VoteStore.ts';
 
 const FIRST_PHASE = PHASES[0];
@@ -63,7 +64,7 @@ export interface Storage {
   readonly notes: NoteStore;
   readonly votes: VoteStore;
   readonly feedback: FeedbackStore;
-  /** Runs `change` as one step: when it throws, nothing that it wrote is kept. */
+  /** Runs `change` as one step: when it throws, nothing that it wrote is kept. Calls nest, and a failure undoes only the step that it happened in. */
   transaction<T>(change: () => T): T;
   close(): void;
 }
@@ -94,9 +95,11 @@ function toRecord(row: RetroRow): RetroRecord {
 
 class SqliteRetroStore implements RetroStore {
   private readonly db: DatabaseSync;
+  private readonly transactions: Transactions;
 
-  constructor(db: DatabaseSync) {
+  constructor(db: DatabaseSync, transactions: Transactions) {
     this.db = db;
+    this.transactions = transactions;
   }
 
   create({ title, subtitle = null, sprint = null }: NewRetro): RetroRecord {
@@ -139,16 +142,11 @@ class SqliteRetroStore implements RetroStore {
 
   discard(id: string): void {
     // The foreign key of a note refuses the delete, so a retro that holds a note of its own stays. The votes of a retro without notes are questions that were asked in a phase that the retro then left, and they go with it.
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
+    this.transactions.run(() => {
       this.db.prepare('DELETE FROM note WHERE times_carried > 0 AND retro_id IN (SELECT id FROM retro WHERE id = ? AND closed_at IS NULL)').run(id);
       this.db.prepare('DELETE FROM vote WHERE retro_id IN (SELECT id FROM retro WHERE id = ? AND closed_at IS NULL)').run(id);
       this.requireOpen(this.db.prepare('DELETE FROM retro WHERE id = ? AND closed_at IS NULL').run(id).changes, id);
-      this.db.exec('COMMIT');
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
-    }
+    });
   }
 
   private requireOpen(changes: number | bigint, id: string): void {
@@ -178,25 +176,19 @@ export class SqliteStorage implements Storage {
   readonly votes: VoteStore;
   readonly feedback: FeedbackStore;
   private readonly db: DatabaseSync;
+  private readonly transactions: Transactions;
 
   constructor(db: DatabaseSync) {
     this.db = db;
+    this.transactions = new Transactions(db);
     this.feedback = new SqliteFeedbackStore(db);
-    this.retros = new SqliteRetroStore(db);
-    this.notes = new SqliteNoteStore(db);
+    this.retros = new SqliteRetroStore(db, this.transactions);
+    this.notes = new SqliteNoteStore(db, this.transactions);
     this.votes = new SqliteVoteStore(db);
   }
 
   transaction<T>(change: () => T): T {
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
-      const result = change();
-      this.db.exec('COMMIT');
-      return result;
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
-    }
+    return this.transactions.run(change);
   }
 
   close(): void {

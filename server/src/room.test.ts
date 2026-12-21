@@ -4,8 +4,8 @@ import { Client, type Room } from '@colyseus/sdk';
 import { DEFAULT_LOOK, MAX_PEOPLE, OfficeRoomState, REFUSAL, ROOM_NAME, textDocument, type FacilitatorAnswer, type MarksUpdate, type Phase, type RetroAnswer, type ServerMessages } from '@retroquack/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AttemptLimiter } from './AttemptLimiter.ts';
-import { startServer } from './createServer.ts';
-import { OfficeRoom } from './OfficeRoom.ts';
+import { createOfficeDeps, startServer } from './createServer.ts';
+import type { OfficeDeps } from './OfficeDeps.ts';
 import type { RetroDirector } from './RetroDirector.ts';
 import { openStorage, type Storage } from './storage/Storage.ts';
 import { hashKey } from './teamKey.ts';
@@ -17,20 +17,23 @@ type Office = Room<unknown, OfficeRoomState>;
 
 let server: Server;
 let storage: Storage;
+let deps: OfficeDeps;
 const open: Office[] = [];
 
 beforeAll(async () => {
   // The database lives in memory, so no test touches the data folder.
   storage = openStorage(':memory:');
-  server = await startServer(PORT, { team: await hashKey(KEY), facilitator: await hashKey(FACILITATOR_KEY) }, storage);
+  const keys = { team: await hashKey(KEY), facilitator: await hashKey(FACILITATOR_KEY) };
+  deps = createOfficeDeps(keys, storage);
+  server = await startServer(PORT, keys, storage, undefined, deps);
 });
 afterAll(async () => {
   await server.gracefullyShutdown(false);
   storage.close();
 });
 beforeEach(() => {
-  OfficeRoom.limiter = new AttemptLimiter();
-  OfficeRoom.facilitatorLimiter = new AttemptLimiter(5);
+  deps.limiter = new AttemptLimiter();
+  deps.facilitatorLimiter = new AttemptLimiter(5);
 });
 afterEach(async () => {
   const leaving = open.splice(0);
@@ -83,7 +86,7 @@ describe('entering', () => {
   });
 
   it('stops listening to an address that keeps failing, even with the right key', async () => {
-    OfficeRoom.limiter = new AttemptLimiter(2);
+    deps.limiter = new AttemptLimiter(2);
     await expect(enter('Ana', 'a')).rejects.toMatchObject({ code: REFUSAL.wrongKey });
     await expect(enter('Ana', 'b')).rejects.toMatchObject({ code: REFUSAL.wrongKey });
     await expect(enter()).rejects.toMatchObject({ code: REFUSAL.tooManyAttempts });
@@ -102,14 +105,14 @@ describe('entering', () => {
       const answer = await fetch(`http://localhost:${PORT}/matchmake/join/${ROOM_NAME}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body });
       return answer.status;
     };
-    OfficeRoom.limiter = new AttemptLimiter(1);
+    deps.limiter = new AttemptLimiter(1);
     expect(await guess({ 'x-real-ip': '1.1.1.1' })).toBe(REFUSAL.wrongKey);
     expect(await guess({ 'x-real-ip': '2.2.2.2' })).toBe(REFUSAL.tooManyAttempts);
-    OfficeRoom.addressHeader = 'x-forwarded-for';
+    deps.addressHeader = 'x-forwarded-for';
     expect(await guess({ 'x-forwarded-for': '3.3.3.3, 9.9.9.9' })).toBe(REFUSAL.wrongKey);
     expect(await guess({ 'x-forwarded-for': '4.4.4.4, 9.9.9.9' })).toBe(REFUSAL.tooManyAttempts);
     expect(await guess({ 'x-forwarded-for': '8.8.8.8' })).toBe(REFUSAL.wrongKey);
-    OfficeRoom.addressHeader = undefined;
+    deps.addressHeader = undefined;
   });
 
   it('refuses one person too many, and never opens a second office', async () => {
@@ -214,7 +217,7 @@ describe('the facilitator role', () => {
   });
 
   it('stops listening to an address that keeps failing, even with the right key', async () => {
-    OfficeRoom.facilitatorLimiter = new AttemptLimiter(2);
+    deps.facilitatorLimiter = new AttemptLimiter(2);
     const ana = await enter();
     await vacant(ana);
     expect(await claim(ana, 'a')).toMatchObject({ code: REFUSAL.wrongKey });
@@ -226,14 +229,14 @@ describe('the facilitator role', () => {
   it('counts failed keys apart from the ones of the team', async () => {
     const ana = await enter();
     await vacant(ana);
-    OfficeRoom.limiter = new AttemptLimiter(1);
+    deps.limiter = new AttemptLimiter(1);
     await expect(enter('Eva', 'ganso')).rejects.toMatchObject({ code: REFUSAL.wrongKey });
     await expect(enter('Eva')).rejects.toMatchObject({ code: REFUSAL.tooManyAttempts });
     expect(await claim(ana)).toEqual({ action: 'claim', ok: true });
   });
 
   it('counts failures by the address that the proxy wrote when the person entered', async () => {
-    OfficeRoom.addressHeader = 'x-real-ip';
+    deps.addressHeader = 'x-real-ip';
     try {
       const reserve = async (address: string) => {
         const body = JSON.stringify({ key: KEY, character: { name: 'Eva', look: DEFAULT_LOOK } });
@@ -244,7 +247,7 @@ describe('the facilitator role', () => {
         open.push(room);
         return room;
       };
-      OfficeRoom.facilitatorLimiter = new AttemptLimiter(1);
+      deps.facilitatorLimiter = new AttemptLimiter(1);
       const first = await reserve('1.1.1.1');
       await vacant(first);
       expect(await claim(first, 'ganso')).toMatchObject({ code: REFUSAL.wrongKey });
@@ -252,7 +255,7 @@ describe('the facilitator role', () => {
       expect(await claim(second, 'ganso')).toMatchObject({ code: REFUSAL.wrongKey });
       expect(await claim(first)).toMatchObject({ code: REFUSAL.tooManyAttempts });
     } finally {
-      OfficeRoom.addressHeader = undefined;
+      deps.addressHeader = undefined;
     }
   });
 

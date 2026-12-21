@@ -163,8 +163,11 @@ export class NoteBoard {
     if (this.link.inOpenVote(id)) return void this.refuse(session, 'delete', 'inVote', id);
     this.attempt(session, 'delete', id, () => {
       const lonely = this.lonely(storage.notes.list(retroId), note.stackId, id, null);
-      storage.notes.remove(id);
-      if (lonely.length > 0) storage.notes.place(lonely);
+      // One step: a failure between the two writes would leave a stack of one, which nothing else expects.
+      storage.transaction(() => {
+        storage.notes.remove(id);
+        if (lonely.length > 0) storage.notes.place(lonely);
+      });
       this.publish(lonely.map((placement) => storage.notes.find(placement.id)!), undefined, [id]);
       if (this.spotlighted?.id === id) this.spotlight(session, { id: null, ask: false }, true);
       this.answer(session, 'delete', id);

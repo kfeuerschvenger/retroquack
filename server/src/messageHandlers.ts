@@ -4,6 +4,9 @@ import { clientMessages, type ClientMessageType, type ClientRequest } from '@ret
 /** One handler for every message that a client may send, each receiving the payload that its schema in `clientMessages` produces. A message that is added to the protocol and has no handler here, or a handler whose message was renamed, does not compile. */
 export type MessageHandlers = { [K in ClientMessageType]: (client: Client, request: ClientRequest<K>) => unknown };
 
+/** The handlers of the messages that one feature owns. A feature module returns this for its own messages, and the room spreads the modules into one `MessageHandlers`. */
+export type HandlersFor<K extends ClientMessageType> = Pick<MessageHandlers, K>;
+
 /** What Colyseus registers for each message: the handler, behind the validation of the schema that has the same name in `clientMessages`. */
 export type RegisteredMessages = Record<ClientMessageType, MessageHandlerWithFormat>;
 

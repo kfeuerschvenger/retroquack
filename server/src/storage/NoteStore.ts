@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { imageHashes, tidyCell, type Region, type ReviewStatus } from '@retroquack/shared';
 import type { Json } from './Storage.ts';
+import type { Transactions } from './Transactions.ts';
 
 /** The hash of a note that nobody holds the key of: no key has this hash, so nobody proves that they wrote it. */
 export const NO_OWNER_KEY_HASH = '';
@@ -115,9 +116,11 @@ const IN_OPEN_RETRO = 'retro_id IN (SELECT id FROM retro WHERE closed_at IS NULL
 
 export class SqliteNoteStore implements NoteStore {
   private readonly db: DatabaseSync;
+  private readonly transactions: Transactions;
 
-  constructor(db: DatabaseSync) {
+  constructor(db: DatabaseSync, transactions: Transactions) {
     this.db = db;
+    this.transactions = transactions;
   }
 
   create({ id, retroId, region, content, ownerKeyHash, x, y }: NewNote): NoteRecord {
@@ -165,16 +168,12 @@ export class SqliteNoteStore implements NoteStore {
   }
 
   carryActions(retroId: string): number {
-    // A savepoint, so that the copy is one step both on its own and inside the transaction that opens the retro.
-    this.db.exec('SAVEPOINT carry');
-    try {
+    // One step both on its own and inside the transaction that opens the retro.
+    return this.transactions.run(() => {
       const target = this.db.prepare('SELECT COUNT(*) AS total FROM note WHERE retro_id = ?').get(retroId) as { total: number };
       // The most recent retro that was closed, which is the one whose review the next retro follows. A retro that was discarded left nothing behind, so it is never the source.
       const source = this.db.prepare('SELECT id FROM retro WHERE closed_at IS NOT NULL ORDER BY closed_at DESC, rowid DESC LIMIT 1').get() as { id: string } | undefined;
-      if (target.total > 0 || !source) {
-        this.db.exec('RELEASE carry');
-        return 0;
-      }
+      if (target.total > 0 || !source) return 0;
       const kept = this.db
         .prepare("SELECT * FROM note WHERE retro_id = ? AND region = 'actions' AND review_status = 'keep' ORDER BY y, x, created_at, rowid")
         .all(source.id) as unknown as NoteRow[];
@@ -186,13 +185,8 @@ export class SqliteNoteStore implements NoteStore {
         const at = tidyCell(index);
         insert.run(randomBytes(12).toString('hex'), note.content, NO_OWNER_KEY_HASH, at.x, at.y, note.responsible, note.times_carried + 1, retroId);
       });
-      this.db.exec('RELEASE carry');
       return kept.length;
-    } catch (error) {
-      this.db.exec('ROLLBACK TO carry');
-      this.db.exec('RELEASE carry');
-      throw error;
-    }
+    });
   }
 
   imageHashes(): Set<string> {
@@ -203,14 +197,9 @@ export class SqliteNoteStore implements NoteStore {
 
   place(placements: readonly NotePlacement[]): void {
     const update = this.db.prepare(`UPDATE note SET x = ?, y = ?, stack_id = ?, updated_at = ${NOW} WHERE id = ? AND ${IN_OPEN_RETRO}`);
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
+    this.transactions.run(() => {
       for (const { id, x, y, stackId } of placements) this.requireOne(update.run(x, y, stackId, id).changes, id);
-      this.db.exec('COMMIT');
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
-    }
+    });
   }
 
   remove(id: string): void {
