@@ -1,4 +1,4 @@
-import { CHANGELOG, notesRevealed, zoneSpot, type Character, type Emote, type Region } from '@retroquack/shared';
+import { CHANGELOG, isPrivateWriting, notesRevealed, reviewingActions, zoneSpot, type Character, type Emote, type Region } from '@retroquack/shared';
 import { AnimatePresence } from 'motion/react';
 import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { OBJECT_IDS, OfficeBridge, type ObjectId } from './bridge/officeBridge.ts';
@@ -104,7 +104,7 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
   const news = useNews();
   const { unseen, markSeen } = news;
   const noteState = useSyncExternalStore(session.notes.subscribe, session.notes.getSnapshot);
-  const hints = useHints({ ready, hasMoved, nearObject, windowOpen: open !== null, boardWriting: open === 'board' && retro.phase === 'writing', notesEnabled: true });
+  const hints = useHints({ ready, hasMoved, nearObject, windowOpen: open !== null, boardWriting: open === 'board' && isPrivateWriting(retro.phase), notesEnabled: true });
   const { dismiss } = hints;
   const { phase: retroPhase } = retro;
   const spotlit = noteState.spotlight && noteState.notes.find((note) => note.id === noteState.spotlight?.id);
@@ -116,7 +116,7 @@ function SharedOffice({ session, character, onCharacter, onLost }: SharedOfficeP
   const tallies = voteTallies(vote);
   const readable = noteState.notes.filter((note) => !note.hidden);
   /** The closing review decides about every action before the retro closes. */
-  const unreviewed = retro.phase === 'closing' ? noteState.notes.filter((note) => note.region === 'actions' && note.review === null).length : 0;
+  const unreviewed = reviewingActions(retro.phase) ? noteState.notes.filter((note) => note.region === 'actions' && note.review === null).length : 0;
   const subject = vote && vote.noteIds.length === 1 ? (readable.find((note) => note.id === vote.noteIds[0])?.text ?? null) : null;
 
   /** The panel of the vote on show, over the office or inside the board, which keeps everything outside it out of reach while it is open. */

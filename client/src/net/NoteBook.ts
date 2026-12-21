@@ -1,5 +1,6 @@
 import { documentText, imageHashes, type NoteAction, type NoteAnswer, type NoteRefusal, type NotesUpdate, type NoteView, type Region, type ReviewStatus, type RichDocument, type Spotlight } from '@retroquack/shared';
 import { newNoteId, newOwnerKey, recallNoteKeys, rememberNoteKey, forgetNoteKey, type NoteKeys } from './noteKeys.ts';
+import type { Send } from './send.ts';
 
 /** A note as the interface draws it. It has no author, because nothing that reaches the browser names one. */
 export interface NoteItem {
@@ -42,8 +43,6 @@ interface PublishedItem {
   mine: boolean;
   item: NoteItem;
 }
-
-type Send = (type: string, payload: object) => void;
 
 /** The description of the image of a note, or a plain word for it when it has none. */
 function imageLabel(content: RichDocument): string {

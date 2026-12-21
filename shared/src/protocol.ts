@@ -83,6 +83,15 @@ export const clientMessages = {
   ...feedbackMessages,
 };
 
+/** The name of every message that a client may send. */
+export type ClientMessageType = keyof typeof clientMessages;
+
+/** What a client puts on the wire for a message, before the server parses it. A client sends through this, so a renamed message or field stops compiling there. */
+export type Payload<K extends ClientMessageType> = z.input<(typeof clientMessages)[K]>;
+
+/** What the server holds once it parsed a message of that type. A handler receives this, so a renamed message or field stops compiling there too. */
+export type ClientRequest<K extends ClientMessageType> = z.output<(typeof clientMessages)[K]>;
+
 export type FacilitatorAction = 'claim' | 'handOver' | 'drop';
 
 /** What the server tells the person who asked for something about the role. A refusal carries the code of REFUSAL. */

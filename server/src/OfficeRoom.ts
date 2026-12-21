@@ -1,16 +1,17 @@
-import { CloseCode, Room, ServerError, validate, type AuthContext, type Client } from '@colyseus/core';
+import { CloseCode, Room, ServerError, type AuthContext, type Client } from '@colyseus/core';
 import {
-  clientMessages, DUCK_START, DuckState, entrySchema, Floor, FLOOR_BOUNDS, MAX_PEOPLE, NOTES_PER_PERSON, OBSTACLES, OfficeRoomState, PATCH_INTERVAL_MS, Person, PLAYER_START, RECONNECTION_SECONDS, REFUSAL, RetroState,
+  DUCK_START, DuckState, entrySchema, Floor, FLOOR_BOUNDS, MAX_PEOPLE, NOTES_PER_PERSON, OBSTACLES, OfficeRoomState, PATCH_INTERVAL_MS, Person, PLAYER_START, RECONNECTION_SECONDS, REFUSAL, RetroState,
   FEEDBACK_PAGE, type Character, type FacilitatorAction, type FeedbackItem, type FeedbackRefusal, type FeedbackRequest, type NoteRequest, type Point, type RetroAction, type ServerMessages,
 } from '@retroquack/shared';
 import { Archive } from './Archive.ts';
 import { AttemptLimiter } from './AttemptLimiter.ts';
 import { DuckBrain } from './DuckBrain.ts';
 import { FeedbackLimiter } from './FeedbackLimiter.ts';
+import { registerMessages } from './messageHandlers.ts';
 import { MoveGuard } from './MoveGuard.ts';
 import { NoteBoard } from './NoteBoard.ts';
 import type { UploadTickets } from './images/UploadTickets.ts';
-import { RetroDirector } from './RetroDirector.ts';
+import { RetroDirector, type PhaseChange } from './RetroDirector.ts';
 import type { FeedbackRecord } from './storage/FeedbackStore.ts';
 import type { Storage } from './storage/Storage.ts';
 import { matchesKey } from './teamKey.ts';
@@ -102,100 +103,102 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   override autoDispose = false;
   override state = new OfficeRoomState();
 
-  override messages = {
-    move: validate(clientMessages.move, (client, target) => this.move(client, target)),
-    emote: validate(clientMessages.emote, (client, { emote }) => {
+  override messages = registerMessages({
+    move: (client, target) => this.move(client, target),
+    emote: (client, { emote }) => {
       if (this.takeTurn(client, 'nextEmote', EMOTE_INTERVAL_MS)) this.announce('emote', { id: client.sessionId, emote });
-    }),
-    character: validate(clientMessages.character, (client, character) => {
+    },
+    character: (client, character) => {
       const person = this.state.people.get(client.sessionId);
       if (person && this.takeTurn(client, 'nextCharacter', CHARACTER_INTERVAL_MS)) dress(person, character);
-    }),
-    pokeDuck: validate(clientMessages.pokeDuck, () => this.duck.poke()),
-    claimFacilitator: validate(clientMessages.claimFacilitator, (client, { key }) => void this.claimFacilitator(client, key)),
-    handOverFacilitator: validate(clientMessages.handOverFacilitator, (client, { to }) => this.handOverFacilitator(client, to)),
-    dropFacilitator: validate(clientMessages.dropFacilitator, (client) => this.dropFacilitator(client)),
-    createRetro: validate(clientMessages.createRetro, (client, request) => this.facilitated(client, 'create', () => this.director.create(request))),
-    editRetro: validate(clientMessages.editRetro, (client, request) => this.facilitated(client, 'edit', () => this.director.edit(request))),
-    discardRetro: validate(clientMessages.discardRetro, (client) => this.facilitated(client, 'discard', () => this.director.discard())),
-    moveRetro: validate(clientMessages.moveRetro, (client, { from, direction }) => this.facilitated(client, 'move', () => this.director.move(from, direction))),
-    closeRetro: validate(clientMessages.closeRetro, (client) => this.facilitated(client, 'close', () => this.closeRetro())),
-    startTimer: validate(clientMessages.startTimer, (client, { minutes }) => this.facilitated(client, 'timer', () => this.director.startTimer(minutes))),
-    addTime: validate(clientMessages.addTime, (client, { minutes }) => this.facilitated(client, 'timer', () => this.director.addTime(minutes))),
-    stopTimer: validate(clientMessages.stopTimer, (client) => this.facilitated(client, 'timer', () => this.director.stopTimer())),
-    expandRegion: validate(clientMessages.expandRegion, (client, { region }) => this.facilitated(client, 'expand', () => this.director.expand(region))),
-    markReady: validate(clientMessages.markReady, (client, { mark }) => {
+    },
+    pokeDuck: () => this.duck.poke(),
+    claimFacilitator: (client, { key }) => void this.claimFacilitator(client, key),
+    handOverFacilitator: (client, { to }) => this.handOverFacilitator(client, to),
+    dropFacilitator: (client) => this.dropFacilitator(client),
+    createRetro: (client, request) => this.facilitated(client, 'create', () => this.director.create(request)),
+    editRetro: (client, request) => this.facilitated(client, 'edit', () => this.director.edit(request)),
+    discardRetro: (client) => this.facilitated(client, 'discard', () => this.director.discard()),
+    moveRetro: (client, { from, direction }) => this.facilitated(client, 'move', () => this.director.move(from, direction)),
+    closeRetro: (client) => this.facilitated(client, 'close', () => this.closeRetro()),
+    startTimer: (client, { minutes }) => this.facilitated(client, 'timer', () => this.director.startTimer(minutes)),
+    addTime: (client, { minutes }) => this.facilitated(client, 'timer', () => this.director.addTime(minutes)),
+    stopTimer: (client) => this.facilitated(client, 'timer', () => this.director.stopTimer()),
+    expandRegion: (client, { region }) => this.facilitated(client, 'expand', () => this.director.expand(region)),
+    markReady: (client, { mark }) => {
       if (this.takeTurn(client, 'nextMark', MARK_INTERVAL_MS)) this.director.mark(client.sessionId, mark);
-    }),
-    clock: validate(clientMessages.clock, (client) => {
+    },
+    clock: (client) => {
       if (this.takeTurn(client, 'nextClock', CLOCK_INTERVAL_MS)) client.send('clock', { now: Date.now() } satisfies ServerMessages['clock']);
-    }),
-    requestImageTicket: validate(clientMessages.requestImageTicket, (client) => {
+    },
+    requestImageTicket: (client) => {
       const { tickets } = OfficeRoom;
       if (tickets && this.takeTurn(client, 'nextTicket', TICKET_INTERVAL_MS)) client.send('imageTicket', { ticket: tickets.issue(client.sessionId) } satisfies ServerMessages['imageTicket']);
-    }),
+    },
     // Never throttled: a request that is dropped leaves the author on the incognito duck after a reconnection, and nothing waits to ask again. It is cheap, it answers only the person who asked, and the limit of messages per second of the room bounds it.
-    requestNotes: validate(clientMessages.requestNotes, (client, { keys }) => this.notes.request(client.sessionId, keys)),
-    createNote: validate(clientMessages.createNote, (client, request) => this.createNote(client, request)),
-    moveNote: validate(clientMessages.moveNote, (client, request) => {
+    requestNotes: (client, { keys }) => this.notes.request(client.sessionId, keys),
+    createNote: (client, request) => this.createNote(client, request),
+    moveNote: (client, request) => {
       if (this.takeTurn(client, 'nextNoteMove', NOTE_MOVE_INTERVAL_MS)) return this.notes.move(client.sessionId, request);
       this.notes.refuse(client.sessionId, 'move', 'throttled', request.id);
       // The mover has already put the note somewhere else on its own screen.
       this.notes.restore(client.sessionId, request.id, request.key);
-    }),
-    editNote: validate(clientMessages.editNote, (client, request) => {
+    },
+    editNote: (client, request) => {
       if (this.takeTurn(client, 'nextNoteEdit', NOTE_EDIT_INTERVAL_MS)) this.notes.edit(client.sessionId, request);
       else this.notes.refuse(client.sessionId, 'edit', 'throttled', request.id);
-    }),
-    deleteNote: validate(clientMessages.deleteNote, (client, request) => {
+    },
+    deleteNote: (client, request) => {
       if (this.takeTurn(client, 'nextNoteEdit', NOTE_EDIT_INTERVAL_MS)) this.notes.remove(client.sessionId, request);
       else this.notes.refuse(client.sessionId, 'delete', 'throttled', request.id);
-    }),
-    unstackNote: validate(clientMessages.unstackNote, (client, request) => {
+    },
+    unstackNote: (client, request) => {
       if (this.takeTurn(client, 'nextNoteMove', NOTE_MOVE_INTERVAL_MS)) this.notes.unstack(client.sessionId, request);
       else this.notes.refuse(client.sessionId, 'unstack', 'throttled', request.id);
-    }),
-    tidyRegion: validate(clientMessages.tidyRegion, (client, { region }) => {
+    },
+    tidyRegion: (client, { region }) => {
       if (this.takeTurn(client, 'nextNoteEdit', NOTE_EDIT_INTERVAL_MS)) this.notes.tidy(client.sessionId, region);
       else this.notes.refuse(client.sessionId, 'tidy', 'throttled');
-    }),
-    spotlightNote: validate(clientMessages.spotlightNote, (client, request) => {
+    },
+    spotlightNote: (client, request) => {
       if (this.takeTurn(client, 'nextNoteEdit', NOTE_EDIT_INTERVAL_MS)) this.notes.spotlight(client.sessionId, request);
       else this.notes.refuse(client.sessionId, 'spotlight', 'throttled');
-    }),
-    setActionOwner: validate(clientMessages.setActionOwner, (client, request) => {
+    },
+    setActionOwner: (client, request) => {
       if (this.takeTurn(client, 'nextNoteEdit', NOTE_EDIT_INTERVAL_MS)) this.notes.setOwner(client.sessionId, request);
       else this.notes.refuse(client.sessionId, 'owner', 'throttled', request.id);
-    }),
-    reviewAction: validate(clientMessages.reviewAction, (client, request) => {
+    },
+    reviewAction: (client, request) => {
       // A facilitator reviews a handful of actions by clicking, and a double click is the fastest honest use.
       if (this.takeTurn(client, 'nextReview', REVIEW_INTERVAL_MS)) this.notes.review(client.sessionId, request);
       else this.notes.refuse(client.sessionId, 'review', 'throttled', request.id);
-    }),
+    },
     // Only a connection that entered with the team key is in the room to send these, and the answer goes to that connection alone.
-    requestArchive: validate(clientMessages.requestArchive, (client) => {
+    requestArchive: (client) => {
       if (this.takeTurn(client, 'nextArchiveList', ARCHIVE_INTERVAL_MS)) client.send('archive', this.archive.list() satisfies ServerMessages['archive']);
-    }),
-    requestArchivedBoard: validate(clientMessages.requestArchivedBoard, (client, { id }) => {
+    },
+    requestArchivedBoard: (client, { id }) => {
       if (this.takeTurn(client, 'nextArchiveBoard', ARCHIVE_INTERVAL_MS)) client.send('archivedBoard', this.archive.board(id) satisfies ServerMessages['archivedBoard']);
       else client.send('archivedBoard', { ok: false, id, reason: 'throttled' } satisfies ServerMessages['archivedBoard']);
-    }),
+    },
     // Open to everybody and in every phase: an opinion is about the app, so it belongs to no retro and needs no facilitator.
-    sendFeedback: validate(clientMessages.sendFeedback, (client, request) => this.sendFeedback(client, request)),
-    requestFeedback: validate(clientMessages.requestFeedback, (client, { before }) => this.listFeedback(client, before)),
-    startVote: validate(clientMessages.startVote, (client, request) => this.facilitated(client, 'vote', () => this.votes.start(request))),
-    endVote: validate(clientMessages.endVote, (client) => this.facilitated(client, 'vote', () => this.votes.end())),
-    dismissVote: validate(clientMessages.dismissVote, (client) => this.facilitated(client, 'vote', () => this.votes.dismiss())),
-    castVote: validate(clientMessages.castVote, (client, { id, option }) => {
+    sendFeedback: (client, request) => this.sendFeedback(client, request),
+    requestFeedback: (client, { before }) => this.listFeedback(client, before),
+    startVote: (client, request) => this.facilitated(client, 'vote', () => this.votes.start(request)),
+    endVote: (client) => this.facilitated(client, 'vote', () => this.votes.end()),
+    dismissVote: (client) => this.facilitated(client, 'vote', () => this.votes.dismiss()),
+    castVote: (client, { id, option }) => {
       if (this.takeTurn(client, 'nextVote', VOTE_INTERVAL_MS)) this.votes.cast(client.sessionId, id, option);
       else client.send('voteAnswer', { action: 'cast', id, ok: false, reason: 'throttled' } satisfies ServerMessages['voteAnswer']);
-    }),
-  };
+    },
+  });
 
   private readonly floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
   private readonly duck = new DuckBrain(this.floor, DUCK_START, (event) => this.announce('duck', event));
   private readonly guests = new Map<string, Guest>();
   private director!: RetroDirector;
+  /** The changes of retro and phase that a request of the facilitator made while it runs, or `null` when none runs. */
+  private held: PhaseChange[] | null = null;
   private notes!: NoteBoard;
   private votes!: VoteBooth;
   private archive!: Archive;
@@ -223,7 +226,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     this.state.duck = new DuckState({ ...DUCK_START });
     this.state.retro = new RetroState({ id: '', title: '', subtitle: '', titleDoc: '', subtitleDoc: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '', vote: '' });
     // A retro left open by a previous run resumes in the phase and with the timer that it had.
-    this.director = new RetroDirector(this.state, OfficeRoom.storage, Date.now, () => this.publishMarks());
+    this.director = new RetroDirector(this.state, OfficeRoom.storage, Date.now, () => this.publishMarks(), (change) => this.phaseChanged(change));
     this.director.load();
     this.notes = new NoteBoard(
       OfficeRoom.storage,
@@ -315,8 +318,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     let retroFailed = false;
     if (!this.director.isOpen) {
       const code = this.director.create();
-      if (code === undefined) this.notes.reset();
-      else {
+      if (code !== undefined) {
         retroFailed = true;
         console.error(`The retro of a new facilitator could not be opened (code ${code})`);
       }
@@ -372,14 +374,29 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
 
   /** Runs a request about the retro for the facilitator, and refuses it for anybody else. */
   private facilitated(client: Client, action: RetroAction, run: () => number | undefined): void {
-    const code = this.state.facilitator === client.sessionId ? run() : REFUSAL.notFacilitator;
-    client.send('retroAnswer', code === undefined ? { action, ok: true } : { action, ok: false, code });
-    // What each person may read depends on the retro and its phase, so a change of either tells everybody again.
-    if (code === undefined && (action === 'create' || action === 'discard' || action === 'move' || action === 'close')) {
-      this.votes.settle();
-      this.notes.reset();
+    const held: PhaseChange[] = [];
+    this.held = held;
+    let code: number | undefined;
+    try {
+      code = this.state.facilitator === client.sessionId ? run() : REFUSAL.notFacilitator;
+    } finally {
+      this.held = null;
     }
-    if (code === undefined && action === 'close') OfficeRoom.afterClose?.();
+    client.send('retroAnswer', code === undefined ? { action, ok: true } : { action, ok: false, code });
+    held.forEach((change) => this.settle(change));
+  }
+
+  /** The director says that the retro or its phase changed. Inside a request of the facilitator it waits for the answer to leave first, and anywhere else it is settled at once. */
+  private phaseChanged(change: PhaseChange): void {
+    if (this.held) this.held.push(change);
+    else this.settle(change);
+  }
+
+  /** What each person may read depends on the retro and its phase, so a change of either tells everybody again. */
+  private settle({ reason }: PhaseChange): void {
+    this.votes.settle();
+    this.notes.reset();
+    if (reason === 'closed') OfficeRoom.afterClose?.();
   }
 
   /** Makes a note, within what one connection may write in one retro. */

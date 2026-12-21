@@ -1,13 +1,13 @@
 /**
  * Fills the open retro of a running office with invented content, over the same protocol that a browser uses: a facilitator who takes the role with its key, and a few bots who write, vote and walk. Everything it writes is in Spanish and invented, with no name of any real team or company.
  */
-import { MOVE_INTERVAL_MS, NOTE_SIZE, documentText, imageStoredSchema, isImageHash, readVote, textDocument, TICKET_HEADER, zoneAt, zoneSpot } from '@retroquack/shared';
+import { MOVE_INTERVAL_MS, NOTE_SIZE, PHASE, documentText, imageStoredSchema, isImageHash, readVote, textDocument, TICKET_HEADER, zoneAt, zoneSpot } from '@retroquack/shared';
 import type { ArchivedBoardAnswer, ArchiveList, Phase, Region, RichDocument, RichNode, ShownNote, TextMark, VoteView } from '@retroquack/shared';
 import sharp from 'sharp';
 import { claimFacilitator, httpBase, randomHex, readBoard, Session, sleep, ToolError, until, writtenNotes } from './office.ts';
 import { Walker } from './walker.ts';
 
-export const SEED_STAGES = ['writing', 'reveal', 'discussion', 'closing', 'archive'] as const;
+export const SEED_STAGES = [PHASE.writing, PHASE.reveal, PHASE.discussion, PHASE.closing, 'archive'] as const;
 export type SeedStage = (typeof SEED_STAGES)[number];
 
 export interface SeedOptions {
@@ -183,7 +183,7 @@ export async function runSeed(options: SeedOptions): Promise<SeedSummary> {
 }
 
 async function seed(options: SeedOptions, sessions: Session[]): Promise<SeedSummary> {
-  const through = options.through ?? 'discussion';
+  const through = options.through ?? PHASE.discussion;
   const botCount = options.bots ?? 5;
   const log = options.log ?? (() => {});
   if (!SEED_STAGES.includes(through)) throw new ToolError(`--through must be one of ${SEED_STAGES.join(', ')}`);
@@ -199,7 +199,7 @@ async function seed(options: SeedOptions, sessions: Session[]): Promise<SeedSumm
     log(`The facilitator holds the role. The retro is in "${retro.phase}".`);
 
     const existing = writtenNotes(await readBoard(facilitator));
-    if (retro.phase !== 'waiting' && retro.phase !== 'writing') throw new ToolError(`The open retro is in "${retro.phase}", and private writing is over. Seed a retro that waits or is writing.`);
+    if (retro.phase !== PHASE.waiting && retro.phase !== PHASE.writing) throw new ToolError(`The open retro is in "${retro.phase}", and private writing is over. Seed a retro that waits or is writing.`);
     if (existing.length > 0 && !options.force) throw new ToolError(`The board already has ${existing.length} notes. Use --force to add to them, or seed another retro.`);
 
     const bots: Session[] = [];
@@ -217,10 +217,10 @@ async function seed(options: SeedOptions, sessions: Session[]): Promise<SeedSumm
     };
 
     // The title and sprint can change only while the retro waits.
-    if (retro.phase === 'waiting') {
+    if (retro.phase === PHASE.waiting) {
       const code = await facilitator.retro('editRetro', { title: textDocument('Retro de ejemplo'), subtitle: textDocument('Datos inventados para probar la oficina'), sprint: retro.sprint });
       if (code !== undefined) throw new ToolError(`The retro could not be given its title (code ${code}).`);
-      await move('waiting', 'writing');
+      await move(PHASE.waiting, PHASE.writing);
     }
 
     // Private writing
@@ -254,11 +254,11 @@ async function seed(options: SeedOptions, sessions: Session[]): Promise<SeedSumm
     log(`${WRITING.length} notes written, 2 of them with an image.`);
 
     const votes: SeedSummary['votes'] = [];
-    let stage: SeedStage = 'writing';
+    let stage: SeedStage = PHASE.writing;
 
-    if (reaches('reveal')) {
-      await move('writing', 'reveal');
-      stage = 'reveal';
+    if (reaches(PHASE.reveal)) {
+      await move(PHASE.writing, PHASE.reveal);
+      stage = PHASE.reveal;
       await until(() => [...written.values()].every(({ id }) => facilitator.notes.get(id)?.hidden === false), 'the notes to be turned over');
       for (const group of STACKS) {
         const [first, ...rest] = group.map((label) => written.get(label)!);
@@ -276,9 +276,9 @@ async function seed(options: SeedOptions, sessions: Session[]): Promise<SeedSumm
       log(`${STACKS.length} stacks made.`);
     }
 
-    if (reaches('discussion')) {
-      await move('reveal', 'discussion');
-      stage = 'discussion';
+    if (reaches(PHASE.discussion)) {
+      await move(PHASE.reveal, PHASE.discussion);
+      stage = PHASE.discussion;
       const noteIdOf = (label: string) => written.get(label)!.id;
 
       // An anonymous vote about one note, which every bot answers.
@@ -318,9 +318,9 @@ async function seed(options: SeedOptions, sessions: Session[]): Promise<SeedSumm
       log(`${ACTIONS.length} actions written, ${ACTIONS.filter(({ owner }) => owner !== null).length} with an owner.`);
     }
 
-    if (reaches('closing')) {
-      await move('discussion', 'closing');
-      stage = 'closing';
+    if (reaches(PHASE.closing)) {
+      await move(PHASE.discussion, PHASE.closing);
+      stage = PHASE.closing;
       await until(() => [...facilitator.notes.values()].filter((note) => note.region === 'actions').length >= ACTIONS.length, 'the actions to be listed');
       const mine = new Set(ACTIONS.map(({ label }) => written.get(label)!.id));
       const order = ACTIONS.map(({ label }) => written.get(label)!.id);

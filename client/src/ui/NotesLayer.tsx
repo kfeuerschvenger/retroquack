@@ -1,4 +1,4 @@
-import { FIELD, findClearSpot, NOTE_SIZE, notesRevealed, regionAccess, TIDY_GAP, tidyCell, type Phase, type Region, type RichDocument } from '@retroquack/shared';
+import { FIELD, findClearSpot, NOTE_SIZE, notesRevealed, regionAccess, reviewingActions, TIDY_GAP, tidyCell, type Phase, type Region, type RichDocument } from '@retroquack/shared';
 import { AlertDialog } from 'radix-ui';
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { NoteBook, NoteItem } from '../net/NoteBook.ts';
@@ -74,7 +74,7 @@ export function NotesLayer({ region, phase, notes, book, facilitating, spotlight
   const target = dialog && dialog.mode !== 'create' ? notes.find((note) => note.id === dialog.id) : undefined;
   /** Actions are named and reviewed once the group discusses them, which is when the region takes notes. */
   const isActions = region === 'actions';
-  const reviewing = isActions && phase === 'closing';
+  const reviewing = isActions && reviewingActions(phase);
   const unreviewed = notes.filter((note) => !note.hidden && note.review === null).length;
 
   const write = async (content: RichDocument) => {

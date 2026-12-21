@@ -1,8 +1,17 @@
-import { DEFAULT_TITLE, documentText, hasVisibleText, isPhase, neighbourPhase, PHASES, REFUSAL, SPRINT_MAX, textDocument, type OfficeRoomState, type Phase, type ReadyMark, type Region, type RichDocument } from '@retroquack/shared';
+import { DEFAULT_TITLE, documentText, hasVisibleText, isPhase, isPrivateWriting, neighbourPhase, PHASES, REFUSAL, retroEditable, reviewingActions, SPRINT_MAX, textDocument, type OfficeRoomState, type Phase, type ReadyMark, type Region, type RichDocument } from '@retroquack/shared';
 import type { RetroRecord, Storage } from './storage/Storage.ts';
 
 const MINUTE_MS = 60_000;
 const FIRST_PHASE = PHASES[0];
+
+/**
+ * A change that tells everybody what they may read again: a retro was opened, moved to another phase, thrown away or closed. `from` is the phase before it and `to` the phase after it, and either is `undefined` while no retro is open.
+ */
+export interface PhaseChange {
+  reason: 'opened' | 'moved' | 'discarded' | 'closed';
+  from: Phase | undefined;
+  to: Phase | undefined;
+}
 
 export interface NewRetroRequest {
   title: RichDocument;
@@ -19,14 +28,16 @@ export class RetroDirector {
   private readonly storage: Storage | undefined;
   private readonly now: () => number;
   private readonly onMarks: () => void;
+  private readonly onPhaseChanged: (change: PhaseChange) => void;
   /** Who said what, by session id. It never enters the shared state: everybody sees the counts, and only the facilitator is told the names. */
   private readonly marks = new Map<string, ReadyMark>();
 
-  constructor(state: OfficeRoomState, storage: Storage | undefined, now: () => number = Date.now, onMarks: () => void = () => {}) {
+  constructor(state: OfficeRoomState, storage: Storage | undefined, now: () => number = Date.now, onMarks: () => void = () => {}, onPhaseChanged: (change: PhaseChange) => void = () => {}) {
     this.state = state;
     this.storage = storage;
     this.now = now;
     this.onMarks = onMarks;
+    this.onPhaseChanged = onPhaseChanged;
   }
 
   /** Picks up the retro that a previous run left open, in the phase and with the timer that it had. */
@@ -49,7 +60,7 @@ export class RetroDirector {
   /** Whether the retro can close now, which is when it is in its last phase and every action was decided about. */
   get closable(): boolean {
     const { storage } = this;
-    return !!storage && this.isOpen && this.phase === 'closing' && storage.notes.countUnreviewed(this.state.retro.id) === 0;
+    return !!storage && this.isOpen && reviewingActions(this.phase) && storage.notes.countUnreviewed(this.state.retro.id) === 0;
   }
 
   /** Whether a retro is open. */
@@ -69,7 +80,7 @@ export class RetroDirector {
     if (!storage) return REFUSAL.unavailable;
     if (this.isOpen) return REFUSAL.conflict;
     // The database allows one open retro, so a request that lost a race against another one is a conflict and not a failure.
-    return this.persist(() => {
+    const code = this.persist(() => {
       // The retro and its actions are one step: a retro that opened without the actions it should have would lose them for good once it was closed, so a failure keeps neither. The actions come from the last closed retro and not from a discarded one, so a retro that was thrown away never loses them.
       const record = storage.transaction(() => {
         const created = storage.retros.create({ title, subtitle: tidySubtitle(subtitle), sprint: Math.min(sprint ?? storage.retros.nextSprint(), SPRINT_MAX) });
@@ -78,6 +89,7 @@ export class RetroDirector {
       });
       this.show(record);
     }, true);
+    return this.changed(code, 'opened', undefined);
   }
 
   /** Changes the title, the subtitle and the sprint. They are open to change only while the retro waits, because from the writing on, the board shows them to a room that already works on it. */
@@ -85,7 +97,7 @@ export class RetroDirector {
     const { storage } = this;
     if (!storage) return REFUSAL.unavailable;
     if (!this.isOpen) return REFUSAL.absent;
-    if (this.phase !== 'waiting') return REFUSAL.conflict;
+    if (!retroEditable(this.phase)) return REFUSAL.conflict;
     return this.persist(() => {
       this.fill(storage.retros.update(this.state.retro.id, { title, subtitle: tidySubtitle(subtitle), sprint }));
     });
@@ -99,13 +111,14 @@ export class RetroDirector {
     if (!current) return REFUSAL.absent;
     const target = neighbourPhase(current, direction);
     if (from !== current || !target) return REFUSAL.conflict;
-    return this.persist(() => {
+    const code = this.persist(() => {
       storage.retros.setPhase(this.state.retro.id, target);
       this.state.retro.phase = target;
       this.state.retro.timerEndsAt = 0;
       this.state.retro.expanded = '';
       this.clearMarks();
     });
+    return this.changed(code, 'moved', current);
   }
 
   /** Throws away a retro that is still waiting and has no notes of its own, which leaves no trace in the history and in the sprint that comes next. The actions that it received are not notes of its own: they go with it and come back with the next retro. */
@@ -114,11 +127,13 @@ export class RetroDirector {
     if (!storage) return REFUSAL.unavailable;
     if (!this.isOpen) return REFUSAL.absent;
     const { id } = this.state.retro;
-    if (this.phase !== 'waiting' || storage.notes.countWritten(id) > 0) return REFUSAL.conflict;
-    return this.persist(() => {
+    if (!retroEditable(this.phase) || storage.notes.countWritten(id) > 0) return REFUSAL.conflict;
+    const from = this.phase;
+    const code = this.persist(() => {
       storage.retros.discard(id);
       this.showNone();
     });
+    return this.changed(code, 'discarded', from);
   }
 
   /** Closes the retro, which turns it read-only, and leaves the office ready for the next one. The closing review has to decide about every action first, because an action that nobody decided about would either be lost or be carried by chance. */
@@ -126,11 +141,13 @@ export class RetroDirector {
     const { storage } = this;
     if (!storage) return REFUSAL.unavailable;
     if (!this.isOpen) return REFUSAL.absent;
-    if (this.phase !== 'closing' || storage.notes.countUnreviewed(this.state.retro.id) > 0) return REFUSAL.conflict;
-    return this.persist(() => {
+    if (!reviewingActions(this.phase) || storage.notes.countUnreviewed(this.state.retro.id) > 0) return REFUSAL.conflict;
+    const from = this.phase;
+    const code = this.persist(() => {
       storage.retros.close(this.state.retro.id);
       this.showNone();
     });
+    return this.changed(code, 'closed', from);
   }
 
   /**
@@ -166,7 +183,7 @@ export class RetroDirector {
 
   /** The mark of a person. It matters only while people write, and it never depends on the timer. */
   mark(id: string, mark: ReadyMark | 'none'): void {
-    if (this.phase !== 'writing' || !this.state.people.has(id)) return;
+    if (!isPrivateWriting(this.phase) || !this.state.people.has(id)) return;
     if (mark === 'none') this.marks.delete(id);
     else this.marks.set(id, mark);
     this.recount();
@@ -209,12 +226,18 @@ export class RetroDirector {
     const { storage } = this;
     if (!storage) return REFUSAL.unavailable;
     if (!this.isOpen) return REFUSAL.absent;
-    if (this.phase !== 'writing') return REFUSAL.conflict;
+    if (!isPrivateWriting(this.phase)) return REFUSAL.conflict;
     return this.persist(() => {
       const end = endsAt();
       storage.retros.setTimer(this.state.retro.id, end);
       this.state.retro.timerEndsAt = end ?? 0;
     });
+  }
+
+  /** Tells the room that the retro or its phase changed, once the change has been saved and shown. A refusal passes through untouched and tells nobody. */
+  private changed(code: number | undefined, reason: PhaseChange['reason'], from: Phase | undefined): number | undefined {
+    if (code === undefined) this.onPhaseChanged({ reason, from, to: this.phase });
+    return code;
   }
 
   /** Runs a change that writes to the database, and turns its failure into a refusal that does not touch the shared state. */

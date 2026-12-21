@@ -1,7 +1,7 @@
 /**
  * Fills the office with simulated people who walk, change direction and react, and measures what each of them receives. With `board`, some of them also write on the board while the others walk, and the facilitator turns the notes over at the end.
  */
-import { DEFAULT_LOOK, DEFAULT_TITLE, FIELD, MOVE_INTERVAL_MS, NOTE_SIZE, PHASES, randomLook, REFUSAL, REGIONS, textDocument, type NoteAnswer, type NotesUpdate, type Phase, type Point } from '@retroquack/shared';
+import { DEFAULT_LOOK, DEFAULT_TITLE, FIELD, MOVE_INTERVAL_MS, NOTE_SIZE, PHASE, PHASES, randomLook, REFUSAL, REGIONS, textDocument, type NoteAnswer, type NotesUpdate, type Phase, type Point } from '@retroquack/shared';
 import { claimFacilitator, httpBase, pause, pick, randomHex, readBoard, Session, sleep, ToolError, until, writtenNotes, type Office } from './office.ts';
 import { Walker } from './walker.ts';
 
@@ -347,7 +347,7 @@ export async function runLoad(options: LoadOptions): Promise<LoadReport> {
         const existed = retro.id !== '';
         await claimFacilitator(session, facilitatorKey!);
         ownRetro = !existed;
-        if (retro.phase !== 'waiting') throw new ToolError(`The open retro is in "${retro.phase}". A board run needs a retro that waits.`);
+        if (retro.phase !== PHASE.waiting) throw new ToolError(`The open retro is in "${retro.phase}". A board run needs a retro that waits.`);
         const notes = await readBoard(session);
         const existing = writtenNotes(notes);
         if (existing.length > 0) throw new ToolError(`The board already has ${existing.length} notes. A board run needs an empty board, because it deletes what it wrote.`);
@@ -361,10 +361,10 @@ export async function runLoad(options: LoadOptions): Promise<LoadReport> {
     if (board && facilitator) {
       const cap = Math.max(1, Math.min(NOTES_PER_WRITER, Math.floor(84 / Math.max(writerCount, 1))));
       for (let index = 0; index < writerCount; index += 1) writers.push(new Writer(sessions[index + 1]!, index, run, cap));
-      const code = await facilitator.retro('moveRetro', { from: 'waiting', direction: 'next' });
+      const code = await facilitator.retro('moveRetro', { from: PHASE.waiting, direction: 'next' });
       if (code !== undefined) throw new ToolError(`The retro could not move to private writing (code ${code}).`);
       started = true;
-      await until(() => facilitator!.room.state.retro.phase === 'writing', 'private writing');
+      await until(() => facilitator!.room.state.retro.phase === PHASE.writing, 'private writing');
     }
 
     walkers.forEach((walker) => timers.push(setInterval(() => walker.step(), MOVE_INTERVAL_MS)));
@@ -382,10 +382,10 @@ export async function runLoad(options: LoadOptions): Promise<LoadReport> {
       await sleep(500);
       run.stage = 'reveal';
       run.revealAt = performance.now();
-      const code = await facilitator.retro('moveRetro', { from: 'writing', direction: 'next' });
+      const code = await facilitator.retro('moveRetro', { from: PHASE.writing, direction: 'next' });
       if (code !== undefined) throw new ToolError(`The facilitator could not turn the notes over (code ${code}).`);
       // The answer can arrive before the state that it changed, and the cleanup reads that state to know where the retro is.
-      await until(() => facilitator!.room.state.retro.phase === 'reveal', 'the reveal');
+      await until(() => facilitator!.room.state.retro.phase === PHASE.reveal, 'the reveal');
       await until(() => run.board.reveal.length >= sessions.length, 'everybody to hold the board', 10_000).catch(() => undefined);
       run.board.notes = writers.reduce((total, writer) => total + writer.mine.length, 0);
     }
@@ -409,7 +409,7 @@ async function cleanUp(facilitator: Session, writers: Writer[], ownRetro: boolea
     if (failed > 0) return `left in place: ${failed} notes could not be deleted`;
     const room: Office = facilitator.room;
     let conflicts = 0;
-    while (room.state.retro.phase !== 'waiting' && room.state.retro.phase !== '') {
+    while (room.state.retro.phase !== PHASE.waiting && room.state.retro.phase !== '') {
       const from = room.state.retro.phase as Phase;
       const to = PHASES[PHASES.indexOf(from) - 1]!;
       const code = await facilitator.retro('moveRetro', { from, direction: 'back' });
