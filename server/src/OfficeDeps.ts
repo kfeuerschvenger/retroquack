@@ -5,7 +5,7 @@ import type { Storage } from './storage/Storage.ts';
 import type { UploadTickets } from './images/UploadTickets.ts';
 
 /**
- * Everything that an office needs from outside, in one place. A room is built from one of these, so two offices, or a room in a test, never share a key, a limiter or a database by accident. The keys, the limiters and the address header are read when they are needed, so replacing them takes effect at once. The storage and the image service are handed to the room's services when the room is created, so replacing them only reaches rooms created afterwards.
+ * Everything that an office needs from outside, in one place. A room is built from one of these, so two offices, or a room in a test, never share a key, a limiter or a database by accident. Every service reads what it needs from here when it needs it and keeps no copy, so replacing a field takes effect at once, in rooms that already exist too.
  */
 export interface OfficeDeps {
   /** Where the retros live. Without it the office runs, and nothing is kept. */

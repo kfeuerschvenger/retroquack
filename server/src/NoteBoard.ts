@@ -6,7 +6,7 @@ import {
 import { viewOf } from './noteViews.ts';
 import { hashOwnerKey, matchesOwnerKey } from './ownerKey.ts';
 import type { NotePlacement, NoteRecord } from './storage/NoteStore.ts';
-import type { Storage } from './storage/Storage.ts';
+import { currentStorage, type Storage, type StorageSource } from './storage/Storage.ts';
 
 /** What the board needs of the room: who is in it, how to write to one of them, and who facilitates. */
 export interface NoteLink {
@@ -38,17 +38,21 @@ interface Proof {
  * The notes of the open retro. It decides who may create, move, edit, delete, stack and spotlight, keeps them in the storage, and tells the room's clients about every change through `viewOf`, which is the only thing that turns a note into a message. It never keeps which connection wrote a note: a key is checked against a hash while a request is answered, and forgotten.
  */
 export class NoteBoard {
-  private readonly storage: Storage | undefined;
+  private readonly source: StorageSource;
   private readonly context: NoteContext;
   private readonly link: NoteLink;
   private readonly images: ImageLookup | undefined;
   private spotlighted: Spotlight | null = null;
 
-  constructor(storage: Storage | undefined, context: NoteContext, link: NoteLink, images?: ImageLookup) {
-    this.storage = storage;
+  constructor(storage: StorageSource, context: NoteContext, link: NoteLink, images?: ImageLookup) {
+    this.source = storage;
     this.context = context;
     this.link = link;
     this.images = images;
+  }
+
+  private get storage(): Storage | undefined {
+    return currentStorage(this.source);
   }
 
   /** The reason why a document may not be saved because of its images, or nothing. Every image must be in the store, and a board holds only so many. `own` is the note being edited, whose image does not count twice. */

@@ -199,8 +199,12 @@ function ask(room: Office, type: 'claimFacilitator' | 'handOverFacilitator' | 'd
 
 const claim = (room: Office, key = FACILITATOR_KEY) => ask(room, 'claimFacilitator', { key });
 const holder = (room: Office) => room.state.facilitator;
-/** The office is shared by every test, so one test waits for the role that the last one left behind. */
-const vacant = (room: Office) => vi.waitFor(() => expect(holder(room)).toBe(''));
+/** The office is shared by every test, so one test waits for the role and the retro that the last one left behind. The state of a new connection can be up to one patch behind the room, so it may still show a retro that the last test closed. */
+const vacant = (room: Office) =>
+  vi.waitFor(() => {
+    expect(holder(room)).toBe('');
+    expect(room.state.retro.id).toBe('');
+  });
 
 describe('the facilitator role', () => {
   it('is vacant when somebody enters, and a wrong key does not give it', async () => {

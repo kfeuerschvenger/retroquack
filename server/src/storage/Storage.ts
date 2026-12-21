@@ -69,6 +69,14 @@ export interface Storage {
   close(): void;
 }
 
+/** Where a service gets its storage: the storage itself, nothing, or a function that answers with the one in use now, so that a replacement of the storage reaches the service at once. */
+export type StorageSource = Storage | undefined | (() => Storage | undefined);
+
+/** The storage in use now. */
+export function currentStorage(source: StorageSource): Storage | undefined {
+  return typeof source === 'function' ? source() : source;
+}
+
 interface RetroRow {
   id: string;
   title: string;

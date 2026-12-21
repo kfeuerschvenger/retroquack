@@ -63,14 +63,15 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     const { state } = this;
     const context = { retroId: () => state.retro.id, phase: () => this.director.phase };
     const addressOf = (session: string) => this.guests.get(session)?.address;
-    this.director = new RetroDirector(state, deps.storage, () => deps.now(), () => this.role.publishMarks(), (change) => retro.phaseChanged(change));
-    this.votes = new VoteBooth(deps.storage, context, {
+    const storage = () => deps.storage;
+    this.director = new RetroDirector(state, storage, () => deps.now(), () => this.role.publishMarks(), (change) => retro.phaseChanged(change));
+    this.votes = new VoteBooth(storage, context, {
       show: (view) => void (state.retro.vote = view ? JSON.stringify(view) : ''),
       people: () => [...state.people.values()].filter((person) => person.online).map(({ x, y }) => ({ x, y })),
       send: (session, type, payload) => this.clients.getById(session)?.send(type, payload),
     });
     this.notes = new NoteBoard(
-      deps.storage,
+      storage,
       context,
       {
         sessions: () => this.clients.map((client) => client.sessionId),
@@ -78,7 +79,8 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
         isFacilitator: (session) => this.role.holds(session),
         inOpenVote: (id) => this.votes.holdsNote(id),
       },
-      deps.images?.store,
+      // Without images nothing is there, which the board answers as a missing image.
+      { has: (hash) => deps.images?.store.has(hash) ?? false },
     );
     this.role = new FacilitatorRole(state, deps, this.director, this.votes, { peers: () => this.clients, addressOf });
     const retro = new RetroDesk(deps, this.role, this.director, this.notes, this.votes);
@@ -92,7 +94,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
       retro,
       notes: this.notes,
       votes: this.votes,
-      archive: new Archive(deps.storage),
+      archive: new Archive(storage),
       role: this.role,
       feedback: new FeedbackDesk(deps, this.throttles, { addressOf }),
       announce: (type, payload) => this.broadcast(type, payload),
