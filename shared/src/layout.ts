@@ -23,6 +23,10 @@ export const WARDROBE_SPOT: Point = { x: 224, y: 146 };
 export const NEWS: Point = { x: 760, y: 342 };
 export const NEWS_SPOT: Point = { x: 760, y: 396 };
 
+/** The suggestion box stands on the open floor at the right edge of the office, between the plant in the corner and the table of the news notebook. */
+export const FEEDBACK: Point = { x: 900, y: 300 };
+export const FEEDBACK_SPOT: Point = { x: 900, y: 320 };
+
 /** The retro board hangs on the wall. */
 export const BOARD: Point = { x: 420, y: 80 };
 /** Where a character stands to use the board, on the floor below it. */
@@ -85,6 +89,7 @@ export const OBSTACLES: readonly Obstacle[] = [
   { x: 94, y: 322, width: 112, height: 28 },
   { x: 94, y: 492, width: 112, height: 28 },
   { x: 676, y: 344, width: 168, height: 36 },
+  { x: 890, y: 284, width: 20, height: 16 },
   { x: 14, y: 606, width: 32, height: 16 },
   { x: 910, y: 606, width: 32, height: 16 },
   { x: 232, y: 502, width: 30, height: 14 },

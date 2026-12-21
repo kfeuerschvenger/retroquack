@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { archiveMessages, type ArchivedBoardAnswer, type ArchiveList } from './archive.ts';
+import { feedbackMessages, type FeedbackAnswer, type FeedbackPage } from './feedback.ts';
 import { lookSchema } from './look.ts';
 import { noteMessages, type NoteAnswer, type NotesUpdate, type Spotlight } from './notes.ts';
 import { extraMinutesSchema, markSchema, minutesSchema, phaseSchema, regionSchema, sprintSchema } from './retro.ts';
@@ -79,6 +80,7 @@ export const clientMessages = {
   ...noteMessages,
   ...voteMessages,
   ...archiveMessages,
+  ...feedbackMessages,
 };
 
 export type FacilitatorAction = 'claim' | 'handOver' | 'drop';
@@ -116,6 +118,10 @@ export interface ServerMessages {
   archive: ArchiveList;
   /** One closed board, only to the person who asked. */
   archivedBoard: ArchivedBoardAnswer;
+  /** Only to the person who sent an opinion. */
+  feedbackAnswer: FeedbackAnswer;
+  /** One page of the opinions, only to the person who asked. */
+  feedbackList: FeedbackPage;
 }
 
 /** What the server says about the marks of private writing to one person. `ready` and `more` hold session ids, and only the facilitator receives them. */

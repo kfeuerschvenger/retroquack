@@ -1563,14 +1563,65 @@ body {
 
   .entry-card,
   .wardrobe-card,
+  .feedback-card,
   .news-card {
     background: var(--paper);
     border: 2px solid var(--ink);
   }
 
+  .feedback-card {
+    @apply overflow-y-auto p-6;
+    max-height: calc(100vh - 110px);
+    box-shadow: 6px 6px 0 rgb(39 25 32 / 0.35);
+  }
+
   .entry-card {
     @apply m-auto w-full max-w-245 p-6;
     box-shadow: 6px 6px 0 rgb(39 25 32 / 0.35);
+  }
+
+  .feedback-list {
+    @apply flex flex-col gap-2 pt-3;
+    border-top: 2px solid var(--ink);
+  }
+
+  .feedback-item {
+    @apply bg-white px-3 py-2;
+    border: 2px solid #cdd6e2;
+  }
+
+  /* The opinion that this person just sent, so that they see it was kept. */
+  .feedback-item[data-fresh] {
+    background: #fff09a;
+    border-color: var(--ink);
+  }
+
+  .feedback-item-head {
+    @apply flex flex-wrap items-baseline gap-x-3 text-sm;
+    color: #4b556b;
+  }
+
+  .feedback-item-head strong {
+    color: var(--ink);
+  }
+
+  /* Plain text: its line breaks stay, a long word breaks instead of widening the window, and nothing in it becomes a link. */
+  .feedback-item-text {
+    @apply mt-1;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .feedback-fresh {
+    @apply px-2 text-xs font-semibold uppercase;
+    color: var(--paper);
+    background: #9c2a35;
+  }
+
+  .feedback-sent {
+    @apply px-3 py-2 text-sm font-semibold outline-none;
+    color: #1c3b2a;
+    background: #e3f1d0;
   }
 
   .news-card {
@@ -1657,9 +1708,15 @@ body {
     @apply mb-1 block text-sm font-semibold;
   }
 
-  .field input {
+  .field input,
+  .field textarea {
     @apply w-full bg-white px-3 py-2 text-lg;
     border: 2px solid var(--ink);
+  }
+
+  .field textarea {
+    @apply resize-y;
+    min-height: 5rem;
   }
 
   .problem {

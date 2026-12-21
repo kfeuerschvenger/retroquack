@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PHASES } from '@retroquack/shared';
+import { SqliteFeedbackStore, type FeedbackStore } from './FeedbackStore.ts';
 import { migrate } from './migrate.ts';
 import { SqliteNoteStore, type NoteStore } from './NoteStore.ts';
 import { SqliteVoteStore, type VoteStore } from './VoteStore.ts';
@@ -61,6 +62,7 @@ export interface Storage {
   readonly retros: RetroStore;
   readonly notes: NoteStore;
   readonly votes: VoteStore;
+  readonly feedback: FeedbackStore;
   /** Runs `change` as one step: when it throws, nothing that it wrote is kept. */
   transaction<T>(change: () => T): T;
   close(): void;
@@ -174,10 +176,12 @@ export class SqliteStorage implements Storage {
   readonly retros: RetroStore;
   readonly notes: NoteStore;
   readonly votes: VoteStore;
+  readonly feedback: FeedbackStore;
   private readonly db: DatabaseSync;
 
   constructor(db: DatabaseSync) {
     this.db = db;
+    this.feedback = new SqliteFeedbackStore(db);
     this.retros = new SqliteRetroStore(db);
     this.notes = new SqliteNoteStore(db);
     this.votes = new SqliteVoteStore(db);
