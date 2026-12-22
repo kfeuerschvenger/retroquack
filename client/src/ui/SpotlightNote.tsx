@@ -14,15 +14,13 @@ interface Props {
 }
 
 /** A note that the facilitator put in front of everybody, enlarged over the board. Whoever wrote it is never shown: the question is put to the whole room. */
-export function SpotlightNote({ spotlight, note, facilitating, onAsk, onClose }: Props) {
+export function SpotlightNote({ spotlight, note, facilitating, onAsk, onClose }: Readonly<Props>) {
   return (
     <section className="spotlight" aria-label={es.notes.spotlight.title}>
       <div className={`spotlight-note ${REGION_TONES[note.region].note}`}>
         <p className="sr-only">{es.notes.spotlight.description}</p>
         {note.content && <RichText className="spotlight-text" document={note.content} />}
-        <p role="status" className="spotlight-ask empty:hidden">
-          {spotlight.ask ? es.notes.spotlight.ask : ''}
-        </p>
+        <output className="spotlight-ask block empty:hidden">{spotlight.ask ? es.notes.spotlight.ask : ''}</output>
       </div>
       {facilitating && (
         <div className="spotlight-actions">

@@ -33,6 +33,14 @@ const NEIGHBOURS = [
   [-1, -1, DIAGONAL],
 ] as const;
 
+/** The state of one A* search: the cheapest known cost of each cell, how it was reached, and the cells already settled or still to visit. */
+interface Search {
+  cost: Map<number, number>;
+  previous: Map<number, number>;
+  closed: Set<number>;
+  open: Set<number>;
+}
+
 /**
  * The walkable floor. Characters are treated as a point, so every obstacle is grown by half the size of their feet.
  */
@@ -57,7 +65,7 @@ export class Floor {
   isFree(x: number, y: number): boolean {
     const { left, top, right, bottom } = this.bounds;
     // Written so that a NaN, which fails every comparison, counts as outside.
-    if (!(x >= left && x <= right && y >= top && y <= bottom)) return false;
+    if (!(x >= left && x <= right && y >= top && y <= bottom)) {return false;}
     return !this.solids.some((o) => x > o.x + SKIN && x < o.x + o.width - SKIN && y > o.y + SKIN && y < o.y + o.height - SKIN);
   }
 
@@ -70,7 +78,7 @@ export class Floor {
 
   /** The free point closest to a target, which may be inside furniture. */
   nearestFree(target: Point): Point {
-    if (this.isFree(target.x, target.y)) return target;
+    if (this.isFree(target.x, target.y)) {return target;}
     let best: Point = target;
     let shortest = Infinity;
     for (let index = 0; index < this.columns * this.rows; index += 1) {
@@ -89,44 +97,56 @@ export class Floor {
    */
   findPath(from: Point, to: Point): Point[] {
     const goal = this.nearestFree(to);
-    if (this.isClear(from, goal)) return [goal];
+    if (this.isClear(from, goal)) {return [goal];}
     const start = this.cellNear(from);
     const end = this.cellNear(goal);
-    if (start < 0 || end < 0) return [];
+    if (start < 0 || end < 0) {return [];}
 
-    const cost = new Map<number, number>([[start, 0]]);
-    const previous = new Map<number, number>();
-    const closed = new Set<number>();
-    const open = new Set<number>([start]);
-    while (open.size > 0) {
-      let current = -1;
-      let lowest = Infinity;
-      for (const index of open) {
-        const total = cost.get(index)! + this.distance(index, end);
-        if (total < lowest) {
-          lowest = total;
-          current = index;
-        }
-      }
-      if (current === end) return this.simplify(from, this.trace(previous, end), goal);
-      open.delete(current);
-      closed.add(current);
-      const column = current % this.columns;
-      const row = Math.floor(current / this.columns);
-      for (const [dx, dy, length] of NEIGHBOURS) {
-        const next = this.index(column + dx, row + dy);
-        if (next < 0 || closed.has(next) || !this.isCellFree(next)) continue;
-        // A diagonal step is allowed only when both sides are free, so nobody cuts through a corner.
-        if (dx !== 0 && dy !== 0 && !(this.isCellFree(this.index(column + dx, row)) && this.isCellFree(this.index(column, row + dy)))) continue;
-        const total = cost.get(current)! + length;
-        if (total < (cost.get(next) ?? Infinity)) {
-          cost.set(next, total);
-          previous.set(next, current);
-          open.add(next);
-        }
-      }
+    const search: Search = { cost: new Map([[start, 0]]), previous: new Map(), closed: new Set(), open: new Set([start]) };
+    while (search.open.size > 0) {
+      const current = this.cheapestOpen(search, end);
+      if (current === end) {return this.simplify(from, this.trace(search.previous, end), goal);}
+      search.open.delete(current);
+      search.closed.add(current);
+      this.expand(search, current);
     }
     return [];
+  }
+
+  /** The open cell with the lowest estimated total cost. The first one in insertion order wins a tie. */
+  private cheapestOpen({ cost, open }: Search, end: number): number {
+    let current = -1;
+    let lowest = Infinity;
+    for (const index of open) {
+      const total = (cost.get(index) ?? Infinity) + this.distance(index, end);
+      if (total < lowest) {
+        lowest = total;
+        current = index;
+      }
+    }
+    return current;
+  }
+
+  /** Opens the neighbours of a cell that can be reached more cheaply through it. */
+  private expand({ cost, previous, closed, open }: Search, current: number): void {
+    const column = current % this.columns;
+    const row = Math.floor(current / this.columns);
+    for (const [dx, dy, length] of NEIGHBOURS) {
+      const next = this.index(column + dx, row + dy);
+      if (next < 0 || closed.has(next) || !this.isCellFree(next) || !this.canStep(column, row, dx, dy)) {continue;}
+      const total = (cost.get(current) ?? Infinity) + length;
+      if (total < (cost.get(next) ?? Infinity)) {
+        cost.set(next, total);
+        previous.set(next, current);
+        open.add(next);
+      }
+    }
+  }
+
+  /** A diagonal step is allowed only when both sides are free, so nobody cuts through a corner. */
+  private canStep(column: number, row: number, dx: number, dy: number): boolean {
+    if (dx === 0 || dy === 0) {return true;}
+    return this.isCellFree(this.index(column + dx, row)) && this.isCellFree(this.index(column, row + dy));
   }
 
   /** Whether a straight walk between two points touches nothing. Every point of a clear walk is free. */
@@ -135,7 +155,9 @@ export class Floor {
   }
 
   private index(column: number, row: number): number {
-    return column < 0 || row < 0 || column >= this.columns || row >= this.rows ? -1 : row * this.columns + column;
+    const outsideColumns = column < 0 || column >= this.columns;
+    const outsideRows = row < 0 || row >= this.rows;
+    return outsideColumns || outsideRows ? -1 : row * this.columns + column;
   }
 
   private pointAt(index: number): Point {
@@ -143,7 +165,7 @@ export class Floor {
   }
 
   private isCellFree(index: number): boolean {
-    if (index < 0) return false;
+    if (index < 0) {return false;}
     const { x, y } = this.pointAt(index);
     return this.isFree(x, y);
   }
@@ -163,7 +185,7 @@ export class Floor {
     for (let dy = -2; dy <= 2; dy += 1) {
       for (let dx = -2; dx <= 2; dx += 1) {
         const index = this.index(column + dx, row + dy);
-        if (!this.isCellFree(index)) continue;
+        if (!this.isCellFree(index)) {continue;}
         const cell = this.pointAt(index);
         const distance = Math.hypot(cell.x - point.x, cell.y - point.y);
         if (distance < shortest && this.isClear(point, cell)) {
@@ -177,7 +199,7 @@ export class Floor {
 
   private trace(previous: Map<number, number>, end: number): Point[] {
     const points: Point[] = [];
-    for (let index: number | undefined = end; index !== undefined; index = previous.get(index)) points.unshift(this.pointAt(index));
+    for (let index: number | undefined = end; index !== undefined; index = previous.get(index)) {points.unshift(this.pointAt(index));}
     return points;
   }
 
@@ -214,7 +236,7 @@ function crosses(a: Point, b: Point, solid: Obstacle): boolean {
   ]) {
     const length = end - start;
     if (length === 0) {
-      if (start <= low || start >= high) return false;
+      if (start <= low || start >= high) {return false;}
       continue;
     }
     const first = (low - start) / length;

@@ -2,8 +2,9 @@ import { WALK_SPEED, type Floor, type Point } from '@retroquack/shared';
 
 /** Extra speed that absorbs clocks that do not agree. */
 const TOLERANCE = 1.15;
-/** Distance that a connection may catch up after a pause in the network. */
-const RESERVE = WALK_SPEED * 1.5;
+/** Seconds of walking that a connection may catch up after a pause in the network. */
+const RESERVE_SECONDS = 1.5;
+const RESERVE = WALK_SPEED * RESERVE_SECONDS;
 /** A step this short cannot cross any furniture, so it needs no path. */
 const SHORT_STEP = 12;
 
@@ -27,9 +28,9 @@ export class MoveGuard {
   accept(target: Point, now: number): boolean {
     this.budget = Math.min(RESERVE, this.budget + ((now - this.last) / 1000) * WALK_SPEED * TOLERANCE);
     this.last = now;
-    if (!this.floor.isFree(target.x, target.y)) return false;
+    if (!this.floor.isFree(target.x, target.y)) {return false;}
     const length = this.walkingDistance(target);
-    if (length > this.budget) return false;
+    if (length > this.budget) {return false;}
     this.budget -= length;
     this.position = target;
     return true;
@@ -38,8 +39,8 @@ export class MoveGuard {
   private walkingDistance(target: Point): number {
     const straight = Math.hypot(target.x - this.position.x, target.y - this.position.y);
     // Too far in any case. Answering now avoids a costly path search that a client could ask for again and again.
-    if (straight > this.budget) return Infinity;
-    if (straight <= SHORT_STEP || this.floor.isClear(this.position, target)) return straight;
+    if (straight > this.budget) {return Infinity;}
+    if (straight <= SHORT_STEP || this.floor.isClear(this.position, target)) {return straight;}
     let from = this.position;
     let length = 0;
     const path = this.floor.findPath(from, target);

@@ -5,6 +5,16 @@ import { createGlow, shadowTexture } from './textures.ts';
 
 /** How close a character must be to use an object. */
 const REACH = 58;
+/** The width of the shadow under an object, and the depth that keeps an arrow over everything else. */
+const SHADOW_WIDTH = 46;
+const ARROW_DEPTH = 940;
+/** How far the arrow of a pending object moves with the wave, and how far it sits from the object when it is at rest on the side of its base. */
+const ARROW_BOUNCE = 6;
+const ARROW_BASE_GAP = 6;
+/** The glow of a pending object swings between these opacities, and the glow follows its target by this share of the way each frame. */
+const PENDING_GLOW_MIN = 0.45;
+const PENDING_GLOW_SWING = 0.55;
+const GLOW_EASING = 0.2;
 
 interface Options {
   id: ObjectId;
@@ -18,6 +28,14 @@ interface Options {
   lift?: number;
   /** Which side of the object the arrow of a pending object sits on. An object at the top of the wall has no room above it. */
   arrow?: 'above' | 'below';
+}
+
+/** The opacity that the glow of an object moves towards: full while it can be used, a pulse while it is pending, none otherwise. */
+function glowTarget(highlighted: boolean, wave: number, pending: boolean): number {
+  if (highlighted) {
+    return 1;
+  }
+  return pending ? PENDING_GLOW_MIN + PENDING_GLOW_SWING * wave : 0;
 }
 
 /** An object that people use, with a window or without. It glows when it can be used, and pulses under an arrow until its first use, so that nobody has to guess. */
@@ -39,12 +57,12 @@ export class Furniture {
     this.sprites = sprites;
     this.below = arrow === 'below';
     this.spot = spot;
-    if (lift === undefined) scene.add.image(at.x, at.y - 1, shadowTexture(scene, 46)).setDepth(1);
+    if (lift === undefined) {scene.add.image(at.x, at.y - 1, shadowTexture(scene, SHADOW_WIDTH)).setDepth(1);}
     const depth = at.y + (lift ?? 0);
     this.image = scene.add.image(at.x, at.y, sprites.closed).setOrigin(0.5, 1).setDepth(depth).setInteractive({ useHandCursor: true });
     createGlow(scene, `${id}-glow`, sprites.closed, this.image.width, this.image.height);
     this.glow = scene.add.image(at.x, at.y - this.image.height / 2, `${id}-glow`, 0).setDepth(depth - 0.5).setAlpha(0);
-    this.arrow = scene.add.image(at.x, 0, 'arrow').setOrigin(0.5, this.below ? 0 : 1).setFlipY(this.below).setDepth(940);
+    this.arrow = scene.add.image(at.x, 0, 'arrow').setOrigin(0.5, this.below ? 0 : 1).setFlipY(this.below).setDepth(ARROW_DEPTH);
     this.image.on('pointerover', () => (this.hovered = true));
     this.image.on('pointerout', () => (this.hovered = false));
     this.image.on('pointerdown', (_p: unknown, _x: unknown, _y: unknown, event: Phaser.Types.Input.EventData) => {
@@ -59,7 +77,7 @@ export class Furniture {
 
   open(): void {
     this.used = true;
-    if (this.sprites.open) this.image.setTexture(this.sprites.open);
+    if (this.sprites.open) {this.image.setTexture(this.sprites.open);}
   }
 
   close(): void {
@@ -73,10 +91,9 @@ export class Furniture {
 
   /** Updates the glow. The wave goes from 0 to 1 and moves the pulse and the arrow. A pending object pulses under its arrow, and `pending` is whether it still has something to show. */
   update(highlighted: boolean, wave: number, pending: boolean): void {
-    const bounce = Math.round(wave * 6);
-    this.arrow.setVisible(pending && !highlighted).setY(this.below ? this.at.y + 6 + bounce : this.at.y - this.image.height - 8 - bounce);
-    const target = highlighted ? 1 : pending ? 0.45 + 0.55 * wave : 0;
-    this.glow.setAlpha(Phaser.Math.Linear(this.glow.alpha, target, 0.2));
+    const bounce = Math.round(wave * ARROW_BOUNCE);
+    this.arrow.setVisible(pending && !highlighted).setY(this.below ? this.at.y + ARROW_BASE_GAP + bounce : this.at.y - this.image.height - 8 - bounce);
+    this.glow.setAlpha(Phaser.Math.Linear(this.glow.alpha, glowTarget(highlighted, wave, pending), GLOW_EASING));
   }
 
   /** Its rectangle in CSS pixels, which is where its window comes from. */

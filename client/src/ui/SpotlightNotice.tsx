@@ -9,14 +9,12 @@ interface Props {
 }
 
 /** Tells somebody who has the board closed that a note is on show there, and takes them to it. It never says whose the note is. */
-export function SpotlightNotice({ active, boardOpen, onOpen }: Props) {
+export function SpotlightNotice({ active, boardOpen, onOpen }: Readonly<Props>) {
   const visible = active && !boardOpen;
   return (
     <>
       {/* Always in the page, so that the sentence is announced when it appears. It is only said while the notice is on screen, which is when the board is closed. */}
-      <p role="status" className="sr-only">
-        {visible ? es.notes.spotlight.notice : ''}
-      </p>
+      <output className="sr-only">{visible ? es.notes.spotlight.notice : ''}</output>
       {visible && (
         <div className="spotlight-notice">
           <p aria-hidden>{es.notes.spotlight.notice}</p>

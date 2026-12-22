@@ -37,6 +37,12 @@ function withReason<A extends { ok: boolean }>(answer: A): A {
 /** How often the clock of the server is measured again. */
 const CLOCK_INTERVAL_MS = 60_000;
 
+/** How much slower than the best measure so far a round trip may be, on top of doubling, before its measure is ignored. */
+const ROUND_TRIP_SLACK_MS = 20;
+
+/** The messages of the room that answer a request of the facilitator, a vote or the suggestion box. */
+type AnswerType = 'facilitatorAnswer' | 'retroAnswer' | 'voteAnswer' | 'feedbackAnswer';
+
 /** The place of this browser in the shared office. */
 export class OfficeSession {
   readonly id: string;
@@ -66,10 +72,10 @@ export class OfficeSession {
     // The library reconnects only after a few seconds of good connection, which would expel someone who loses the network right after entering.
     room.reconnection.minUptime = 0;
     // Messages can arrive while the office is still loading, and they mean nothing until it is there.
-    for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'feedbackAnswer', 'feedbackList'] satisfies (keyof ServerMessages)[]) room.onMessage(type, () => {});
+    for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'feedbackAnswer', 'feedbackList'] satisfies (keyof ServerMessages)[]) {room.onMessage(type, () => {});}
     room.onMessage('voteAnswer', (answer: ServerMessages['voteAnswer']) => {
       // An answer that counted, and one that was refused because this connection had already answered, both mean that the vote has this person's answer.
-      if (answer.id !== undefined && (answer.ok || answer.reason === 'already')) this.markVoted(answer.id);
+      if (answer.id !== undefined && (answer.ok || answer.reason === 'already')) {this.markVoted(answer.id);}
     });
     room.onMessage('clock', ({ now }: ServerMessages['clock']) => this.measureClock(now));
     room.onMessage('notes', (update: ServerMessages['notes']) => this.notes.applyNotes(update));
@@ -80,7 +86,9 @@ export class OfficeSession {
     room.onMessage('archivedBoard', (answer: ServerMessages['archivedBoard']) => this.archive.applyBoard(answer));
     room.onMessage('marks', (update: MarksUpdate) => {
       this.marks = update;
-      this.markListeners.forEach((listener) => listener());
+      for (const listener of this.markListeners) {
+        listener();
+      }
     });
     this.askForClock();
     const clock = setInterval(() => this.askForClock(), CLOCK_INTERVAL_MS);
@@ -108,7 +116,7 @@ export class OfficeSession {
   private measureClock(serverTime: number): void {
     const received = Date.now();
     const roundTrip = received - this.clockSentAt;
-    if (roundTrip > this.bestRoundTrip * 2 + 20) return;
+    if (roundTrip > this.bestRoundTrip * 2 + ROUND_TRIP_SLACK_MS) {return;}
     this.bestRoundTrip = Math.min(this.bestRoundTrip, roundTrip);
     this.clockOffset = serverTime - (this.clockSentAt + roundTrip / 2);
   }
@@ -211,8 +219,8 @@ export class OfficeSession {
   }
 
   /** The facilitator opens a vote, ends the one that runs, or takes its results off the screen. */
-  startVote(request: VoteStart): Promise<RetroAnswer> {
-    return this.retro('vote', 'startVote', request);
+  startVote(vote: VoteStart): Promise<RetroAnswer> {
+    return this.retro('vote', 'startVote', vote);
   }
 
   endVote(): Promise<RetroAnswer> {
@@ -229,8 +237,8 @@ export class OfficeSession {
   }
 
   /** Sends an opinion to the suggestion box, where everybody in the office and the developer read it. Without an answer in time, the answer is that the server is not available. */
-  sendFeedback(request: FeedbackRequest): Promise<FeedbackAnswer> {
-    return this.answer<FeedbackAnswer, 'sendFeedback'>('feedbackAnswer', 'send', 'sendFeedback', request).then(withReason);
+  sendFeedback(feedback: FeedbackRequest): Promise<FeedbackAnswer> {
+    return this.answer<FeedbackAnswer, 'sendFeedback'>('feedbackAnswer', 'send', 'sendFeedback', feedback).then(withReason);
   }
 
   /** Asks for one page of the opinions of the office, the newest first: the first page for `null`, or the ones older than the opinion with that id. Without an answer in time, the answer is that the server is not available. */
@@ -252,10 +260,12 @@ export class OfficeSession {
   };
 
   private markVoted(id: string): void {
-    if (this.votedIn === id) return;
+    if (this.votedIn === id) {return;}
     this.votedIn = id;
     rememberVoted(id);
-    this.votedListeners.forEach((listener) => listener());
+    for (const listener of this.votedListeners) {
+      listener();
+    }
   }
 
   /** Tells the room whether this person is done with their private writing. */
@@ -273,7 +283,7 @@ export class OfficeSession {
 
   /** Sends a message and waits for the answer to its action. Without one in time, the answer is that the server is not available. */
   private answer<A extends { action: string; ok: boolean }, K extends ClientMessageType>(
-    type: 'facilitatorAnswer' | 'retroAnswer' | 'voteAnswer' | 'feedbackAnswer',
+    type: AnswerType,
     action: A['action'],
     message: K,
     payload: Payload<K>,
@@ -287,7 +297,9 @@ export class OfficeSession {
 
   private change(next: Partial<Connection>): void {
     this.connection = { ...this.connection, ...next };
-    this.listeners.forEach((listener) => listener());
+    for (const listener of this.listeners) {
+      listener();
+    }
   }
 }
 
@@ -308,7 +320,7 @@ export async function enterOffice(key: string, character: Character): Promise<Of
 
 async function firstState(room: OfficeRoom): Promise<OfficeSession> {
   const session = new OfficeSession(room);
-  if (room.state.people?.has(room.sessionId)) return session;
+  if (room.state.people?.has(room.sessionId)) {return session;}
   return new Promise((resolve, reject) => {
     room.onStateChange.once(() => resolve(session));
     room.onLeave(() => reject(new Error('The room closed before its first state')));
@@ -326,13 +338,15 @@ async function inTime<T>(work: Promise<T>): Promise<T> {
 }
 
 /** Codes of the library for a room that takes nobody else. */
-const NO_ROOM_CODES = [521, 522];
+const ROOM_UNAVAILABLE_CODE = 521;
+const ROOM_REFUSED_CODE = 522;
+const NO_ROOM_CODES: ReadonlySet<number> = new Set([ROOM_UNAVAILABLE_CODE, ROOM_REFUSED_CODE]);
 
 export function problemOf(error: unknown): Problem {
   const code = (error as { code?: unknown } | null)?.code;
-  if (code === REFUSAL.wrongKey) return 'wrongKey';
-  if (code === REFUSAL.tooManyAttempts) return 'tooManyAttempts';
-  if (code === REFUSAL.invalid) return 'invalid';
-  if (NO_ROOM_CODES.includes(code as number)) return 'full';
+  if (code === REFUSAL.wrongKey) {return 'wrongKey';}
+  if (code === REFUSAL.tooManyAttempts) {return 'tooManyAttempts';}
+  if (code === REFUSAL.invalid) {return 'invalid';}
+  if (NO_ROOM_CODES.has(code as number)) {return 'full';}
   return 'unreachable';
 }

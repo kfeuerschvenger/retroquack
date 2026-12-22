@@ -12,7 +12,7 @@ import { TextAlign } from '@tiptap/extension-text-align';
 import { Underline } from '@tiptap/extension-underline';
 import { UndoRedo } from '@tiptap/extensions';
 import { Plugin } from '@tiptap/pm/state';
-import { EditorContent, Extension, useEditor, useEditorState, type Editor } from '@tiptap/react';
+import { EditorContent, Extension, useEditor, useEditorState, type ChainedCommands, type Editor } from '@tiptap/react';
 import { useEffect, useId, type ReactNode } from 'react';
 import { es } from './es.ts';
 
@@ -36,14 +36,14 @@ interface Props {
 }
 
 /** Refuses any change that would leave the plain text of the document longer than `max`, unless the change makes it no longer. The plain text is counted as the server counts it. */
-const LimitText = (max: number) =>
+const limitText = (max: number) =>
   Extension.create({
     name: 'limitText',
     addProseMirrorPlugins() {
       return [
         new Plugin({
           filterTransaction: (transaction, state) => {
-            if (!transaction.docChanged) return true;
+            if (!transaction.docChanged) {return true;}
             const next = documentText(transaction.doc.toJSON()).length;
             return next <= max || next <= documentText(state.doc.toJSON()).length;
           },
@@ -58,23 +58,48 @@ const ALIGN = TextAlign.configure({ types: ['heading', 'paragraph'], alignments:
 /** A list item holds one paragraph and nothing else, so lists never nest and a note stays small. */
 const FlatListItem = ListItem.extend({ content: 'paragraph' });
 
+/** The sizes of a title, by the level of the heading that draws them. A paragraph is the normal size. */
+const HEADING = { large: 1, medium: 2, small: 3 } as const;
+
 function extensionsOf(kind: RichKind, max: number) {
-  const limit = LimitText(max);
-  if (kind === 'note') return [...BASE, BulletList, OrderedList, FlatListItem, limit];
-  if (kind === 'title') return [...BASE, Heading.configure({ levels: [1, 2, 3] }), ALIGN, limit];
+  const limit = limitText(max);
+  if (kind === 'note') {return [...BASE, BulletList, OrderedList, FlatListItem, limit];}
+  if (kind === 'title') {return [...BASE, Heading.configure({ levels: [HEADING.large, HEADING.medium, HEADING.small] }), ALIGN, limit];}
   return [...BASE, ALIGN, limit];
 }
 
+/** What a toolbar button does to the editor, as a step of the chain that already holds the focus. */
+type Command = (chain: ChainedCommands) => ChainedCommands;
+
+/** The commands of the toolbar. They are values of the module, so a button takes one as a prop without a function of its own for each render. */
+const COMMANDS = {
+  bold: (chain) => chain.toggleBold(),
+  italic: (chain) => chain.toggleItalic(),
+  underline: (chain) => chain.toggleUnderline(),
+  strike: (chain) => chain.toggleStrike(),
+  lineBreak: (chain) => chain.setHardBreak(),
+  bulletList: (chain) => chain.toggleBulletList(),
+  orderedList: (chain) => chain.toggleOrderedList(),
+  small: (chain) => chain.setHeading({ level: HEADING.small }),
+  normal: (chain) => chain.setParagraph(),
+  medium: (chain) => chain.setHeading({ level: HEADING.medium }),
+  large: (chain) => chain.setHeading({ level: HEADING.large }),
+  alignLeft: (chain) => chain.setTextAlign('left'),
+  alignCenter: (chain) => chain.setTextAlign('center'),
+  alignRight: (chain) => chain.setTextAlign('right'),
+} satisfies Record<string, Command>;
+
 interface ToggleProps {
+  editor: Editor;
   name: string;
-  keys?: string | undefined;
+  keys?: string;
   active: boolean;
-  onPress: () => void;
+  command: Command;
   children: ReactNode;
   className?: string;
 }
 
-function Toggle({ name, keys, active, onPress, children, className }: ToggleProps) {
+function Toggle({ editor, name, keys, active, command, children, className }: Readonly<ToggleProps>) {
   const title = keys ? `${name} (${keys})` : name;
   return (
     <button
@@ -85,14 +110,14 @@ function Toggle({ name, keys, active, onPress, children, className }: ToggleProp
       aria-pressed={active}
       // The editor keeps the selection: a click on a button must not take the focus from it.
       onMouseDown={(event) => event.preventDefault()}
-      onClick={onPress}
+      onClick={() => command(editor.chain().focus()).run()}
     >
       {children}
     </button>
   );
 }
 
-function Toolbar({ editor, kind }: { editor: Editor; kind: RichKind }) {
+function Toolbar({ editor, kind }: Readonly<{ editor: Editor; kind: RichKind }>) {
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -102,72 +127,71 @@ function Toolbar({ editor, kind }: { editor: Editor; kind: RichKind }) {
       strike: current.isActive('strike'),
       bulletList: current.isActive('bulletList'),
       orderedList: current.isActive('orderedList'),
-      level: ([1, 2, 3] as const).find((level) => current.isActive('heading', { level })) ?? 0,
+      level: Object.values(HEADING).find((level) => current.isActive('heading', { level })) ?? 0,
       left: current.isActive({ textAlign: 'left' }) || !(current.isActive({ textAlign: 'center' }) || current.isActive({ textAlign: 'right' })),
       center: current.isActive({ textAlign: 'center' }),
       right: current.isActive({ textAlign: 'right' }),
     }),
   });
   const { rich } = es;
-  const run = () => editor.chain().focus();
 
   return (
     <div role="toolbar" aria-label={rich.toolbar} className="rich-toolbar">
-      <div role="group" className="rich-group">
-        <Toggle name={rich.bold.name} keys={rich.bold.keys} active={state.bold} onPress={() => run().toggleBold().run()} className="font-bold">
+      <fieldset className="rich-group min-w-0">
+        <Toggle editor={editor} name={rich.bold.name} keys={rich.bold.keys} active={state.bold} command={COMMANDS.bold} className="font-bold">
           {rich.bold.short}
         </Toggle>
-        <Toggle name={rich.italic.name} keys={rich.italic.keys} active={state.italic} onPress={() => run().toggleItalic().run()} className="italic">
+        <Toggle editor={editor} name={rich.italic.name} keys={rich.italic.keys} active={state.italic} command={COMMANDS.italic} className="italic">
           {rich.italic.short}
         </Toggle>
-        <Toggle name={rich.underline.name} keys={rich.underline.keys} active={state.underline} onPress={() => run().toggleUnderline().run()} className="underline">
+        <Toggle editor={editor} name={rich.underline.name} keys={rich.underline.keys} active={state.underline} command={COMMANDS.underline} className="underline">
           {rich.underline.short}
         </Toggle>
-        <Toggle name={rich.strike.name} keys={rich.strike.keys} active={state.strike} onPress={() => run().toggleStrike().run()} className="line-through">
+        <Toggle editor={editor} name={rich.strike.name} keys={rich.strike.keys} active={state.strike} command={COMMANDS.strike} className="line-through">
           {rich.strike.short}
         </Toggle>
-        <Toggle name={rich.lineBreak.name} keys={rich.lineBreak.keys} active={false} onPress={() => run().setHardBreak().run()}>
+        <Toggle editor={editor} name={rich.lineBreak.name} keys={rich.lineBreak.keys} active={false} command={COMMANDS.lineBreak}>
           {rich.lineBreak.short}
         </Toggle>
-      </div>
+      </fieldset>
       {kind === 'note' && (
-        <div role="group" className="rich-group">
-          <Toggle name={rich.bulletList.name} keys={rich.bulletList.keys} active={state.bulletList} onPress={() => run().toggleBulletList().run()}>
+        <fieldset className="rich-group min-w-0">
+          <Toggle editor={editor} name={rich.bulletList.name} keys={rich.bulletList.keys} active={state.bulletList} command={COMMANDS.bulletList}>
             {rich.bulletList.short}
           </Toggle>
-          <Toggle name={rich.orderedList.name} keys={rich.orderedList.keys} active={state.orderedList} onPress={() => run().toggleOrderedList().run()}>
+          <Toggle editor={editor} name={rich.orderedList.name} keys={rich.orderedList.keys} active={state.orderedList} command={COMMANDS.orderedList}>
             {rich.orderedList.short}
           </Toggle>
-        </div>
+        </fieldset>
       )}
       {kind === 'title' && (
-        <div role="group" aria-label={rich.sizes.label} className="rich-group">
-          <Toggle name={rich.sizes.small.name} active={state.level === 3} onPress={() => run().setHeading({ level: 3 }).run()}>
+        <fieldset aria-label={rich.sizes.label} className="rich-group min-w-0">
+          <Toggle editor={editor} name={rich.sizes.small.name} active={state.level === HEADING.small} command={COMMANDS.small}>
             {rich.sizes.small.short}
           </Toggle>
-          <Toggle name={rich.sizes.normal.name} active={state.level === 0} onPress={() => run().setParagraph().run()}>
+          <Toggle editor={editor} name={rich.sizes.normal.name} active={state.level === 0} command={COMMANDS.normal}>
             {rich.sizes.normal.short}
           </Toggle>
-          <Toggle name={rich.sizes.medium.name} active={state.level === 2} onPress={() => run().setHeading({ level: 2 }).run()}>
+          <Toggle editor={editor} name={rich.sizes.medium.name} active={state.level === HEADING.medium} command={COMMANDS.medium}>
             {rich.sizes.medium.short}
           </Toggle>
-          <Toggle name={rich.sizes.large.name} active={state.level === 1} onPress={() => run().setHeading({ level: 1 }).run()}>
+          <Toggle editor={editor} name={rich.sizes.large.name} active={state.level === HEADING.large} command={COMMANDS.large}>
             {rich.sizes.large.short}
           </Toggle>
-        </div>
+        </fieldset>
       )}
       {kind !== 'note' && (
-        <div role="group" aria-label={rich.align.label} className="rich-group">
-          <Toggle name={rich.align.left.name} keys={rich.align.left.keys} active={state.left} onPress={() => run().setTextAlign('left').run()}>
+        <fieldset aria-label={rich.align.label} className="rich-group min-w-0">
+          <Toggle editor={editor} name={rich.align.left.name} keys={rich.align.left.keys} active={state.left} command={COMMANDS.alignLeft}>
             {rich.align.left.short}
           </Toggle>
-          <Toggle name={rich.align.center.name} keys={rich.align.center.keys} active={state.center} onPress={() => run().setTextAlign('center').run()}>
+          <Toggle editor={editor} name={rich.align.center.name} keys={rich.align.center.keys} active={state.center} command={COMMANDS.alignCenter}>
             {rich.align.center.short}
           </Toggle>
-          <Toggle name={rich.align.right.name} keys={rich.align.right.keys} active={state.right} onPress={() => run().setTextAlign('right').run()}>
+          <Toggle editor={editor} name={rich.align.right.name} keys={rich.align.right.keys} active={state.right} command={COMMANDS.alignRight}>
             {rich.align.right.short}
           </Toggle>
-        </div>
+        </fieldset>
       )}
     </div>
   );
@@ -176,7 +200,7 @@ function Toolbar({ editor, kind }: { editor: Editor; kind: RichKind }) {
 /**
  * The editor of a note, a title or a subtitle: Tiptap with only the extensions that the kind allows, a toolbar of named toggle buttons, and Markdown shortcuts while typing. The server decides what a document may hold. The editor cannot make a node that is not on its list, because its schema is built from the same list.
  */
-export default function RichEditor({ kind, label, initial, max, autoFocus = false, onChange, onReady, counter = false }: Props) {
+export default function RichEditor({ kind, label, initial, max, autoFocus = false, onChange, onReady, counter = false }: Readonly<Props>) {
   const labelId = useId();
   const editor = useEditor({
     extensions: extensionsOf(kind, max),
@@ -188,7 +212,7 @@ export default function RichEditor({ kind, label, initial, max, autoFocus = fals
     onUpdate: ({ editor: current }) => onChange(current.getJSON() as RichDocument),
   });
   useEffect(() => {
-    if (editor) onReady?.(editor);
+    if (editor) {onReady?.(editor);}
   }, [editor, onReady]);
 
   const length = useEditorState({ editor, selector: ({ editor: current }) => (current ? documentText(current.getJSON()).length : 0) });

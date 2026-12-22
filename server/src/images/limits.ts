@@ -1,3 +1,7 @@
+const MIB = 1024 * 1024;
+const MAX_INPUT_MIB = 12;
+const MAX_OUTPUT_MIB = 5;
+
 /**
  * Every limit of the image pipeline in one place. It has no imports, because the conversion worker loads it too, and a worker should load nothing it does not need.
  *
@@ -5,7 +9,7 @@
  */
 export const LIMITS = {
   /** An original is refused above this size, counted while it streams in. It is the same number as `IMAGE_MAX_BYTES` of the shared package, which the client checks before it sends. */
-  maxInputBytes: 12 * 1024 * 1024,
+  maxInputBytes: MAX_INPUT_MIB * MIB,
   /** The longest side of what is stored. */
   maxSide: 1200,
   /** A still image is refused above this many pixels, before it is decoded (a 6000 by 4000 photo is 24 million). */
@@ -14,7 +18,7 @@ export const LIMITS = {
   maxAnimatedPixels: 40_000_000,
   maxFrames: 300,
   /** The largest file that is stored. A conversion that ends above it is tried again with less quality, and refused if it is still above. */
-  maxOutputBytes: 5 * 1024 * 1024,
+  maxOutputBytes: MAX_OUTPUT_MIB * MIB,
   /** One conversion may take this long. Past it the worker is stopped and its job is refused. */
   conversionTimeoutMs: 35_000,
   /** The longest that a request waits for its answer, queue included. The proxy gives up at 60 seconds, so the server answers before it does. */

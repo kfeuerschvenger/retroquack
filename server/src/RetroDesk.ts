@@ -41,25 +41,25 @@ export class RetroDesk {
       this.held = null;
     }
     client.send('retroAnswer', code === undefined ? { action, ok: true } : { action, ok: false, code });
-    held.forEach((change) => this.settle(change));
+    for (const change of held) {this.settle(change);}
   }
 
   /** Closes the retro. A vote that is still running ends first and is stored with the retro, because once the retro is closed it takes no more votes. */
   close(): number | undefined {
-    if (this.director.closable) this.votes.end();
+    if (this.director.closable) {this.votes.end();}
     return this.director.close();
   }
 
   /** The director says that the retro or its phase changed. Inside a request of the facilitator it waits for the answer to leave first, and anywhere else it is settled at once. */
   phaseChanged(change: PhaseChange): void {
-    if (this.held) this.held.push(change);
-    else this.settle(change);
+    if (this.held) {this.held.push(change);}
+    else {this.settle(change);}
   }
 
   /** What each person may read depends on the retro and its phase, so a change of either tells everybody again. */
   private settle({ reason }: PhaseChange): void {
     this.votes.settle();
     this.notes.reset();
-    if (reason === 'closed') this.deps.afterClose?.();
+    if (reason === 'closed') {this.deps.afterClose?.();}
   }
 }

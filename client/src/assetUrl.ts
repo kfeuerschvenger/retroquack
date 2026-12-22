@@ -6,5 +6,6 @@ declare const __ASSET_VERSIONS__: Record<string, string>;
  */
 export function assetUrl(path: string): string {
   const version = __ASSET_VERSIONS__[path.slice(0, path.indexOf('/'))];
-  return `/assets/${path}${version ? `?v=${version}` : ''}`;
+  const query = version ? `?v=${version}` : '';
+  return `/assets/${path}${query}`;
 }

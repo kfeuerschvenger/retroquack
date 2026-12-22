@@ -2,6 +2,9 @@ import { motion, useReducedMotion } from 'motion/react';
 import type { HintId } from '../net/seenHints.ts';
 import { es } from './es.ts';
 
+/** How far, in pixels, a hint rises into place as it enters and sinks as it leaves. */
+const HINT_RISE = 12;
+
 interface Props {
   id: HintId;
   /** The hint of the office floats above the emotes, and the one of the board sits at the bottom of the board. */
@@ -11,8 +14,8 @@ interface Props {
 }
 
 /** One onboarding hint on a sticky note, with the two ways to get rid of it for good. */
-export function HintCard({ id, placement, onSkip, onSkipAll }: Props) {
-  const rise = useReducedMotion() ? 0 : 12;
+export function HintCard({ id, placement, onSkip, onSkipAll }: Readonly<Props>) {
+  const rise = useReducedMotion() ? 0 : HINT_RISE;
   return (
     <motion.div
       role="note"

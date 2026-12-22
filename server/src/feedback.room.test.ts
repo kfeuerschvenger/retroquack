@@ -40,7 +40,7 @@ afterEach(async () => {
   const leaving = open.splice(0);
   const roomId = leaving[0]?.roomId;
   await Promise.all(leaving.map((room) => room.leave()));
-  if (roomId) await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));
+  if (roomId) {await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));}
   deps.feedbackLimiter = new FeedbackLimiter();
   deps.storage = storage;
 });
@@ -65,7 +65,7 @@ function send(room: Office, payload: object): Promise<FeedbackAnswer> {
 function ask(room: Office, before: number | null): Promise<FeedbackPage> {
   return new Promise((resolve) => {
     const stop = room.onMessage('feedbackList', (page: FeedbackPage) => {
-      if (page.before !== before) return;
+      if (page.before !== before) {return;}
       stop();
       resolve(page);
     });
@@ -85,20 +85,20 @@ function rows(): Record<string, unknown>[] {
 
 describe('the list of opinions', () => {
   it('pages from the newest, 20 at a time, to anybody in the office and with nothing but the five fields', async () => {
-    for (let n = 1; n <= 25; n += 1) storage.feedback.add({ text: `Opinión ${n}`, name: n % 2 ? 'Ana' : null, version: '0.13.0' });
+    for (let n = 1; n <= 25; n += 1) {storage.feedback.add({ text: `Opinión ${n}`, name: n % 2 ? 'Ana' : null, version: '0.13.0' });}
     const reader = await enter('Luis');
     const first = await ask(reader, null);
-    if (!first.ok) throw new Error('The first page was refused');
+    if (!first.ok) {throw new Error('The first page was refused');}
     expect(first.opinions).toHaveLength(FEEDBACK_PAGE);
     expect(first.more).toBe(true);
     const ids = first.opinions.map((opinion) => opinion.id);
     expect(ids).toEqual([...ids].sort((a, b) => b - a));
     expect(first.opinions[0]!.text).toMatch(/^Opinión /);
-    for (const opinion of first.opinions) expect(Object.keys(opinion).sort()).toEqual(['createdAt', 'id', 'name', 'text', 'version']);
+    for (const opinion of first.opinions) {expect(Object.keys(opinion).sort()).toEqual(['createdAt', 'id', 'name', 'text', 'version']);}
 
     await new Promise((resolve) => setTimeout(resolve, 350));
     const second = await ask(reader, ids.at(-1)!);
-    if (!second.ok) throw new Error('The second page was refused');
+    if (!second.ok) {throw new Error('The second page was refused');}
     expect(second.opinions.every((opinion) => opinion.id < ids.at(-1)!)).toBe(true);
     expect(new Set([...ids, ...second.opinions.map((opinion) => opinion.id)]).size).toBe(ids.length + second.opinions.length);
     // The second page holds the rest of what the table had before this file's other tests added theirs, and it ends the list.

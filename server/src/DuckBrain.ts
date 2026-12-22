@@ -2,6 +2,13 @@ import { FLOOR_BOUNDS, type DuckEvent, type Floor, type Point } from '@retroquac
 
 const STROLL_SPEED = 62;
 const DASH_SPEED = 170;
+/** How far a dash and a stroll go, from the nearest to the furthest. */
+const DASH_REACH = { nearest: 140, furthest: 320 };
+const STROLL_REACH = { nearest: 50, furthest: 170 };
+/** The mood is a roll between 0 and 1: below the first limit the duck dashes, below the second it strolls, below the third it quacks, and above it spins. */
+const MOOD_LIMITS = { dash: 0.35, stroll: 0.75, quack: 0.88 };
+/** The pause at the end of a walk: a fixed part and a random part. */
+const PAUSE_AFTER_WALK = { base: 0.15, spread: 0.9 };
 const QUACK_SECONDS = 0.9;
 const SPIN_SECONDS = 1;
 /** Time frozen in surprise after a poke, before it runs away. */
@@ -26,13 +33,13 @@ export class DuckBrain {
   }
 
   update(seconds: number): void {
-    if (this.path.length > 0) this.walk(this.speed * seconds);
-    else if ((this.rest -= seconds) <= 0) this.decide();
+    if (this.path.length > 0) {this.walk(this.speed * seconds);}
+    else if ((this.rest -= seconds) <= 0) {this.decide();}
   }
 
   /** Scares the duck. A duck that is already scared does not react again, so a burst of clicks gives one quack. */
   poke(): void {
-    if (this.startled) return;
+    if (this.startled) {return;}
     this.startled = true;
     this.path = [];
     this.rest = STARTLED_SECONDS;
@@ -41,10 +48,10 @@ export class DuckBrain {
 
   private decide(): void {
     const mood = this.random();
-    if (this.startled || mood < 0.35) this.go(DASH_SPEED, 140, 320);
-    else if (mood < 0.75) this.go(STROLL_SPEED, 50, 170);
-    else if (mood < 0.88) this.perform('quack', QUACK_SECONDS);
-    else this.perform('spin', SPIN_SECONDS);
+    if (this.startled || mood < MOOD_LIMITS.dash) {this.go(DASH_SPEED, DASH_REACH.nearest, DASH_REACH.furthest);}
+    else if (mood < MOOD_LIMITS.stroll) {this.go(STROLL_SPEED, STROLL_REACH.nearest, STROLL_REACH.furthest);}
+    else if (mood < MOOD_LIMITS.quack) {this.perform('quack', QUACK_SECONDS);}
+    else {this.perform('spin', SPIN_SECONDS);}
     this.startled = false;
   }
 
@@ -76,6 +83,6 @@ export class DuckBrain {
     }
     this.position = target;
     this.path.shift();
-    if (this.path.length === 0) this.rest = 0.15 + this.random() * 0.9;
+    if (this.path.length === 0) {this.rest = PAUSE_AFTER_WALK.base + this.random() * PAUSE_AFTER_WALK.spread;}
   }
 }

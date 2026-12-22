@@ -60,7 +60,7 @@ describe('painting a character for the office', () => {
     expect(fetched).toHaveLength(files.size);
     expect(fetched.every((address) => /\/assets\/lpc\/.+\?v=/.test(address))).toBe(true);
     expect(bitmaps).toHaveLength(layers.length);
-    for (const bitmap of bitmaps) expect(bitmap.close).toHaveBeenCalledOnce();
+    for (const bitmap of bitmaps) {expect(bitmap.close).toHaveBeenCalledOnce();}
     // The scratch canvas asks for its context first, and the canvas of the result second.
     const [scratch, result] = contexts;
     expect(result.drawImage).toHaveBeenCalledTimes(layers.length);

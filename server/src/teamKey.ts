@@ -3,11 +3,13 @@ import { promisify } from 'node:util';
 
 const derive = promisify<string, Buffer, number, Buffer>(scrypt);
 const LENGTH = 32;
+const SALT_BYTES = 16;
 
 /** Turns a key into the text that goes into TEAM_KEY_HASH. */
 export async function hashKey(key: string): Promise<string> {
-  const salt = randomBytes(16);
-  return `${salt.toString('hex')}:${(await derive(key, salt, LENGTH)).toString('hex')}`;
+  const salt = randomBytes(SALT_BYTES);
+  const hash = await derive(key, salt, LENGTH);
+  return `${salt.toString('hex')}:${hash.toString('hex')}`;
 }
 
 /** Compares a key with its hash, in a time that does not depend on how much of it is right. */

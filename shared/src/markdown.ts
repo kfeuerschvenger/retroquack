@@ -35,23 +35,26 @@ const WRAPS: readonly (readonly [TextMark, string, string])[] = [
   ['underline', '<u>', '</u>'],
 ];
 
+/** The longest text of a note that a vote quotes. */
+const SUMMARY_MAX = 80;
+
 /** Characters that mean something to Markdown wherever they stand. Each one is written after a backslash, which every CommonMark reader takes for the character itself. */
 const SPECIAL = /[\\`*_[\]<>~|&]/g;
 
 /** Text that reads as itself in a Markdown line, with no formatting, link, tag, table or entity coming out of it. */
 export function escapeMarkdown(text: string): string {
-  return text.replace(SPECIAL, '\\$&');
+  return text.replace(SPECIAL, String.raw`\$&`);
 }
 
 /** What a line must not start with to stay a paragraph: a heading, a list marker, an underline of a heading. */
 function guardLineStart(line: string): string {
   return line
-    .replace(/^(#{1,6})(?=\s|$)/, '\\$1')
-    .replace(/^([-+])(?=\s|$)/, '\\$1')
+    .replace(/^(#{1,6})(?=\s|$)/, String.raw`\$1`)
+    .replace(/^([-+])(?=\s|$)/, String.raw`\$1`)
     // A line of only dashes is a rule, or the underline that turns the line above it into a heading.
-    .replace(/^(-)(?=-+\s*$)/, '\\$1')
-    .replace(/^(\d{1,9})([.)])(?=\s|$)/, '$1\\$2')
-    .replace(/^(=+)\s*$/, '\\$1');
+    .replace(/^(-)(?=-+\s*$)/, String.raw`\$1`)
+    .replace(/^(\d{1,9})([.)])(?=\s|$)/, String.raw`$1\$2`)
+    .replace(/^(=+)\s*$/, String.raw`\$1`);
 }
 
 interface Run {
@@ -61,25 +64,33 @@ interface Run {
 
 function wrap(run: Run): string {
   const text = escapeMarkdown(run.text);
-  if (run.marks.length === 0) return text;
+  if (run.marks.length === 0) {return text;}
   // A mark has to touch the text that it holds: "** bold**" is not bold, so the spaces stay outside it.
-  const [, lead = '', core = '', tail = ''] = /^(\s*)(.*?)(\s*)$/s.exec(text) ?? [];
-  if (core === '') return text;
+  const core = text.trim();
+  if (core === '') {return text;}
+  const lead = text.slice(0, text.length - text.trimStart().length);
+  const tail = text.slice(text.trimEnd().length);
   const marked = WRAPS.filter(([mark]) => run.marks.includes(mark));
   return `${lead}${marked.map(([, open]) => open).join('')}${core}${[...marked].reverse().map(([, , close]) => close).join('')}${tail}`;
 }
 
+/** Adds text to the end of a line, joining it to the last run when both carry the same marks. */
+function addText(line: Run[], text: string, marks: readonly TextMark[]): void {
+  const last = line.at(-1);
+  if (last?.marks.length === marks.length && marks.every((mark) => last.marks.includes(mark))) {last.text += text;}
+  else {line.push({ text, marks });}
+}
+
 /** The lines of a block of inline nodes. A hard break ends a line, and a line never starts with something that Markdown would take for structure. */
 function inlineLines(nodes: readonly RichNode[] | undefined): string[] {
-  const lines: Run[][] = [[]];
+  let current: Run[] = [];
+  const lines: Run[][] = [current];
   for (const node of nodes ?? []) {
-    if (node.type === 'hardBreak') lines.push([]);
-    else if (node.type === 'text' && node.text) {
-      const marks = (node.marks ?? []).map(({ type }) => type);
-      const line = lines[lines.length - 1]!;
-      const last = line[line.length - 1];
-      if (last && last.marks.length === marks.length && marks.every((mark) => last.marks.includes(mark))) last.text += node.text;
-      else line.push({ text: node.text, marks });
+    if (node.type === 'hardBreak') {
+      current = [];
+      lines.push(current);
+    } else if (node.type === 'text' && node.text) {
+      addText(current, node.text, (node.marks ?? []).map(({ type }) => type));
     }
   }
   return lines.map((line) => guardLineStart(line.map(wrap).join('').trim()));
@@ -101,7 +112,7 @@ function altOf(node: RichNode, fallback: string): string {
 
 /** An address that cannot end the link early: spaces and parentheses are written as the escapes that a URL has. */
 function safeAddress(address: string): string {
-  return encodeURI(address).replace(/\(/g, '%28').replace(/\)/g, '%29');
+  return encodeURI(address).replaceAll('(', '%28').replaceAll(')', '%29');
 }
 
 /** The lines of one block of a note, where a list item holds blocks of its own. */
@@ -113,21 +124,35 @@ function blockLines(node: RichNode, options: MarkdownOptions, labels: MarkdownLa
       const lines = inlineLines(node.content).filter((line) => line !== '');
       return lines.map((line, index) => (index < lines.length - 1 ? `${line}\\` : line));
     }
-    case 'image': {
-      const hash = node.attrs?.hash;
-      return typeof hash === 'string' ? [`![${escapeMarkdown(altOf(node, labels.image))}](${safeAddress(`${options.imageBase ?? ''}${imagePath(hash)}`)})`] : [];
-    }
+    case 'image':
+      return imageLines(node, options, labels);
     case 'bulletList':
-    case 'orderedList': {
-      const first = node.type === 'orderedList' && typeof node.attrs?.start === 'number' ? node.attrs.start : 1;
-      return (node.content ?? []).flatMap((item, index) => {
-        const marker = node.type === 'orderedList' ? `${first + index}. ` : '- ';
-        return prefixed(marker, blocks(item.content, options, labels));
-      });
-    }
+    case 'orderedList':
+      return listLines(node, options, labels);
     default:
       return blocks(node.content, options, labels);
   }
+}
+
+/** The line of an image, or none when the node holds no hash. */
+function imageLines(node: RichNode, options: MarkdownOptions, labels: MarkdownLabels): string[] {
+  const hash = node.attrs?.hash;
+  if (typeof hash !== 'string') {return [];}
+  const address = safeAddress(`${options.imageBase ?? ''}${imagePath(hash)}`);
+  return [`![${escapeMarkdown(altOf(node, labels.image))}](${address})`];
+}
+
+/** Where a list starts counting: an ordered list may begin at any number, a bulleted one does not count. */
+function listStart(node: RichNode): number {
+  const start = node.attrs?.start;
+  return node.type === 'orderedList' && typeof start === 'number' ? start : 1;
+}
+
+/** The lines of a bulleted or numbered list, each item prefixed by its marker. */
+function listLines(node: RichNode, options: MarkdownOptions, labels: MarkdownLabels): string[] {
+  const first = listStart(node);
+  const ordered = node.type === 'orderedList';
+  return (node.content ?? []).flatMap((item, index) => prefixed(ordered ? `${first + index}. ` : '- ', blocks(item.content, options, labels)));
 }
 
 /** The blocks of a node, one blank line between them. */
@@ -139,16 +164,19 @@ function blocks(nodes: readonly RichNode[] | undefined, options: MarkdownOptions
 /** Puts a marker on the first line and the same width of space before each of the others, which is how a list item holds more than one line. */
 function prefixed(marker: string, lines: readonly string[]): string[] {
   const pad = ' '.repeat(marker.length);
-  return lines.map((line, index) => (index === 0 ? `${marker}${line}`.trimEnd() : line === '' ? '' : `${pad}${line}`));
+  return lines.map((line, index) => {
+    if (index === 0) {return `${marker}${line}`.trimEnd();}
+    return line === '' ? '' : `${pad}${line}`;
+  });
 }
 
 /** One note as the lines of a list item. An action says who is responsible, how many retros it has gone through and what the review decided. */
 function noteItem(note: ArchivedNote, options: MarkdownOptions, labels: MarkdownLabels): string[] {
   const content = blocks(note.content.content, options, labels);
   const facts: string[] = [];
-  if (note.owner) facts.push(labels.owner(escapeMarkdown(note.owner)));
-  if (note.carried > 0) facts.push(labels.carried(note.carried));
-  if (note.review) facts.push(labels.review[note.review]);
+  if (note.owner) {facts.push(labels.owner(escapeMarkdown(note.owner)));}
+  if (note.carried > 0) {facts.push(labels.carried(note.carried));}
+  if (note.review) {facts.push(labels.review[note.review]);}
   const body = facts.length > 0 ? [...content, '', `> ${facts.join(' · ')}`] : content;
   return prefixed('- ', body.length > 0 ? body : [labels.image]);
 }
@@ -157,14 +185,14 @@ function noteItem(note: ArchivedNote, options: MarkdownOptions, labels: Markdown
 function summary(note: ArchivedNote, labels: MarkdownLabels): string {
   const text = documentText(note.content);
   const alt = findImage(note.content)?.attrs?.alt;
-  return escapeMarkdown((text || (typeof alt === 'string' && alt !== '' ? alt : labels.image)).slice(0, 80));
+  return escapeMarkdown((text || (typeof alt === 'string' && alt !== '' ? alt : labels.image)).slice(0, SUMMARY_MAX));
 }
 
 function findImage(node: RichNode): RichNode | undefined {
-  if (node.type === 'image') return node;
+  if (node.type === 'image') {return node;}
   for (const child of node.content ?? []) {
     const found = findImage(child);
-    if (found) return found;
+    if (found) {return found;}
   }
   return undefined;
 }
@@ -172,14 +200,21 @@ function findImage(node: RichNode): RichNode | undefined {
 function voteLines(vote: ArchivedVote, notes: ReadonlyMap<string, ArchivedNote>, labels: MarkdownLabels): string[] {
   const lines = [`### ${escapeMarkdown(vote.question)}`, '', labels.voteMode[vote.mode]];
   const about = vote.noteIds.map((id) => notes.get(id)).filter((note): note is ArchivedNote => note !== undefined);
-  if (about.length > 0) lines.push('', `${labels.voteAbout}: ${about.map((note) => summary(note, labels)).join(' / ')}`);
+  if (about.length > 0) {lines.push('', `${labels.voteAbout}: ${about.map((note) => summary(note, labels)).join(' / ')}`);}
   lines.push('');
   if (vote.totals) {
-    vote.options.forEach((option, index) => lines.push(`- ${escapeMarkdown(option)}: ${vote.totals?.[index] ?? 0}`));
+    for (const [index, option] of vote.options.entries()) {lines.push(`- ${escapeMarkdown(option)}: ${vote.totals?.[index] ?? 0}`);}
     lines.push('');
   }
   lines.push(vote.totals ? labels.voteAnswered(vote.answered, vote.eligible) : labels.voteHidden(vote.answered));
   return lines;
+}
+
+/** The lines of one reading unit: a note on its own, or a stack announced by its size with its notes indented under it. */
+function unitLines(unit: readonly ArchivedNote[], options: MarkdownOptions, labels: MarkdownLabels): string[] {
+  const [only] = unit;
+  if (unit.length === 1 && only) {return noteItem(only, options, labels);}
+  return [`- ${labels.stack(unit.length)}`, ...unit.flatMap((note) => noteItem(note, options, labels).map((line) => (line === '' ? '' : `  ${line}`)))];
 }
 
 /** The board of a closed retro as Markdown: its title, its regions with their notes, stacks grouped, the votes and the actions. It carries nothing about who wrote what, because the board it is made from does not either. */
@@ -188,28 +223,21 @@ export function boardMarkdown(board: ArchivedBoard, labels: MarkdownLabels, opti
   const title = inlineOf(board.title);
   out.push(`# ${title}`, '');
   const subtitle = board.subtitle ? inlineOf(board.subtitle) : '';
-  if (subtitle) out.push(subtitle, '');
+  if (subtitle) {out.push(subtitle, '');}
   out.push([board.sprint === null ? '' : labels.sprint(board.sprint), labels.closedOn(board.closedAt.slice(0, 10))].filter(Boolean).join(' · '), '');
 
   for (const region of REGIONS) {
     out.push(`## ${labels.regions[region]}`, '');
     const units = readingUnits(board.notes.filter((note) => note.region === region));
-    if (units.length === 0) out.push(labels.noNotes, '');
-    for (const unit of units) {
-      const [only] = unit;
-      if (unit.length === 1 && only) out.push(...noteItem(only, options, labels));
-      else {
-        out.push(`- ${labels.stack(unit.length)}`);
-        for (const note of unit) out.push(...noteItem(note, options, labels).map((line) => (line === '' ? '' : `  ${line}`)));
-      }
-    }
-    if (units.length > 0) out.push('');
+    if (units.length === 0) {out.push(labels.noNotes, '');}
+    for (const unit of units) {out.push(...unitLines(unit, options, labels));}
+    if (units.length > 0) {out.push('');}
   }
 
   if (board.votes.length > 0) {
     out.push(`## ${labels.votes}`, '');
     const notes = new Map(board.notes.map((note) => [note.id, note]));
-    for (const vote of board.votes) out.push(...voteLines(vote, notes, labels), '');
+    for (const vote of board.votes) {out.push(...voteLines(vote, notes, labels), '');}
   }
   return `${out.join('\n').trimEnd()}\n`;
 }

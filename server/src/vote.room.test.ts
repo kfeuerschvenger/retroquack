@@ -32,7 +32,7 @@ afterEach(async () => {
   const leaving = open.splice(0);
   const roomId = leaving[0]?.roomId;
   await Promise.all(leaving.map((room) => room.leave()));
-  if (roomId) await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));
+  if (roomId) {await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));}
 });
 
 async function enter(name: string): Promise<Office> {
@@ -42,10 +42,10 @@ async function enter(name: string): Promise<Office> {
   const votes = new Set<string>();
   log.set(room, received);
   seen.set(room, votes);
-  for (const type of TYPES) room.onMessage(type, (payload: unknown) => void received.push({ type, payload }));
+  for (const type of TYPES) {room.onMessage(type, (payload: unknown) => void received.push({ type, payload }));}
   room.onMessage('*', (type: string | number, payload: unknown) => void received.push({ type: String(type), payload }));
   room.onStateChange(() => {
-    if (room.state.retro?.vote) votes.add(room.state.retro.vote);
+    if (room.state.retro?.vote) {votes.add(room.state.retro.vote);}
   });
   open.push(room);
   await vi.waitFor(() => expect(room.state.people?.get(room.sessionId)).toBeDefined());
@@ -76,7 +76,7 @@ async function startVote(boss: Office, request: Partial<VoteStart> = {}, expecte
   const answer = await retroAsk(boss, 'startVote', { question: '¿Seguimos así?', mode: 'anonymous', options: ['Sí', 'No'], noteIds: [], ...request });
   expect(answer).toMatchObject({ action: 'vote', ...expected });
   // Everybody in the office is shown the vote that opened, so a test can read it from any connection.
-  if (expected.ok) for (const room of open) await vi.waitFor(() => expect(voteOf(room)?.status).toBe('open'));
+  if (expected.ok) {for (const room of open) {await vi.waitFor(() => expect(voteOf(room)?.status).toBe('open'));}}
 }
 
 /** The server's own view of the room, so that a test can put a character in a zone without walking there. */
@@ -111,7 +111,7 @@ async function readingRetro(names: string[], notes = 0, first = 1): Promise<{ bo
 
 async function finish(boss: Office): Promise<void> {
   const phases: Phase[] = ['waiting', 'writing', 'reveal', 'discussion', 'closing'];
-  for (const from of phases.slice(phases.indexOf(phaseOf(boss) as Phase), -1)) await move(boss, from);
+  for (const from of phases.slice(phases.indexOf(phaseOf(boss) as Phase), -1)) {await move(boss, from);}
   await retroAsk(boss, 'closeRetro');
   await vi.waitFor(() => expect(boss.state.retro.id).toBe(''));
   boss.send('dropFacilitator', {});
@@ -138,7 +138,7 @@ describe('a vote in zone mode, over the wire', () => {
     const { boss, people } = await readingRetro(['Ana', 'Luis', 'Max']);
     const [ana, luis, max] = people as [Office, Office, Office];
     await startVote(boss, { mode: 'zones', options: ['Ahora', 'Luego', 'Nunca'] });
-    for (const room of [boss, ana, luis, max]) await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ mode: 'zones', status: 'open', options: ['Ahora', 'Luego', 'Nunca'], totals: null }));
+    for (const room of [boss, ana, luis, max]) {await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ mode: 'zones', status: 'open', options: ['Ahora', 'Luego', 'Nunca'], totals: null }));}
 
     stand(ana, zone(3, 0));
     stand(luis, zone(3, 0));
@@ -150,12 +150,12 @@ describe('a vote in zone mode, over the wire', () => {
     await vi.waitFor(() => expect(boss.state.people.get(luis.sessionId)?.x).toBe(zone(3, 1).x));
 
     expect(await retroAsk(boss, 'endVote')).toMatchObject({ action: 'vote', ok: true });
-    for (const room of [boss, ana, luis, max]) await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ status: 'ended', totals: [1, 1, 1], eligible: 4 }));
+    for (const room of [boss, ana, luis, max]) {await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ status: 'ended', totals: [1, 1, 1], eligible: 4 }));}
 
     const row = lastStored()!;
     expect(row).toMatchObject({ mode: 'zones', question: '¿Seguimos así?', options: ['Ahora', 'Luego', 'Nunca'], totals: [1, 1, 1], eligible: 4, noteIds: [] });
     const sessions = [boss, ana, luis, max].map((room) => room.sessionId);
-    for (const session of sessions) expect(JSON.stringify(row)).not.toContain(session);
+    for (const session of sessions) {expect(JSON.stringify(row)).not.toContain(session);}
 
     // Moving afterwards changes nothing that was counted.
     stand(ana, zone(3, 2));
@@ -228,35 +228,35 @@ describe('an anonymous vote, over the wire', () => {
     expect(await cast(luis, voteId, 1)).toEqual({ action: 'cast', id: voteId, ok: true });
     await sleep(300);
     expect(await cast(max, voteId, 0)).toEqual({ action: 'cast', id: voteId, ok: true });
-    for (const room of everyone) await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ status: 'open', answered: 3, totals: null, eligible: null }));
+    for (const room of everyone) {await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ status: 'open', answered: 3, totals: null, eligible: null }));}
 
     // While it runs, nobody is told how the answers split, and nobody is told who answered.
     const sessions = everyone.map((room) => room.sessionId);
     for (const room of everyone) {
       for (const text of seen.get(room)!) {
         const view = JSON.parse(text) as VoteView;
-        if (view.status === 'open') expect(view.totals).toBeNull();
-        for (const session of sessions) expect(text).not.toContain(session);
+        if (view.status === 'open') {expect(view.totals).toBeNull();}
+        for (const session of sessions) {expect(text).not.toContain(session);}
       }
       expect(everything(room)).not.toContain('"totals"');
     }
     // Each person learns only that their own answer counted, and it does not say which one it was.
-    for (const room of [ana, luis, max]) expect(answersOf(room)).toEqual([{ action: 'cast', id: voteId, ok: true }]);
+    for (const room of [ana, luis, max]) {expect(answersOf(room)).toEqual([{ action: 'cast', id: voteId, ok: true }]);}
     expect(answersOf(boss)).toEqual([]);
     expect(answersOf(ana)[0]).not.toHaveProperty('option');
 
     expect(await retroAsk(boss, 'endVote')).toMatchObject({ ok: true });
-    for (const room of everyone) await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ status: 'ended', totals: [2, 1, 0], eligible: 4, answered: 3, saved: true }));
+    for (const room of everyone) {await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ status: 'ended', totals: [2, 1, 0], eligible: 4, answered: 3, saved: true }));}
 
     // The row holds the question, the options, how many answered and the totals, and nothing that names a person, a session or a connection.
     const row = lastStored()!;
     expect(row).toMatchObject({ mode: 'anonymous', options: ['Sí', 'No', 'Quizá'], totals: [2, 1, 0], answered: 3, eligible: 4 });
     expect(Object.keys(row).sort()).toEqual(['answered', 'createdAt', 'eligible', 'endedAt', 'id', 'mode', 'noteIds', 'options', 'question', 'retroId', 'totals']);
-    for (const session of sessions) expect(JSON.stringify(row)).not.toContain(session);
+    for (const session of sessions) {expect(JSON.stringify(row)).not.toContain(session);}
     const raw = (storage as unknown as { db: { prepare(sql: string): { all(): Record<string, unknown>[] } } }).db.prepare('SELECT * FROM vote WHERE id = \'' + voteId + '\'').all();
-    for (const session of sessions) expect(JSON.stringify(raw)).not.toContain(session);
+    for (const session of sessions) {expect(JSON.stringify(raw)).not.toContain(session);}
     // Every vote that anybody saw, the final results included, stays free of every session id.
-    for (const room of everyone) for (const text of seen.get(room)!) for (const session of sessions) expect(text).not.toContain(session);
+    for (const room of everyone) {for (const text of seen.get(room)!) {for (const session of sessions) {expect(text).not.toContain(session);}}}
 
     // What the booth needed to refuse a second answer is gone with the vote.
     const booth = serverOf(boss).votes as Record<string, unknown>;
@@ -443,7 +443,7 @@ describe('what happens to a vote when the room changes', () => {
 
     await move(boss, 'reveal');
     await vi.waitFor(() => expect(phaseOf(luis)).toBe('discussion'));
-    for (const room of [boss, ana, luis]) await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ status: 'ended', totals: null, answered: 1 }));
+    for (const room of [boss, ana, luis]) {await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ status: 'ended', totals: null, answered: 1 }));}
     expect(storage.votes.list(storage.retros.open()!.id)).toHaveLength(1);
 
     // A new vote replaces the results on show, and it too ends with the move.
@@ -454,7 +454,7 @@ describe('what happens to a vote when the room changes', () => {
     await vi.waitFor(() => expect(voteOf(luis)).toMatchObject({ status: 'ended', mode: 'zones', totals: [0, 1] }));
     await move(boss, 'reveal', 'back');
     await vi.waitFor(() => expect(phaseOf(luis)).toBe('writing'));
-    for (const room of [boss, ana, luis]) await vi.waitFor(() => expect(voteOf(room)).toBeNull());
+    for (const room of [boss, ana, luis]) {await vi.waitFor(() => expect(voteOf(room)).toBeNull());}
     expect(storage.votes.list(storage.retros.open()!.id)).toHaveLength(2);
 
 
@@ -484,7 +484,7 @@ describe('what an anonymous vote does not give away', () => {
     await startVote(boss);
     expect(await cast(ana, voteOf(ana)!.id, 0)).toMatchObject({ ok: true });
     await retroAsk(boss, 'endVote');
-    for (const room of everyone) await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ status: 'ended', totals: null, answered: 1, saved: true }));
+    for (const room of everyone) {await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ status: 'ended', totals: null, answered: 1, saved: true }));}
     expect(lastStored()).toMatchObject({ totals: null, answered: 1 });
     await retroAsk(boss, 'dismissVote');
 
@@ -495,13 +495,13 @@ describe('what an anonymous vote does not give away', () => {
     expect(await cast(ana, voteId, 1)).toMatchObject({ ok: true });
     expect(await cast(luis, voteId, 1)).toMatchObject({ ok: true });
     await retroAsk(boss, 'endVote');
-    for (const room of everyone) await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ status: 'ended', totals: null, answered: 2 }));
+    for (const room of everyone) {await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ status: 'ended', totals: null, answered: 2 }));}
     expect(lastStored()).toMatchObject({ totals: null, answered: 2 });
     const raw = (storage as unknown as { db: { prepare(sql: string): { all(): { totals: unknown; answered: number }[] } } }).db.prepare("SELECT totals, answered FROM vote WHERE id = '" + voteId + "'").all();
     expect(raw).toEqual([{ totals: null, answered: 2 }]);
     // No message and no state of any connection carries a split of this vote.
     for (const room of everyone) {
-      for (const text of seen.get(room)!) if (text.includes(voteId)) expect(JSON.parse(text)).toMatchObject({ totals: null });
+      for (const text of seen.get(room)!) {if (text.includes(voteId)) {expect(JSON.parse(text)).toMatchObject({ totals: null });}}
       expect(everything(room)).not.toContain('"totals"');
     }
     await retroAsk(boss, 'dismissVote');
@@ -510,9 +510,9 @@ describe('what an anonymous vote does not give away', () => {
     await startVote(boss);
     const third = voteOf(ana)!.id;
     await sleep(300);
-    for (const room of [ana, luis, max]) expect(await cast(room, third, 0)).toMatchObject({ ok: true });
+    for (const room of [ana, luis, max]) {expect(await cast(room, third, 0)).toMatchObject({ ok: true });}
     await retroAsk(boss, 'endVote');
-    for (const room of everyone) await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ status: 'ended', totals: [3, 0], answered: 3 }));
+    for (const room of everyone) {await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ status: 'ended', totals: [3, 0], answered: 3 }));}
     expect(lastStored()).toMatchObject({ totals: [3, 0], answered: 3 });
     await finish(boss);
   }, 40_000);
@@ -536,19 +536,19 @@ describe('a vote that could not be stored', () => {
     await startVote(boss, { question: '¿Pregunta secreta?' });
     const { id: voteId } = voteOf(ana)!;
     await sleep(300);
-    for (const room of [ana, luis, max]) expect(await cast(room, voteId, 0)).toMatchObject({ ok: true });
+    for (const room of [ana, luis, max]) {expect(await cast(room, voteId, 0)).toMatchObject({ ok: true });}
 
     const save = vi.spyOn(storage.votes, 'save').mockImplementationOnce(() => {
       throw new Error('disk is full: ¿Pregunta secreta?');
     });
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await retroAsk(boss, 'endVote')).toMatchObject({ ok: true });
-    for (const room of [boss, ana, luis, max]) await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ status: 'ended', totals: [3, 0], saved: false }));
+    for (const room of [boss, ana, luis, max]) {await vi.waitFor(() => expect(voteOf(room)).toMatchObject({ status: 'ended', totals: [3, 0], saved: false }));}
     expect(save).toHaveBeenCalledOnce();
     expect(storage.votes.list(boss.state.retro.id).map(({ id: stored }) => stored)).not.toContain(voteId);
     const text = JSON.stringify(logged.mock.calls);
     expect(text).toContain('could not be saved');
-    for (const forbidden of [ana.sessionId, luis.sessionId, max.sessionId, '¿Pregunta secreta?']) expect(text).not.toContain(forbidden);
+    for (const forbidden of [ana.sessionId, luis.sessionId, max.sessionId, '¿Pregunta secreta?']) {expect(text).not.toContain(forbidden);}
     logged.mockRestore();
     save.mockRestore();
 

@@ -25,8 +25,49 @@ const OFFICE_SPRITES = [
 ];
 
 /** The tint of each zone of a vote, from the palette of the office. They differ in hue and in lightness, and the interface names every zone as well, so that colour is never the only way to tell them apart. */
-const ZONE_COLOURS = [0x1f78e0, 0x468a47, 0xf0a826, 0xc0507e] as const;
+const ZONE_COLOURS = ['1f78e0', '468a47', 'f0a826', 'c0507e'].map(hexColour);
+/** The ink of the office, which outlines the zones and is the colour of a zone that has none of its own. */
+const INK = hexColour('271920');
 const ZONE_DEPTH = 0.5;
+/** How opaque the fill and the outline of a zone are while the vote is open and once it ended. */
+const ZONE_FILL_ALPHA = { open: 0.55, ended: 0.28 };
+const ZONE_LINE_ALPHA = { open: 0.85, ended: 0.45 };
+
+/** The size of the patch of daylight that each window throws. */
+const DAYLIGHT_SIZE = { width: 230, height: 208 };
+/** The depth of the dust over everything but the names and the bubbles. */
+const DUST_DEPTH = 901;
+/** How opaque a speck of dust is at the brightest moment of its life. */
+const DUST_PEAK_ALPHA = 0.7;
+
+/** The destination mark that appears where a walk ends: its width, its colour and how opaque it starts. */
+const MARKER_WIDTH = 18;
+const MARKER_TINT = hexColour('fff09a');
+const MARKER_ALPHA = 0.8;
+
+/** How far the back of the chair rises over its seat, in pixels. */
+const CHAIR_BACK_RISE = 9;
+/** The width of the shadow under the chair. */
+const CHAIR_SHADOW_WIDTH = 32;
+
+/** The floor repeats four tiles. Each is picked from the column and the row with these steps, so that the pattern does not show lines. */
+const VARIANT_COLUMN_STEP = 7;
+const VARIANT_ROW_STEP = 5;
+const VARIANT_MIX_PERIOD = 3;
+
+/** The time that the wave of a pending object takes to go round, and the share of the way that the camera takes to a person each frame. */
+const WAVE_PERIOD_MS = 260;
+const CAMERA_FOLLOW = 0.12;
+
+/** A colour written the way CSS writes it, without the hash, as the number that Phaser takes. */
+function hexColour(hex: string): number {
+  return Number.parseInt(hex, 16);
+}
+
+/** Which of the four floor tiles a place of the floor shows, counting from 1. */
+function floorVariant(column: number, row: number): number {
+  return 1 + ((column * VARIANT_COLUMN_STEP + row * VARIANT_ROW_STEP + ((column * row) % VARIANT_MIX_PERIOD)) % 4);
+}
 
 type Keys = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
 
@@ -68,15 +109,19 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   preload(): void {
-    for (const name of OFFICE_SPRITES) this.load.image(name, assetUrl(`office/${name}.png`));
+    for (const name of OFFICE_SPRITES) {this.load.image(name, assetUrl(`office/${name}.png`));}
     this.load.spritesheet('duck', assetUrl('office/duck.png'), { frameWidth: 32, frameHeight: 32 });
   }
 
   create(): void {
     this.buildRoom();
     const { id, state } = this.session;
-    const { x, y } = state.people.get(id)!;
-    this.me = new Avatar(this, { x, y }, true);
+    const self = state.people.get(id);
+    if (!self) {
+      throw new Error('The office opened without the person who entered it');
+    }
+    const { x, y } = self;
+    this.me =new Avatar(this, { x, y }, true);
     this.lastSent = { x, y };
     this.duck = new Duck(this, state.duck, () => this.session.pokeDuck());
     this.buildAtmosphere();
@@ -106,15 +151,14 @@ export class OfficeScene extends Phaser.Scene {
   private buildRoom(): void {
     for (let row = WALL_HEIGHT / TILE; row < WORLD.height / TILE; row += 1) {
       for (let column = 0; column < WORLD.width / TILE; column += 1) {
-        const variant = 1 + ((column * 7 + row * 5 + ((column * row) % 3)) % 4);
-        this.add.image(column * TILE, row * TILE, `floor-${variant}`).setOrigin(0);
+        this.add.image(column * TILE, row * TILE, `floor-${floorVariant(column, row)}`).setOrigin(0);
       }
     }
-    for (let x = 0; x < WORLD.width; x += TILE) this.add.image(x, 0, 'wall').setOrigin(0);
+    for (let x = 0; x < WORLD.width; x += TILE) {this.add.image(x, 0, 'wall').setOrigin(0);}
     this.add.image(RUG.x, RUG.y, 'rug');
-    for (const prop of WALL_PROPS) this.add.image(prop.x, prop.y, prop.sprite).setOrigin(0.5, 1);
+    for (const prop of WALL_PROPS) {this.add.image(prop.x, prop.y, prop.sprite).setOrigin(0.5, 1);}
     for (const prop of PROPS) {
-      if (prop.shadow) this.addShadow(prop, prop.shadow);
+      if (prop.shadow) {this.addShadow(prop, prop.shadow);}
       this.add.image(prop.x, prop.y, prop.sprite).setOrigin(0.5, 1).setDepth(prop.y + (prop.lift ?? 0));
     }
     this.furniture = OBJECT_IDS.map((id) => {
@@ -123,14 +167,14 @@ export class OfficeScene extends Phaser.Scene {
       return new Furniture(this, {
         id, at, spot, sprites, lift, arrow,
         onUse: () => {
-          if (!this.bridge.inputLocked) triggerObject(this.bridge, id);
+          if (!this.bridge.inputLocked) {triggerObject(this.bridge, id);}
         },
       });
     });
     this.zoneLayer = this.add.graphics().setDepth(ZONE_DEPTH);
-    this.addShadow(CHAIR, 32);
+    this.addShadow(CHAIR, CHAIR_SHADOW_WIDTH);
     this.add.image(CHAIR.x, CHAIR.y, 'chair-seat').setOrigin(0.5, 1).setDepth(CHAIR.y - 2);
-    this.add.image(CHAIR.x, CHAIR.y - 9, 'chair-back').setOrigin(0.5, 1).setDepth(CHAIR.y);
+    this.add.image(CHAIR.x, CHAIR.y - CHAIR_BACK_RISE, 'chair-back').setOrigin(0.5, 1).setDepth(CHAIR.y);
   }
 
   private addShadow(at: Point, width: number): void {
@@ -138,14 +182,17 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private buildAtmosphere(): void {
-    const daylight = daylightTexture(this, 230, 208);
-    for (const x of DAYLIGHT) this.add.image(x, WALL_HEIGHT, daylight).setOrigin(0).setDepth(SHADOW_DEPTH).setBlendMode(Phaser.BlendModes.ADD);
-    if (this.reducedMotion) return;
-    const dust = this.textures.createCanvas('dust', 1, 1)!;
+    const daylight = daylightTexture(this, DAYLIGHT_SIZE.width, DAYLIGHT_SIZE.height);
+    for (const x of DAYLIGHT) {this.add.image(x, WALL_HEIGHT, daylight).setOrigin(0).setDepth(SHADOW_DEPTH).setBlendMode(Phaser.BlendModes.ADD);}
+    if (this.reducedMotion) {return;}
+    const dust = this.textures.createCanvas('dust', 1, 1);
+    if (!dust) {
+      throw new Error('The texture dust already exists');
+    }
     dust.context.fillStyle = '#fff6d8';
     dust.context.fillRect(0, 0, 1, 1);
     dust.refresh();
-    for (const x of DAYLIGHT) this.addDust(x);
+    for (const x of DAYLIGHT) {this.addDust(x);}
   }
 
   private addDust(left: number): void {
@@ -156,47 +203,56 @@ export class OfficeScene extends Phaser.Scene {
         lifespan: { min: 4000, max: 7000 },
         speedX: { min: 1, max: 6 },
         speedY: { min: -4, max: 3 },
-        alpha: { onEmit: () => 0, onUpdate: (_p: unknown, _k: unknown, t: number) => Math.sin(t * Math.PI) * 0.7 },
+        alpha: { onEmit: () => 0, onUpdate: (_p: unknown, _k: unknown, t: number) => Math.sin(t * Math.PI) * DUST_PEAK_ALPHA },
         frequency: 260,
       })
-      .setDepth(901);
+      .setDepth(DUST_DEPTH);
   }
 
   private listen(): void {
     const { KeyCodes } = Phaser.Input.Keyboard;
-    const keyboard = this.input.keyboard!;
+    const keyboard = this.input.keyboard;
+    if (!keyboard) {
+      throw new Error('The office needs the keyboard of the game');
+    }
     // Keys are read without capturing them, so the browser keeps its own shortcuts and the interface receives what is typed.
     this.keys = keyboard.addKeys(
       { up: KeyCodes.UP, down: KeyCodes.DOWN, left: KeyCodes.LEFT, right: KeyCodes.RIGHT, w: KeyCodes.W, a: KeyCodes.A, s: KeyCodes.S, d: KeyCodes.D },
       false,
     ) as Keys;
     const use = (event: KeyboardEvent) => {
-      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) {return;}
       // A focused control handles its own Enter key, and answering here as well would reopen a window that it has just closed.
-      if (event.target !== document.body || this.bridge.inputLocked) return;
+      if (event.target !== document.body || this.bridge.inputLocked) {return;}
       const near = this.nearFurniture();
-      if (near) triggerObject(this.bridge, near.id);
+      if (near) {triggerObject(this.bridge, near.id);}
     };
     keyboard.on('keydown-ENTER', use);
     keyboard.on('keydown-E', use);
 
-    this.marker = this.add.image(0, 0, shadowTexture(this, 18)).setTint(0xfff09a).setTintMode(Phaser.TintModes.FILL).setDepth(2).setAlpha(0);
+    this.marker = this.add.image(0, 0, shadowTexture(this, MARKER_WIDTH)).setTint(MARKER_TINT).setTintMode(Phaser.TintModes.FILL).setDepth(2).setAlpha(0);
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (this.canMove()) this.walkTo({ x: pointer.worldX, y: pointer.worldY });
+      if (this.canMove()) {this.walkTo({ x: pointer.worldX, y: pointer.worldY });}
     });
 
     this.scale.on(Phaser.Scale.Events.RESIZE, this.fitCamera, this);
     // The camera settles while rendering, so reading it earlier would leave the labels one frame behind.
     this.events.on(Phaser.Scenes.Events.RENDER, () => {
       const objects: Partial<Record<ObjectId, ScreenRect>> = {};
-      for (const item of this.furniture) objects[item.id] = item.onScreen(this);
+      for (const item of this.furniture) {objects[item.id] = item.onScreen(this);}
       const { zoom, worldView } = this.cameras.main;
       const scale = zoom * this.scale.zoom;
       const round = (value: number) => Math.round(value * 10) / 10;
       const zones = this.zones.map((zone) => ({ x: round((zone.x - worldView.x) * scale), y: round((zone.y - worldView.y) * scale), width: round(zone.width * scale), height: round(zone.height * scale) }));
       this.bridge.update({ objects, zones });
     });
-    const find = (id: ObjectId) => this.furniture.find((item) => item.id === id)!;
+    const find = (id: ObjectId): Furniture => {
+      const item = this.furniture.find((candidate) => candidate.id === id);
+      if (!item) {
+        throw new Error(`The office has no object ${id}`);
+      }
+      return item;
+    };
     this.unsubscribe = [
       this.bridge.on('open', (id) => {
         find(id).open();
@@ -209,7 +265,7 @@ export class OfficeScene extends Phaser.Scene {
       }),
       this.bridge.on('filed', (id) => find(id).close()),
       this.bridge.on('walkTo', (point) => {
-        if (this.session.getConnection().online) this.walkTo(point);
+        if (this.session.getConnection().online) {this.walkTo(point);}
       }),
       this.bridge.on('focusObject', (id) => (this.focused = id)),
       this.session.onState(() => this.syncState()),
@@ -227,10 +283,12 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private release(): void {
-    this.unsubscribe.forEach((stop) => stop());
+    for (const stop of this.unsubscribe) {
+      stop();
+    }
     this.unsubscribe = [];
     this.me.stop();
-    for (const { avatar } of this.colleagues.values()) avatar.stop();
+    for (const { avatar } of this.colleagues.values()) {avatar.stop();}
   }
 
   /** Brings the office up to date with the shared state: who is in, what they look like and where they are. */
@@ -238,10 +296,10 @@ export class OfficeScene extends Phaser.Scene {
     const { id, state } = this.session;
     const now = performance.now();
     const { facilitator } = this.session;
-    state.people.forEach((person, key) => {
+    for (const [key, person] of state.people) {
       if (key === id) {
         this.me.describe(person.name, person.look, person.online, key === facilitator);
-        return;
+        continue;
       }
       let colleague = this.colleagues.get(key);
       if (!colleague) {
@@ -250,9 +308,9 @@ export class OfficeScene extends Phaser.Scene {
       }
       colleague.avatar.describe(person.name, person.look, person.online, key === facilitator);
       colleague.track.push(person, now);
-    });
+    }
     for (const [key, { avatar }] of this.colleagues) {
-      if (state.people.has(key)) continue;
+      if (state.people.has(key)) {continue;}
       avatar.destroy();
       this.colleagues.delete(key);
     }
@@ -265,15 +323,16 @@ export class OfficeScene extends Phaser.Scene {
     const vote = readVote(this.session.state.retro.vote ?? '');
     const shown = vote?.mode === 'zones' ? vote : null;
     const key = shown ? `${shown.id}:${shown.status}` : '';
-    if (key === this.zoneKey) return;
+    if (key === this.zoneKey) {return;}
     this.zoneKey = key;
     this.zones = shown ? voteZones(shown.options.length) : [];
     const layer = this.zoneLayer.clear();
     const ended = shown?.status === 'ended';
-    this.zones.forEach((zone, index) => {
-      layer.fillStyle(ZONE_COLOURS[index]!, ended ? 0.28 : 0.55).fillRect(zone.x, zone.y, zone.width, zone.height);
-      layer.lineStyle(2, 0x271920, ended ? 0.45 : 0.85).strokeRect(zone.x + 1, zone.y + 1, zone.width - 2, zone.height - 2);
-    });
+    const phase = ended ? 'ended' : 'open';
+    for (const [index, zone] of this.zones.entries()) {
+      layer.fillStyle(ZONE_COLOURS[index] ?? INK, ZONE_FILL_ALPHA[phase]).fillRect(zone.x, zone.y, zone.width, zone.height);
+      layer.lineStyle(2, INK, ZONE_LINE_ALPHA[phase]).strokeRect(zone.x + 1, zone.y + 1, zone.width - 2, zone.height - 2);
+    }
   }
 
   /** Nobody starts walking behind an open window, nor while the server cannot see it. */
@@ -284,9 +343,9 @@ export class OfficeScene extends Phaser.Scene {
   private walkTo(target: Point): void {
     this.path = this.floor.findPath(this.me, target);
     const goal = this.path.at(-1);
-    if (!goal) return;
+    if (!goal) {return;}
     this.tweens.killTweensOf(this.marker);
-    this.marker.setPosition(goal.x, goal.y).setAlpha(0.8);
+    this.marker.setPosition(goal.x, goal.y).setAlpha(MARKER_ALPHA);
     this.tweens.add({ targets: this.marker, alpha: 0, duration: 700 });
   }
 
@@ -311,21 +370,21 @@ export class OfficeScene extends Phaser.Scene {
     }
     const moved = next.x !== before.x || next.y !== before.y;
     me.direction = facing(dx, dy, me.direction);
-    if (!moved && this.bridge.inputLocked && this.nearFurniture()) me.direction = 'up';
+    if (!moved && this.bridge.inputLocked && this.nearFurniture()) {me.direction = 'up';}
     me.place(next);
     me.animate(moved, seconds);
-    if (moved) this.bridge.update({ hasMoved: true });
+    if (moved) {this.bridge.update({ hasMoved: true });}
   }
 
   private reportMove(now: number): void {
     const { x, y } = this.me;
-    if (now - this.lastSentAt < MOVE_INTERVAL_MS || (x === this.lastSent.x && y === this.lastSent.y)) return;
-    if (!this.session.getConnection().online) return;
+    if (now - this.lastSentAt < MOVE_INTERVAL_MS || (x === this.lastSent.x && y === this.lastSent.y)) {return;}
+    if (!this.session.getConnection().online) {return;}
     const route = reportRoute(this.floor, this.lastSent, this.trail, { x, y });
     this.trail = [];
     this.lastSent = { x, y };
     this.lastSentAt = now;
-    for (const point of route) this.session.move(point);
+    for (const point of route) {this.session.move(point);}
   }
 
   private nearFurniture(): Furniture | undefined {
@@ -337,10 +396,10 @@ export class OfficeScene extends Phaser.Scene {
     if (!this.bridge.inputLocked) {
       const hovered = this.furniture.find((item) => item.hovered)?.id;
       const reachable = this.focused ?? this.nearFurniture()?.id;
-      if (hovered && hovered !== reachable) highlight = { id: hovered, by: 'pointer' };
-      else if (reachable) highlight = { id: reachable, by: 'key' };
+      if (hovered && hovered !== reachable) {highlight = { id: hovered, by: 'pointer' };}
+      else if (reachable) {highlight = { id: reachable, by: 'key' };}
     }
-    const wave = this.reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.time.now / 260);
+    const wave = this.reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.time.now / WAVE_PERIOD_MS);
     const { newsUnseen } = this.bridge.getState();
     const pending = (item: Furniture): boolean => {
       switch (declarationOf(item.id).attention) {
@@ -352,7 +411,7 @@ export class OfficeScene extends Phaser.Scene {
           return false;
       }
     };
-    for (const item of this.furniture) item.update(highlight?.id === item.id, wave, pending(item));
+    for (const item of this.furniture) {item.update(highlight?.id === item.id, wave, pending(item));}
     this.bridge.update({ highlight });
   }
 
@@ -366,7 +425,8 @@ export class OfficeScene extends Phaser.Scene {
     // Phaser puts the camera at the target minus the offset, so a positive offset leaves this person below the middle.
     const below = standingOffset(height, zoom, this.me.y);
     camera.setSize(width, height).setZoom(zoom).setBounds(0, 0, WORLD.width, WORLD.height);
-    camera.startFollow(this.me.sprite, true, this.reducedMotion ? 1 : 0.12, this.reducedMotion ? 1 : 0.12, 0, below);
+    const follow = this.reducedMotion ? 1 : CAMERA_FOLLOW;
+    camera.startFollow(this.me.sprite, true, follow, follow, 0, below);
     camera.centerOn(this.me.x, this.me.y - below);
   }
 }

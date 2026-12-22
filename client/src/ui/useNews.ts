@@ -18,8 +18,9 @@ export function useNews(): News {
   const latest = useRef(seen);
 
   const markSeen = useCallback(() => {
-    const newest = CHANGELOG[0]!.version;
-    if (!hasUnseen(CHANGELOG, latest.current)) return;
+    const [newestEntry] = CHANGELOG;
+    if (!newestEntry || !hasUnseen(CHANGELOG, latest.current)) {return;}
+    const newest = newestEntry.version;
     setSince(latest.current);
     latest.current = newest;
     rememberSeenVersion(newest);

@@ -11,11 +11,11 @@ export function archiveHandlers({ archive, throttles }: RoomContext): HandlersFo
   const board = throttles.limit('archiveBoard', ARCHIVE_INTERVAL_MS);
   return {
     requestArchive: (client) => {
-      if (list.take(client.sessionId)) client.send('archive', archive.list() satisfies ServerMessages['archive']);
+      if (list.take(client.sessionId)) {client.send('archive', archive.list() satisfies ServerMessages['archive']);}
     },
     requestArchivedBoard: (client, { id }) => {
-      if (board.take(client.sessionId)) client.send('archivedBoard', archive.board(id) satisfies ServerMessages['archivedBoard']);
-      else client.send('archivedBoard', { ok: false, id, reason: 'throttled' } satisfies ServerMessages['archivedBoard']);
+      if (board.take(client.sessionId)) {client.send('archivedBoard', archive.board(id) satisfies ServerMessages['archivedBoard']);}
+      else {client.send('archivedBoard', { ok: false, id, reason: 'throttled' } satisfies ServerMessages['archivedBoard']);}
     },
   };
 }

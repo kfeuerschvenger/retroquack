@@ -15,13 +15,16 @@ export const noteEditTurn = ({ throttles }: Pick<RoomContext, 'throttles'>): Thr
 /** Runs a request of the board behind a wait, and answers `throttled` to the one that comes too soon. */
 export function behind<R>(ctx: Pick<RoomContext, 'notes'>, turn: Throttle, action: NoteAction, run: (session: string, request: R) => void, idOf?: (request: NoInfer<R>) => string): (client: Client, request: R) => void {
   return (client, request) => {
-    if (turn.take(client.sessionId)) run(client.sessionId, request);
-    else ctx.notes.refuse(client.sessionId, action, 'throttled', idOf?.(request));
+    if (turn.take(client.sessionId)) {run(client.sessionId, request);}
+    else {ctx.notes.refuse(client.sessionId, action, 'throttled', idOf?.(request));}
   };
 }
 
+/** The messages that ask for something of the notes. */
+type NoteMessages = 'requestNotes' | 'createNote' | 'moveNote' | 'editNote' | 'deleteNote' | 'unstackNote' | 'tidyRegion' | 'spotlightNote';
+
 /** The notes of the open retro: reading, writing, moving, editing, deleting, stacking, tidying and the spotlight. Every one of them goes through the board, and only the board turns a note into a message. */
-export function noteHandlers(ctx: RoomContext): HandlersFor<'requestNotes' | 'createNote' | 'moveNote' | 'editNote' | 'deleteNote' | 'unstackNote' | 'tidyRegion' | 'spotlightNote'> {
+export function noteHandlers(ctx: RoomContext): HandlersFor<NoteMessages> {
   const { notes, guests, state, throttles } = ctx;
   const create = throttles.limit('noteCreate', NOTE_CREATE_INTERVAL_MS);
   const move = throttles.limit('noteMove', NOTE_MOVE_INTERVAL_MS);
@@ -34,15 +37,24 @@ export function noteHandlers(ctx: RoomContext): HandlersFor<'requestNotes' | 'cr
     // Within what one connection may write in one retro.
     createNote: (client, request) => {
       const guest = guests.get(client.sessionId);
-      if (!guest) return;
-      if (!create.take(client.sessionId)) return notes.refuse(client.sessionId, 'create', 'throttled', request.id);
+      if (!guest) {return;}
+      if (!create.take(client.sessionId)) {
+        notes.refuse(client.sessionId, 'create', 'throttled', request.id);
+        return;
+      }
       const retro = state.retro.id;
-      if (guest.written.retro !== retro) guest.written = { retro, count: 0 };
-      if (guest.written.count >= NOTES_PER_PERSON) return notes.refuse(client.sessionId, 'create', 'limitPerson', request.id);
-      if (notes.create(client.sessionId, request)) guest.written.count += 1;
+      if (guest.written.retro !== retro) {guest.written = { retro, count: 0 };}
+      if (guest.written.count >= NOTES_PER_PERSON) {
+        notes.refuse(client.sessionId, 'create', 'limitPerson', request.id);
+        return;
+      }
+      if (notes.create(client.sessionId, request)) {guest.written.count += 1;}
     },
     moveNote: (client, request) => {
-      if (move.take(client.sessionId)) return notes.move(client.sessionId, request);
+      if (move.take(client.sessionId)) {
+        notes.move(client.sessionId, request);
+        return;
+      }
       notes.refuse(client.sessionId, 'move', 'throttled', request.id);
       // The mover has already put the note somewhere else on its own screen.
       notes.restore(client.sessionId, request.id, request.key);

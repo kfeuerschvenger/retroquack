@@ -42,7 +42,7 @@ describe('the request that starts a vote', () => {
 
   it('accepts an answer for one of the four options only', () => {
     expect(clientMessages.castVote.safeParse({ id: 'v', option: 3 }).success).toBe(true);
-    for (const option of [-1, 4, 1.5, '1']) expect(clientMessages.castVote.safeParse({ id: 'v', option }).success).toBe(false);
+    for (const option of [-1, 4, 1.5, '1']) {expect(clientMessages.castVote.safeParse({ id: 'v', option }).success).toBe(false);}
     expect(clientMessages.castVote.safeParse({ id: 'v', option: 0, who: 'ana' }).success).toBe(false);
   });
 });
@@ -65,7 +65,7 @@ describe('the zones of the floor', () => {
           expect(apart, `zone ${index} of ${count} against the obstacle at ${solid.x},${solid.y}`).toBe(true);
         }
         const next = zones[index + 1];
-        if (next) expect(next.x).toBeGreaterThan(zone.x + zone.width);
+        if (next) {expect(next.x).toBeGreaterThan(zone.x + zone.width);}
       });
     }
     // Four zones fit in what a 1024 pixel window shows at the whole zoom of 2.

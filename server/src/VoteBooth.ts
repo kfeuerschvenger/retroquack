@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { countZones, REFUSAL, VOTE_MIN_ANONYMOUS, votingAllowed, type Phase, type Point, type ServerMessages, type VoteMode, type VoteStart, type VoteView } from '@retroquack/shared';
+import { log } from './log.ts';
 import { currentStorage, type Storage, type StorageSource } from './storage/Storage.ts';
 
 /** What the booth needs of the room: where to put what everybody sees, who stands where, and how to answer one person. */
@@ -16,6 +17,9 @@ export interface VoteContext {
   retroId(): string;
   phase(): Phase | undefined;
 }
+
+/** Why an answer to a vote is refused. */
+type CastRefusal = 'closed' | 'already' | 'invalid' | 'zones';
 
 /** A vote that is open. Nothing here says which option a person chose. */
 interface Running {
@@ -65,14 +69,14 @@ export class VoteBooth {
   /** Opens a vote in a phase where the notes are turned over. Every method answers with the code of the refusal, or `undefined` when it worked. */
   start(request: VoteStart): number | undefined {
     const { storage } = this;
-    if (!storage) return REFUSAL.unavailable;
+    if (!storage) {return REFUSAL.unavailable;}
     const phase = this.context.phase();
     const retroId = this.context.retroId();
-    if (!phase) return REFUSAL.absent;
-    if (!votingAllowed(phase) || this.running) return REFUSAL.conflict;
+    if (!phase) {return REFUSAL.absent;}
+    if (!votingAllowed(phase) || this.running) {return REFUSAL.conflict;}
     // A vote about several notes has one option for each, and every note must be one that everybody can read in this retro.
-    if (request.noteIds.length > 1 && request.options.length !== request.noteIds.length) return REFUSAL.invalid;
-    if (!request.noteIds.every((id) => storage.notes.find(id)?.retroId === retroId)) return REFUSAL.invalid;
+    if (request.noteIds.length > 1 && request.options.length !== request.noteIds.length) {return REFUSAL.invalid;}
+    if (!request.noteIds.every((id) => storage.notes.find(id)?.retroId === retroId)) {return REFUSAL.invalid;}
     const now = new Date();
     this.running = {
       id: randomUUID(),
@@ -92,10 +96,10 @@ export class VoteBooth {
   /** Counts the answer of one person to an anonymous vote, once, and tells them that it counted. */
   cast(session: string, id: string, option: number): void {
     const { running } = this;
-    if (!running || running.id !== id) return this.refuse(session, 'closed');
-    if (running.mode !== 'anonymous') return this.refuse(session, 'zones', id);
-    if (option >= running.options.length) return this.refuse(session, 'invalid', id);
-    if (running.answered.has(session)) return this.refuse(session, 'already', id);
+    if (running?.id !== id) {return this.refuse(session, 'closed');}
+    if (running.mode !== 'anonymous') {return this.refuse(session, 'zones', id);}
+    if (option >= running.options.length) {return this.refuse(session, 'invalid', id);}
+    if (running.answered.has(session)) {return this.refuse(session, 'already', id);}
     running.answered.add(session);
     running.tally[option] = (running.tally[option] ?? 0) + 1;
     this.publish(running);
@@ -105,7 +109,7 @@ export class VoteBooth {
   /** Tells a person whose connection came back that their answer counted. Nobody else is told anything. */
   resend(session: string): void {
     const { running } = this;
-    if (running?.mode === 'anonymous' && running.answered.has(session)) this.link.send(session, 'voteAnswer', { action: 'cast', id: running.id, ok: true });
+    if (running?.mode === 'anonymous' && running.answered.has(session)) {this.link.send(session, 'voteAnswer', { action: 'cast', id: running.id, ok: true });}
   }
 
   /** Whether a note is an option of the vote that is open. Deleting it would change what the vote is about. */
@@ -119,8 +123,8 @@ export class VoteBooth {
    */
   end(): number | undefined {
     const { running, storage } = this;
-    if (!storage) return REFUSAL.unavailable;
-    if (!running) return REFUSAL.absent;
+    if (!storage) {return REFUSAL.unavailable;}
+    if (!running) {return REFUSAL.absent;}
     const people = this.link.people();
     const counted = running.mode === 'zones' ? countZones(running.options.length, people) : [...running.tally];
     const answered = running.mode === 'zones' ? counted.reduce((sum, count) => sum + count, 0) : running.answered.size;
@@ -130,7 +134,7 @@ export class VoteBooth {
       storage.votes.save({ id: running.id, retroId: running.retroId, question: running.question, mode: running.mode, options: running.options, noteIds: running.noteIds, totals, answered, eligible: people.length, createdAt: running.createdAt });
     } catch (error) {
       // Only the kind of failure is logged: what was being stored is nobody's business but the room's.
-      console.error('A vote could not be saved:', error instanceof Error ? error.name : 'unknown error');
+      log.error('A vote could not be saved:', error instanceof Error ? error.name : 'unknown error');
       saved = false;
     }
     this.running = null;
@@ -140,7 +144,7 @@ export class VoteBooth {
 
   /** Takes the results of the last vote off everybody's screen. */
   dismiss(): number | undefined {
-    if (this.running) return REFUSAL.conflict;
+    if (this.running) {return REFUSAL.conflict;}
     this.show(null);
     return undefined;
   }
@@ -151,10 +155,10 @@ export class VoteBooth {
   settle(): void {
     if (this.running && this.end() !== undefined) {
       // There is no storage to keep it in, so it is dropped.
-      console.error('A vote was dropped because there is no storage');
+      log.error('A vote was dropped because there is no storage');
       this.running = null;
     }
-    if (this.shown && (this.shown.retroId !== this.context.retroId() || !votingAllowed(this.context.phase()))) this.show(null);
+    if (this.shown && (this.shown.retroId !== this.context.retroId() || !votingAllowed(this.context.phase()))) {this.show(null);}
   }
 
   private publish(running: Running): void {
@@ -166,7 +170,7 @@ export class VoteBooth {
     this.link.show(view);
   }
 
-  private refuse(session: string, reason: 'closed' | 'already' | 'invalid' | 'zones', id?: string): void {
+  private refuse(session: string, reason: CastRefusal, id?: string): void {
     this.link.send(session, 'voteAnswer', id === undefined ? { action: 'cast', ok: false, reason } : { action: 'cast', id, ok: false, reason });
   }
 }

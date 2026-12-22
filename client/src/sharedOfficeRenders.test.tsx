@@ -86,7 +86,7 @@ describe('the render count of the office page', () => {
     const quiet = mocks.renders;
     // With the board closed, every kind of change to the notes.
     act(() => room.emit('notes', { replace: true, notes: [note('a'.repeat(24), 10, 'Uno'), note('b'.repeat(24), 90, 'Dos')], removed: [] }));
-    for (let step = 0; step < 20; step += 1) act(() => room.emit('notes', { replace: false, notes: [note('a'.repeat(24), 10 + step * 5, 'Uno')], removed: [] }));
+    for (let step = 0; step < 20; step += 1) {act(() => room.emit('notes', { replace: false, notes: [note('a'.repeat(24), 10 + step * 5, 'Uno')], removed: [] }));}
     act(() => room.emit('spotlight', { id: 'a'.repeat(24), ask: false }));
     act(() => room.emit('spotlight', null));
     act(() => room.emit('notes', { replace: false, notes: [], removed: ['b'.repeat(24)] }));
@@ -97,7 +97,7 @@ describe('the render count of the office page', () => {
     await screen.findByRole('dialog', { name: 'Retro 4' });
     const open = mocks.renders;
     expect((await screen.findAllByText('Uno')).length).toBeGreaterThan(0);
-    for (let step = 0; step < 20; step += 1) act(() => room.emit('notes', { replace: false, notes: [note('a'.repeat(24), 200 + step * 5, 'Uno')], removed: [] }));
+    for (let step = 0; step < 20; step += 1) {act(() => room.emit('notes', { replace: false, notes: [note('a'.repeat(24), 200 + step * 5, 'Uno')], removed: [] }));}
     act(() => room.emit('notes', { replace: false, notes: [note('c'.repeat(24), 300, 'Tres')], removed: [] }));
     expect((await screen.findAllByText('Tres')).length).toBeGreaterThan(0);
     expect(mocks.renders).toBe(open);

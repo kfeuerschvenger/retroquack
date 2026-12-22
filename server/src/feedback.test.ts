@@ -18,7 +18,7 @@ afterEach(() => rmSync(folder, { recursive: true, force: true }));
 /** A database in a folder, the way that the server leaves it, with the opinions that the test gives it at the dates that it gives them. */
 function seed(opinions: { text: string; name: string | null; version: string; at: string }[]): void {
   const storage = openStorage(databasePath(folder));
-  for (const { text, name, version } of opinions) storage.feedback.add({ text, name, version });
+  for (const { text, name, version } of opinions) {storage.feedback.add({ text, name, version });}
   storage.close();
   const db = new DatabaseSync(databasePath(folder));
   opinions.forEach(({ at }, index) => db.prepare('UPDATE feedback SET created_at = ? WHERE id = ?').run(at, index + 1));
@@ -67,7 +67,7 @@ describe('the feedback store', () => {
 
   it('pages from the newest to the oldest, with a cursor, and says whether more follow', () => {
     const storage = openStorage(':memory:');
-    for (let n = 1; n <= 7; n += 1) storage.feedback.add({ text: `Opinión ${n}`, name: null, version: '0.13.0' });
+    for (let n = 1; n <= 7; n += 1) {storage.feedback.add({ text: `Opinión ${n}`, name: null, version: '0.13.0' });}
     const first = storage.feedback.page(null, 3);
     expect(first.opinions.map((opinion) => opinion.id)).toEqual([7, 6, 5]);
     expect(first.more).toBe(true);

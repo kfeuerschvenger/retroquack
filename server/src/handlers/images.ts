@@ -10,7 +10,7 @@ export function imageHandlers({ deps, throttles }: RoomContext): HandlersFor<'re
   return {
     requestImageTicket: (client) => {
       const tickets = deps.images?.tickets;
-      if (tickets && ticket.take(client.sessionId)) client.send('imageTicket', { ticket: tickets.issue(client.sessionId) } satisfies ServerMessages['imageTicket']);
+      if (tickets && ticket.take(client.sessionId)) {client.send('imageTicket', { ticket: tickets.issue(client.sessionId) } satisfies ServerMessages['imageTicket']);}
     },
   };
 }

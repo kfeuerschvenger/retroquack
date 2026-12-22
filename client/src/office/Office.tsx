@@ -7,12 +7,15 @@ import { OfficeScene } from './OfficeScene.ts';
 /**
  * Mounts the Phaser game. The canvas is sized in device pixels and scaled back with CSS, because a browser zoom or a display scale of 125% would otherwise stretch some pixels more than others.
  */
-export function Office({ bridge, session, label }: { bridge: OfficeBridge; session: OfficeSession; label: string }) {
+export function Office({ bridge, session, label }: Readonly<{ bridge: OfficeBridge; session: OfficeSession; label: string }>) {
   const host = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const parent = host.current!;
-    const ratio = () => window.devicePixelRatio || 1;
+    const parent = host.current;
+    if (!parent) {
+      return undefined;
+    }
+    const ratio = () => globalThis.devicePixelRatio || 1;
     const size = () => ({ width: Math.round(parent.clientWidth * ratio()), height: Math.round(parent.clientHeight * ratio()) });
     const game = new Phaser.Game({
       type: Phaser.AUTO,
@@ -22,11 +25,11 @@ export function Office({ bridge, session, label }: { bridge: OfficeBridge; sessi
       banner: false,
       audio: { noAudio: true },
       scale: { mode: Phaser.Scale.NONE, ...size(), zoom: 1 / ratio() },
-      scene: new OfficeScene(bridge, session, window.matchMedia('(prefers-reduced-motion: reduce)').matches),
+      scene: new OfficeScene(bridge, session, globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches),
     });
     const observer = new ResizeObserver(() => {
       const { width, height } = size();
-      if (!game.isBooted || width === 0 || height === 0) return;
+      if (!game.isBooted || width === 0 || height === 0) {return;}
       game.scale.setZoom(1 / ratio());
       game.scale.resize(width, height);
     });

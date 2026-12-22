@@ -24,13 +24,17 @@ export const RECONNECTION_SECONDS = 45;
 export const REFUSAL = { wrongKey: 401, tooManyAttempts: 429, invalid: 400, notFacilitator: 403, absent: 404, taken: 409, conflict: 409, unavailable: 503 } as const;
 
 /** Control, space and invisible characters, except the two that join emoji. The braille blank counts as a symbol, so it is listed by its code. */
-const BLANK = /(?:(?!\u200D|\uFE0F)[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800])+/gu;
+const BLANK = /(?:(?!\u200D)(?!\uFE0F)[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800])+/gu;
 const VISIBLE = /[\p{L}\p{N}\p{P}\p{S}]/u;
+
+/** The longest name and the longest key that are read before they are tidied or checked. */
+const NAME_INPUT_MAX = 200;
+const KEY_INPUT_MAX = 200;
 
 /** A name with its spaces tidied up, which always has something to see. */
 export const nameSchema = z
   .string()
-  .max(200)
+  .max(NAME_INPUT_MAX)
   .transform((name) => name.replace(BLANK, ' ').trim())
   .pipe(z.string().regex(VISIBLE).max(MAX_NAME_LENGTH));
 
@@ -38,7 +42,7 @@ export const characterSchema = z.strictObject({ name: nameSchema, look: lookSche
 export type Character = z.output<typeof characterSchema>;
 
 /** What a client sends to enter. */
-export const entrySchema = z.object({ key: z.string().max(200), character: characterSchema });
+export const entrySchema = z.object({ key: z.string().max(KEY_INPUT_MAX), character: characterSchema });
 
 export const EMOTES = ['wave', 'heart', 'laugh', 'surprise', 'question', 'idea'] as const;
 export type Emote = (typeof EMOTES)[number];
@@ -50,7 +54,7 @@ export const clientMessages = {
   character: characterSchema,
   pokeDuck: z.strictObject({}),
   /** Asks for the role of facilitator, with its key. */
-  claimFacilitator: z.strictObject({ key: z.string().max(200) }),
+  claimFacilitator: z.strictObject({ key: z.string().max(KEY_INPUT_MAX) }),
   /** The facilitator gives the role to another person in the room, by their session id. */
   handOverFacilitator: z.strictObject({ to: z.string().min(1).max(64) }),
   /** The facilitator leaves the role vacant. */

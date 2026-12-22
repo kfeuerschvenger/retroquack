@@ -1,6 +1,8 @@
 """Small pixel canvas shared by the drawing scripts.
 
-Light comes from the upper left, as in the LPC characters, and every sprite is wrapped in a one pixel dark outline. Colours are written as hex strings and must belong to palette.hex.
+Light comes from the upper left, as in the LPC characters, and every sprite is wrapped in a one pixel dark outline.
+
+Colours are written as hex strings and must belong to palette.hex.
 """
 
 from __future__ import annotations
@@ -10,7 +12,9 @@ from pathlib import Path
 
 from PIL import Image
 
-PALETTE = {line.strip() for line in (Path(__file__).resolve().parent / "palette.hex").read_text().split() if line.strip()}
+PALETTE = {
+    line.strip() for line in (Path(__file__).resolve().parent / "palette.hex").read_text().split() if line.strip()
+}
 
 INK = "271920"
 WOOD = ["4b2b1a", "744b30", "a06a3c", "c8935a", "e6bd84", "f6dcae"]
@@ -53,7 +57,10 @@ class Canvas:
                 self.px(column, row, colour)
 
     def panel(self, x: int, y: int, width: int, height: int, ramp: list[str]) -> None:
-        """Fills a flat surface with a lit top and left edge and a shaded bottom and right edge. The ramp is shade, base, light."""
+        """Fills a flat surface with a lit top and left edge and a shaded bottom and right edge.
+
+        The ramp is shade, base, light.
+        """
         shade, base, light = ramp
         self.rect(x, y, width, height, base)
         self.rect(x, y + height - 1, width, 1, shade)

@@ -53,7 +53,9 @@ export class FakeRoom {
 
   /** What the server sends to this client. */
   emit(type: string, payload: unknown): void {
-    for (const listener of [...(this.handlers.get(type) ?? [])]) listener(payload as never);
+    for (const listener of this.handlers.get(type) ?? []) {
+      listener(payload as never);
+    }
   }
 
   /** How many listeners hear a type of message. */
@@ -63,14 +65,20 @@ export class FakeRoom {
 
   /** Tells every listener that the shared state changed. */
   changeState(): void {
-    [...this.stateListeners].forEach((listener) => listener());
+    for (const listener of this.stateListeners) {
+      listener();
+    }
     const once = [...this.onceListeners];
     this.onceListeners.clear();
-    once.forEach((listener) => listener());
+    for (const listener of once) {
+      listener();
+    }
   }
 
   trigger(event: 'drop' | 'reconnect' | 'leave'): void {
-    [...this.lifecycle[event]].forEach((listener) => listener());
+    for (const listener of this.lifecycle[event]) {
+      listener();
+    }
   }
 
   /** What was sent of one kind. */

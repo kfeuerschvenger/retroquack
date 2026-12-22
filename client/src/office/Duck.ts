@@ -11,8 +11,27 @@ const HOP_SECONDS = 0.6;
 const ACT_SECONDS = 0.9;
 const COLUMNS = 8;
 const FRAME = 32;
-const FEET = 30 / 32;
-const STEPS = { idle: [0, 0, 0, 1], walk: [2, 3, 4, 5], quack: [6, 7, 6, 0] };
+const FEET_ROW = 30;
+const FEET = FEET_ROW / FRAME;
+/** The frames of a row of the sheet of the duck, by what each one shows. */
+const POSE = { stand: 0, blink: 1, stepA: 2, stepB: 3, stepC: 4, stepD: 5, beak: 6, beakWide: 7 };
+const STEPS = {
+  idle: [POSE.stand, POSE.stand, POSE.stand, POSE.blink],
+  walk: [POSE.stepA, POSE.stepB, POSE.stepC, POSE.stepD],
+  quack: [POSE.beak, POSE.beakWide, POSE.beak, POSE.stand],
+};
+/** The width of the shadow under the duck. */
+const SHADOW_WIDTH = 20;
+/** How much faster or slower than the natural pace the walk may play. */
+const MIN_WALK_SCALE = 0.6;
+const MAX_WALK_SCALE = 3;
+/** How high the duck rises in a hop, in pixels. */
+const HOP_HEIGHT = 12;
+/** Where the line of a quack sits over the duck, and the depth that keeps it over everything else. */
+const QUACK_LIFT = 30;
+const QUACK_DEPTH = 950;
+/** The time between one turn of a spin and the next. */
+const SPIN_STEP_MS = 110;
 const RATES = { idle: 4, walk: 8, quack: 8 };
 
 /** Draws the shared duck. The server decides where it goes and what it does. */
@@ -35,17 +54,17 @@ export class Duck {
     this.position = { x: at.x, y: at.y };
     this.track = new Track(at);
     for (const name of ['idle', 'walk', 'quack'] as const) {
-      DIRECTIONS.forEach((direction, row) => {
+      for (const [row, direction] of DIRECTIONS.entries()) {
         scene.anims.create({
           key: `duck:${name}:${direction}`,
           frames: STEPS[name].map((step) => ({ key: 'duck', frame: row * COLUMNS + step })),
           frameRate: RATES[name],
           repeat: name === 'quack' ? 1 : -1,
         });
-      });
+      }
     }
     createGlow(scene, 'duck-glow', 'duck', FRAME, FRAME);
-    this.shadow = scene.add.image(at.x, at.y, shadowTexture(scene, 20)).setDepth(1);
+    this.shadow = scene.add.image(at.x, at.y, shadowTexture(scene, SHADOW_WIDTH)).setDepth(1);
     this.glow = scene.add.image(at.x, at.y, 'duck-glow', 0).setAlpha(0);
     this.sprite = scene.add.sprite(at.x, at.y, 'duck', 0).setOrigin(0.5, FEET).setInteractive({ useHandCursor: true });
     this.sprite.on('pointerover', () => (this.hovered = true));
@@ -61,8 +80,8 @@ export class Duck {
   }
 
   act({ action }: DuckEvent): void {
-    if (action === 'quack') this.quack();
-    else this.spin();
+    if (action === 'quack') {this.quack();}
+    else {this.spin();}
   }
 
   update(time: number, seconds: number): void {
@@ -75,13 +94,13 @@ export class Duck {
     this.busy -= seconds;
     if (this.busy <= 0) {
       const walking = speed > 1;
-      if (walking) this.direction = facing(dx, dy, this.direction);
-      sprite.anims.timeScale = walking ? Math.max(0.6, Math.min(3, speed / STROLL_SPEED)) : 1;
+      if (walking) {this.direction = facing(dx, dy, this.direction);}
+      sprite.anims.timeScale = walking ? Math.max(MIN_WALK_SCALE, Math.min(MAX_WALK_SCALE, speed / STROLL_SPEED)) : 1;
       sprite.play(`duck:${walking ? 'walk' : 'idle'}:${this.direction}`, true);
     }
     this.hop = Math.max(0, this.hop - seconds);
     const { x, y } = this.position;
-    const height = Math.round(Math.abs(Math.sin((this.hop / HOP_SECONDS) * Math.PI * 2)) * 12);
+    const height = Math.round(Math.abs(Math.sin((this.hop / HOP_SECONDS) * Math.PI * 2)) * HOP_HEIGHT);
     sprite.setPosition(x, y - height).setDepth(y);
     this.shadow.setPosition(x, y - 1);
     this.glow
@@ -98,7 +117,7 @@ export class Duck {
     this.sprite.anims.timeScale = 1;
     this.sprite.play(`duck:quack:${this.direction}`);
     const text = this.scene.add
-      .text(this.sprite.x, this.sprite.y - 30, es.duck.quack, {
+      .text(this.sprite.x, this.sprite.y - QUACK_LIFT, es.duck.quack, {
         fontFamily: '"Pixelify Sans Variable", monospace',
         fontSize: '12px',
         color: '#271920',
@@ -107,7 +126,7 @@ export class Duck {
         resolution: 4,
       })
       .setOrigin(0.5, 1)
-      .setDepth(950);
+      .setDepth(QUACK_DEPTH);
     this.scene.tweens.add({ targets: text, y: text.y - 8, duration: 1100, onComplete: () => text.destroy() });
     this.scene.tweens.add({ targets: text, alpha: 0, delay: 750, duration: 350 });
   }
@@ -115,11 +134,11 @@ export class Duck {
   /** Turns around on the spot, one direction at a time. */
   private spin(): void {
     this.busy = ACT_SECONDS;
-    SPIN.forEach((direction, index) =>
-      this.scene.time.delayedCall(index * 110, () => {
+    for (const [index, direction] of SPIN.entries()) {
+      this.scene.time.delayedCall(index * SPIN_STEP_MS, () => {
         this.direction = direction;
         this.sprite.play(`duck:idle:${direction}`);
-      }),
-    );
+      });
+    }
   }
 }

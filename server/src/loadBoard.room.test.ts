@@ -40,9 +40,9 @@ async function withRole<T>(work: (facilitator: Session) => Promise<T>): Promise<
 /** Puts the office back as a test found it: no notes, and a retro that waits. */
 async function restoreOffice(): Promise<void> {
   const open = storage.retros.open();
-  if (!open || (open.phase === 'waiting' && storage.notes.count(open.id) === 0)) return;
+  if (!open || (open.phase === 'waiting' && storage.notes.count(open.id) === 0)) {return;}
   await withRole(async (facilitator) => {
-    for (const { id } of await readBoard(facilitator)) await facilitator.note('deleteNote', { id }, 'delete');
+    for (const { id } of await readBoard(facilitator)) {await facilitator.note('deleteNote', { id }, 'delete');}
     while (facilitator.room.state.retro.phase !== 'waiting') {
       const from = facilitator.room.state.retro.phase as Phase;
       expect(await facilitator.retro('moveRetro', { from, direction: 'back' })).toBeUndefined();
@@ -62,6 +62,7 @@ describe('the load test with board traffic', () => {
     // Every writer starts by making a note, and an honest pace meets no throttle of the room.
     expect(board!.requests.create).toBeGreaterThan(0);
     expect(board!.refused).toBe(0);
+    expect(board!.writerFailures).toBe(0);
     expect(board!.echo.create.length).toBeGreaterThan(0);
     expect(board!.fanOut.length).toBeGreaterThan(0);
     // The walking and the board are counted apart, and the board's share is not nothing.

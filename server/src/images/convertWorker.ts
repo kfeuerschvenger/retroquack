@@ -10,7 +10,7 @@ export interface WorkerRequest {
 /** What the worker answers. */
 export type WorkerReply = ({ ok: true } & Converted) | { ok: false; code: ImageFailureCode };
 
-if (!parentPort) throw new Error('This file runs as a worker of the image pool');
+if (!parentPort) {throw new Error('This file runs as a worker of the image pool');}
 const port = parentPort;
 
 // A worker converts one image at a time, because the pool sends the next one only after the answer.

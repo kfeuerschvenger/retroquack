@@ -14,7 +14,7 @@ vi.mock('./net/session.ts', async (importOriginal) => ({ ...(await importOrigina
 // The game engine does not run in the test browser, and it has its own tests. This stands where it stands, and fails the way a broken download or a broken scene would.
 vi.mock('./office/Office.tsx', () => ({
   Office: ({ label }: { label: string }) => {
-    if (mocks.officeBroken) throw new Error('The office could not start');
+    if (mocks.officeBroken) {throw new Error('The office could not start');}
     return <div role="img" aria-label={label} />;
   },
 }));

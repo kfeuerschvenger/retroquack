@@ -39,7 +39,7 @@ export const OfficeContext = createContext<OfficeContextValue | null>(null);
 export const RoomContext = createContext<RoomContextValue | null>(null);
 
 function required<T>(value: T | null, name: string): T {
-  if (value === null) throw new Error(`${name} is read outside the office`);
+  if (value === null) {throw new Error(`${name} is read outside the office`);}
   return value;
 }
 

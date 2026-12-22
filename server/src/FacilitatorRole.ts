@@ -1,4 +1,5 @@
 import { REFUSAL, type FacilitatorAction, type OfficeRoomState, type ServerMessages } from '@retroquack/shared';
+import { log } from './log.ts';
 import type { OfficeDeps } from './OfficeDeps.ts';
 import type { Peer } from './Peer.ts';
 import type { RetroDirector } from './RetroDirector.ts';
@@ -43,23 +44,38 @@ export class FacilitatorRole {
   /** A person takes the role when it is vacant and they know its key. */
   async claim(client: Peer, key: string): Promise<void> {
     const address = this.link.addressOf(client.sessionId);
-    if (address === undefined) return;
-    if (this.holds(client.sessionId)) return this.answer(client, 'claim');
-    if (this.state.facilitator !== '') return this.answer(client, 'claim', REFUSAL.taken);
+    if (address === undefined) {return;}
+    if (this.holds(client.sessionId)) {
+      this.answer(client, 'claim');
+      return;
+    }
+    if (this.state.facilitator !== '') {
+      this.answer(client, 'claim', REFUSAL.taken);
+      return;
+    }
     const { facilitatorLimiter } = this.deps;
-    if (!facilitatorLimiter.start(address)) return this.answer(client, 'claim', REFUSAL.tooManyAttempts);
+    if (!facilitatorLimiter.start(address)) {
+      this.answer(client, 'claim', REFUSAL.tooManyAttempts);
+      return;
+    }
     let success = false;
     try {
       success = await matchesKey(key, this.deps.facilitatorKeyHash);
     } catch (error) {
-      console.error('The facilitator key could not be checked', error);
+      log.error('The facilitator key could not be checked', error);
     } finally {
       facilitatorLimiter.finish(address, success);
     }
-    if (!success) return this.answer(client, 'claim', REFUSAL.wrongKey);
+    if (!success) {
+      this.answer(client, 'claim', REFUSAL.wrongKey);
+      return;
+    }
     // The check takes time, and in that time somebody else may have taken the role, or this person may have left.
-    if (!this.state.people.has(client.sessionId)) return;
-    if (this.state.facilitator !== '') return this.answer(client, 'claim', REFUSAL.taken);
+    if (!this.state.people.has(client.sessionId)) {return;}
+    if (this.state.facilitator !== '') {
+      this.answer(client, 'claim', REFUSAL.taken);
+      return;
+    }
     this.state.facilitator = client.sessionId;
     // A retro is there from the moment that somebody facilitates, waiting for them to set it up. An open one is left as it is.
     let retroFailed = false;
@@ -67,7 +83,7 @@ export class FacilitatorRole {
       const code = this.director.create();
       if (code !== undefined) {
         retroFailed = true;
-        console.error(`The retro of a new facilitator could not be opened (code ${code})`);
+        log.error(`The retro of a new facilitator could not be opened (code ${code})`);
       }
     }
     this.publishMarks();
@@ -76,17 +92,17 @@ export class FacilitatorRole {
 
   /** Only the facilitator gives the role, and only to somebody who is in the room with a live connection. */
   handOver(client: Peer, to: string): void {
-    if (!this.holds(client.sessionId)) return this.answer(client, 'handOver', REFUSAL.notFacilitator);
+    if (!this.holds(client.sessionId)) {return this.answer(client, 'handOver', REFUSAL.notFacilitator);}
     const person = this.state.people.get(to);
-    if (to === client.sessionId) return this.answer(client, 'handOver', REFUSAL.invalid);
-    if (!person?.online) return this.answer(client, 'handOver', REFUSAL.absent);
+    if (to === client.sessionId) {return this.answer(client, 'handOver', REFUSAL.invalid);}
+    if (!person?.online) {return this.answer(client, 'handOver', REFUSAL.absent);}
     this.set(to);
     this.publishMarks();
     this.answer(client, 'handOver');
   }
 
   drop(client: Peer): void {
-    if (!this.holds(client.sessionId)) return this.answer(client, 'drop', REFUSAL.notFacilitator);
+    if (!this.holds(client.sessionId)) {return this.answer(client, 'drop', REFUSAL.notFacilitator);}
     this.set('');
     this.publishMarks();
     this.answer(client, 'drop');
@@ -94,7 +110,7 @@ export class FacilitatorRole {
 
   /** A connection that held the role is gone for good, so the role falls vacant. */
   release(session: string): void {
-    if (this.holds(session)) this.set('');
+    if (this.holds(session)) {this.set('');}
   }
 
   /**
@@ -104,7 +120,7 @@ export class FacilitatorRole {
     const who = this.director.whoMarked();
     for (const client of this.link.peers()) {
       const update: ServerMessages['marks'] = { mine: this.director.markOf(client.sessionId) };
-      if (this.holds(client.sessionId)) Object.assign(update, who);
+      if (this.holds(client.sessionId)) {Object.assign(update, who);}
       client.send('marks', update);
     }
   }
@@ -115,7 +131,7 @@ export class FacilitatorRole {
   private set(id: string): void {
     this.state.facilitator = id;
     this.director.collapse();
-    if (id === '') this.votes.end();
+    if (id === '') {this.votes.end();}
   }
 
   private answer(client: Peer, action: FacilitatorAction, code?: number, retroFailed = false): void {

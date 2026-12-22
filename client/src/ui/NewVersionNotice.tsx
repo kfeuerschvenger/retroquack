@@ -10,15 +10,15 @@ interface Props {
 }
 
 /** Tells somebody who kept the page open that a newer version is out. It never reloads by itself, because the person may be writing a note. Dismissing it holds for that version of the server only. */
-export function NewVersionNotice({ server, own }: Props) {
+export function NewVersionNotice({ server, own }: Readonly<Props>) {
   const [dismissed, setDismissed] = useState<string | null>(null);
   const show = isNewerVersion(server, own) && dismissed !== server;
   return (
-    <div role="status" className="new-version empty:hidden">
+    <output className="new-version empty:hidden">
       {show && (
         <>
           <span>{es.newVersion.message}</span>
-          <button type="button" className="small-button" onClick={() => window.location.reload()}>
+          <button type="button" className="small-button" onClick={() => globalThis.location.reload()}>
             {es.newVersion.reload}
           </button>
           <button type="button" className="small-button" onClick={() => setDismissed(server)}>
@@ -26,6 +26,6 @@ export function NewVersionNotice({ server, own }: Props) {
           </button>
         </>
       )}
-    </div>
+    </output>
   );
 }

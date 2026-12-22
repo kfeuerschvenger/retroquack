@@ -17,7 +17,7 @@ const DIRECTIONS: [string, number, number][] = [
 
 function run(frame: number, seconds: number, step: (at: Point, frameLength: number) => Point, from: Point): Point {
   let at = from;
-  for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += frame) at = step(at, frame);
+  for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += frame) {at = step(at, frame);}
   return at;
 }
 
@@ -89,7 +89,7 @@ describe('reportRoute', () => {
     const from = { x: 80, y: 137 };
     const end = walkKeys(corner, from, 1, 1, MAX_FRAME_SECONDS, trail);
     const route = reportRoute(corner, from, trail, end);
-    expect(route.length).toBe(trail.length + 1);
+    expect(route).toHaveLength(trail.length + 1);
     expect(route.at(-1)).toEqual(end);
   });
 });

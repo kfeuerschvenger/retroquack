@@ -1,0 +1,4 @@
+[run]
+# Relative paths keep coverage.xml valid inside the scanner container, where the repository is mounted somewhere else.
+relative_files = True
+source = tools/pixelart

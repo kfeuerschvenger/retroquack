@@ -29,7 +29,7 @@ afterEach(async () => {
   const leaving = open.splice(0);
   const roomId = leaving[0]?.roomId;
   await Promise.all(leaving.map((room) => room.leave()));
-  if (roomId) await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));
+  if (roomId) {await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));}
 });
 
 async function enter(name: string): Promise<Office> {
@@ -37,7 +37,7 @@ async function enter(name: string): Promise<Office> {
   const room = (await client.join(ROOM_NAME, { key: KEY, character: { name, look: DEFAULT_LOOK } }, OfficeRoomState)) as unknown as Office;
   const received: { type: string; payload: unknown }[] = [];
   log.set(room, received);
-  for (const type of TYPES) room.onMessage(type, (payload: unknown) => void received.push({ type, payload }));
+  for (const type of TYPES) {room.onMessage(type, (payload: unknown) => void received.push({ type, payload }));}
   room.onMessage('*', (type: string | number, payload: unknown) => void received.push({ type: String(type), payload }));
   open.push(room);
   await vi.waitFor(() => expect(room.state.people?.get(room.sessionId)).toBeDefined());
@@ -82,7 +82,7 @@ async function release(boss: Office) {
 async function askArchive(room: Office): Promise<ArchiveList> {
   const before = received(room, 'archive').length;
   room.send('requestArchive', {});
-  await vi.waitFor(() => expect(received(room, 'archive').length).toBe(before + 1));
+  await vi.waitFor(() => expect(received(room, 'archive')).toHaveLength(before + 1));
   return received<ArchiveList>(room, 'archive').at(-1)!;
 }
 
@@ -91,7 +91,7 @@ async function askBoard(room: Office, boardId: string): Promise<ArchivedBoardAns
   await sleep(120);
   const before = received(room, 'archivedBoard').length;
   room.send('requestArchivedBoard', { id: boardId });
-  await vi.waitFor(() => expect(received(room, 'archivedBoard').length).toBe(before + 1));
+  await vi.waitFor(() => expect(received(room, 'archivedBoard')).toHaveLength(before + 1));
   return received<ArchivedBoardAnswer>(room, 'archivedBoard').at(-1)!;
 }
 
@@ -118,7 +118,7 @@ async function closedRetro(boss: Office, writer: Office, n: number, withVote = f
   const actions = storage.notes.list(retroId).filter((note) => note.region === 'actions');
   const [last] = actions.slice(-1);
   for (const note of actions) {
-    if (note === last) expect(await retroAsk(boss, 'closeRetro')).toMatchObject({ ok: false, code: REFUSAL.conflict });
+    if (note === last) {expect(await retroAsk(boss, 'closeRetro')).toMatchObject({ ok: false, code: REFUSAL.conflict });}
     await sleep(120);
     boss.send('reviewAction', { id: note.id, status: note.id === id(n) ? 'keep' : 'drop' });
     await vi.waitFor(() => expect(noteAnswers(boss)).toContainEqual({ action: 'review', id: note.id, ok: true }));
@@ -152,7 +152,7 @@ describe('the archive over the wire', () => {
     expect(listed.retros[0]).toMatchObject({ id: retroId });
     const answer = await askBoard(other, retroId);
     expect(answer.ok).toBe(true);
-    if (!answer.ok) return;
+    if (!answer.ok) {return;}
     const texts = answer.board.notes.map((note) => documentText(note.content));
     expect(texts).toContain('Alertas 100');
     expect(texts).toContain('Se descarta 100');
@@ -214,7 +214,7 @@ describe('the archive over the wire', () => {
     }
     const count = received(writer, 'voteAnswer').length;
     writer.send('castVote', { id: 'whatever', option: 0 });
-    await vi.waitFor(() => expect(received(writer, 'voteAnswer').length).toBe(count + 1));
+    await vi.waitFor(() => expect(received(writer, 'voteAnswer')).toHaveLength(count + 1));
     expect(received<VoteAnswer>(writer, 'voteAnswer').at(-1)).toMatchObject({ ok: false, reason: 'closed' });
     expect(await retroAsk(boss, 'discardRetro')).toMatchObject({ ok: false });
     expect(await retroAsk(boss, 'moveRetro', { from: 'closing', direction: 'back' })).toMatchObject({ ok: false });

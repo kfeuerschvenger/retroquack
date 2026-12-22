@@ -40,19 +40,19 @@ afterEach(async () => {
   const roomId = leaving[0]?.roomId;
   await Promise.all(leaving.map((room) => room.leave()));
   // The server finishes with the people that left a moment later, and the next test must start with an empty office.
-  if (roomId) await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));
+  if (roomId) {await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));}
   // Taking the role opens a retro that outlives the person, so the next test would find it open.
   const director = roomId ? (matchMaker.getLocalRoomById(roomId) as unknown as { director?: RetroDirector } | undefined)?.director : undefined;
   while (director?.isOpen) {
-    if (director.phase === 'closing') director.close();
-    else director.move(director.phase!, 'next');
+    if (director.phase === 'closing') {director.close();}
+    else {director.move(director.phase!, 'next');}
   }
 });
 
 async function enter(name = 'Ana', key = KEY, look: object = DEFAULT_LOOK): Promise<Office> {
   const client = new Client(`http://localhost:${PORT}`);
   const room = (await client.join(ROOM_NAME, { key, character: { name, look } }, OfficeRoomState)) as unknown as Office;
-  for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'clock']) room.onMessage(type, () => {});
+  for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'clock']) {room.onMessage(type, () => {});}
   listenToMarks(room);
   open.push(room);
   await vi.waitFor(() => expect(room.state.people?.get(room.sessionId)).toBeDefined());
@@ -116,7 +116,7 @@ describe('entering', () => {
   });
 
   it('refuses one person too many, and never opens a second office', async () => {
-    for (let person = 0; person < MAX_PEOPLE; person += 1) await enter(`P${person}`);
+    for (let person = 0; person < MAX_PEOPLE; person += 1) {await enter(`P${person}`);}
     await expect(enter('Late')).rejects.toBeDefined();
     const client = new Client(`http://localhost:${PORT}`);
     await expect(client.create(ROOM_NAME, { key: KEY, character: { name: 'Eva', look: DEFAULT_LOOK } })).rejects.toBeDefined();
@@ -144,7 +144,7 @@ describe('in the office', () => {
     luis.onMessage('emote', (payload: unknown) => heard.push(payload));
     const quacks = vi.fn();
     luis.onMessage('duck', quacks);
-    for (let time = 0; time < 5; time += 1) ana.send('emote', { emote: 'heart' });
+    for (let time = 0; time < 5; time += 1) {ana.send('emote', { emote: 'heart' });}
     ana.send('pokeDuck', {});
     await vi.waitFor(() => expect(quacks).toHaveBeenCalledWith({ action: 'quack' }));
     expect(heard).toEqual([{ id: ana.sessionId, emote: 'heart' }]);
@@ -246,7 +246,7 @@ describe('the facilitator role', () => {
         const body = JSON.stringify({ key: KEY, character: { name: 'Eva', look: DEFAULT_LOOK } });
         const answer = await fetch(`http://localhost:${PORT}/matchmake/join/${ROOM_NAME}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-real-ip': address }, body });
         const room = (await new Client(`http://localhost:${PORT}`).consumeSeatReservation((await answer.json()) as Parameters<Client['consumeSeatReservation']>[0], OfficeRoomState)) as unknown as Office;
-        for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'clock']) room.onMessage(type, () => {});
+        for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'clock']) {room.onMessage(type, () => {});}
         listenToMarks(room);
         open.push(room);
         return room;
@@ -400,7 +400,7 @@ const move = (room: Office, from: Phase, direction: 'next' | 'back' = 'next') =>
 /** Closes the open retro from the phase it is in, so that the next test starts without one. */
 async function finish(facilitator: Office): Promise<void> {
   const phases: Phase[] = ['waiting', 'writing', 'reveal', 'discussion', 'closing'];
-  for (const from of phases.slice(phases.indexOf(retro(facilitator).phase as Phase))) await move(facilitator, from);
+  for (const from of phases.slice(phases.indexOf(retro(facilitator).phase as Phase))) {await move(facilitator, from);}
   await retroAsk(facilitator, 'closeRetro');
   await vi.waitFor(() => expect(retro(facilitator).id).toBe(''));
 }
@@ -467,7 +467,7 @@ describe('the retro', () => {
     expect(await retroAsk(ana, 'createRetro', { title: textDocument('Siguiente') })).toEqual({ action: 'create', ok: true });
     await vi.waitFor(() => expect(retro(luis).sprint).toBe(13));
     expect(retro(luis).phase).toBe('waiting');
-    for (const from of ['waiting', 'writing', 'reveal', 'discussion'] as const) await move(ana, from);
+    for (const from of ['waiting', 'writing', 'reveal', 'discussion'] as const) {await move(ana, from);}
     await retroAsk(ana, 'closeRetro');
     await vi.waitFor(() => expect(retro(luis).id).toBe(''));
   });
@@ -566,8 +566,8 @@ describe('the retro', () => {
     // The state that everybody shares holds no name behind a mark, and a person is only told their own.
     expect(JSON.stringify(luis.state.toJSON())).not.toContain('"ready"');
     for (const other of [luis, eva]) {
-      for (const update of received.get(other)!) expect(update).not.toHaveProperty('ready');
-      for (const update of received.get(other)!) expect(update).not.toHaveProperty('more');
+      for (const update of received.get(other)!) {expect(update).not.toHaveProperty('ready');}
+      for (const update of received.get(other)!) {expect(update).not.toHaveProperty('more');}
     }
     expect(lastMarks(luis)).toEqual({ mine: 'more' });
     expect(lastMarks(eva)).toEqual({ mine: 'ready' });
@@ -588,7 +588,7 @@ describe('the retro', () => {
     await move(ana, 'waiting');
     const times: number[] = [];
     ana.onMessage('clock', ({ now }: ServerMessages['clock']) => times.push(now));
-    for (let count = 0; count < 5; count += 1) ana.send('clock', {});
+    for (let count = 0; count < 5; count += 1) {ana.send('clock', {});}
     luis.send('markReady', { mark: 'ready' });
     luis.send('markReady', { mark: 'more' });
     await vi.waitFor(() => expect(retro(ana).readyCount).toBe(1));

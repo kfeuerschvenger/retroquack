@@ -16,7 +16,7 @@ function searched(width: number, height: number, data: ArrayLike<number>): Uint8
         for (let dx = -REACH; dx <= REACH; dx += 1) {
           const sx = x + dx;
           const sy = y + dy;
-          if (sx < 0 || sy < 0 || sx >= width || sy >= height || data[(sy * width + sx) * 4 + 3] === 0) continue;
+          if (sx < 0 || sy < 0 || sx >= width || sy >= height || data[(sy * width + sx) * 4 + 3] === 0) {continue;}
           nearest = Math.min(nearest, Math.hypot(dx, dy));
         }
       }
@@ -31,17 +31,17 @@ function searched(width: number, height: number, data: ArrayLike<number>): Uint8
 function sprite(width: number, height: number): Uint8ClampedArray {
   const data = new Uint8ClampedArray(width * height * 4);
   const fill = (x: number, y: number) => {
-    if (x >= 0 && y >= 0 && x < width && y < height) data[(y * width + x) * 4 + 3] = 255;
+    if (x >= 0 && y >= 0 && x < width && y < height) {data[(y * width + x) * 4 + 3] = 255;}
   };
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const body = x >= 22 && x < 44 && y >= 20 && y < 38;
       const radius = Math.hypot(x - 20, y - 50);
-      if (body || (radius < 11 && radius > 5)) fill(x, y);
+      if (body || (radius < 11 && radius > 5)) {fill(x, y);}
     }
   }
-  for (let x = 4; x < 40; x += 1) fill(x, 8);
-  for (let y = 0; y < 14; y += 1) fill(width - 1, y);
+  for (let x = 4; x < 40; x += 1) {fill(x, 8);}
+  for (let y = 0; y < 14; y += 1) {fill(width - 1, y);}
   fill(60, 58);
   fill(3, 30);
   fill(0, height - 1);
@@ -63,7 +63,7 @@ describe('glowPixels', () => {
       [1, 1, [[0, 0]]],
     ] as const) {
       const data = new Uint8ClampedArray(width * height * 4);
-      for (const [x, y] of set) data[(y * width + x) * 4 + 3] = 255;
+      for (const [x, y] of set) {data[(y * width + x) * 4 + 3] = 255;}
       expect(Array.from(glowPixels(width, height, data))).toEqual(Array.from(searched(width, height, data)));
     }
   });

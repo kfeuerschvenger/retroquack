@@ -22,7 +22,7 @@ export class Throttle {
 
   /** Whether the action may go ahead now, and when it may, starts the wait. A connection that is not in the room never may. */
   take(session: string): boolean {
-    if (!this.ready(session)) return false;
+    if (!this.ready(session)) {return false;}
     this.spend(session);
     return true;
   }
@@ -43,7 +43,7 @@ export class Throttles {
   /** The throttle of one kind of action. Asking again for the same key gives the same wait, and the same key with another interval is a mistake. */
   limit(key: string, intervalMs: number): Throttle {
     const known = this.intervals.get(key);
-    if (known !== undefined && known !== intervalMs) throw new Error(`The throttle ${key} already has an interval of ${known} ms`);
+    if (known !== undefined && known !== intervalMs) {throw new Error(`The throttle ${key} already has an interval of ${known} ms`);}
     this.intervals.set(key, intervalMs);
     return new Throttle(this, key, intervalMs);
   }

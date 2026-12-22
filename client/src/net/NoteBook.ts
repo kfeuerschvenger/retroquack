@@ -52,6 +52,15 @@ function imageLabel(content: RichDocument): string {
   return typeof alt === 'string' && alt !== '' ? alt : 'Imagen';
 }
 
+/** What a note says in words. A note that is only an image is read by its description, or just as an image. */
+function textOf(content: RichDocument): string {
+  const text = documentText(content);
+  if (text) {
+    return text;
+  }
+  return imageHashes(content).length > 0 ? imageLabel(content) : '';
+}
+
 const NO_NOTES: NoteState = { notes: [], spotlight: null, problem: null };
 
 /**
@@ -95,7 +104,7 @@ export class NoteBook {
 
   /** Follows the retro: another retro or another phase changes what the server tells us, so the notes are asked for again. */
   follow(retroId: string, phase: string | null): void {
-    if (retroId === this.retroId && phase === this.phase) return;
+    if (retroId === this.retroId && phase === this.phase) {return;}
     if (retroId !== this.retroId) {
       this.retroId = retroId;
       this.keys = retroId === '' ? {} : recallNoteKeys(retroId);
@@ -112,18 +121,21 @@ export class NoteBook {
       this.views = new Map();
       this.forgetMissing(notes);
     }
-    removed.forEach((id) => this.views.delete(id));
+    for (const id of removed) {
+      this.views.delete(id);
+    }
     for (const note of notes) {
       const before = this.views.get(note.id);
       // A note that this browser wrote keeps its text when a move or a tidy up arrives without it.
-      this.views.set(note.id, note.hidden && before && !before.hidden && !replace && note.id in this.keys ? { ...before, x: note.x, y: note.y } : note);
+      const keptLocally = note.hidden && !replace && note.id in this.keys;
+      this.views.set(note.id, keptLocally && before && !before.hidden ? { ...before, x: note.x, y: note.y } : note);
     }
     this.publish();
   }
 
   /** The ticket that lets this connection send images, asked for when the first one is sent and kept for as long as the connection lasts. */
   imageTicket(): Promise<string> {
-    if (this.ticket) return Promise.resolve(this.ticket);
+    if (this.ticket) {return Promise.resolve(this.ticket);}
     this.ticketRequest ??= request<string | null>({
       listen: (settle) => {
         this.ticketWaiter = settle;
@@ -132,7 +144,7 @@ export class NoteBook {
       send: () => this.send('requestImageTicket', {}),
       silence: () => null,
     }).then((ticket) => {
-      if (ticket !== null) return ticket;
+      if (ticket !== null) {return ticket;}
       this.ticketRequest = null;
       throw new Error('The server did not send a ticket');
     });
@@ -152,13 +164,13 @@ export class NoteBook {
 
   applyAnswer(answer: NoteAnswer): void {
     const waiter = this.waiting.get(this.waitKey(answer.action, answer.id));
-    if (waiter) return waiter(answer);
+    if (waiter) {return waiter(answer);}
     this.report(answer);
   }
 
   /** Shows a refusal that nobody else is going to show, until the person dismisses it. */
   report(answer: NoteAnswer): void {
-    if (answer.ok) return;
+    if (answer.ok) {return;}
     this.problems += 1;
     this.problem = { action: answer.action, reason: answer.reason, count: this.problems };
     this.publish();
@@ -178,7 +190,7 @@ export class NoteBook {
     rememberNoteKey(this.retroId, id, key);
     return this.ask('create', id, () => this.send('createNote', { id, key, region, content, ...at })).then((answer) => {
       // Only the server's refusal means that the note does not exist. After a timeout it may have been made, and its key is the only way to edit it later.
-      if (!answer.ok && !this.timedOut.has(answer)) this.drop(id);
+      if (!answer.ok && !this.timedOut.has(answer)) {this.drop(id);}
       return answer;
     });
   }
@@ -189,7 +201,7 @@ export class NoteBook {
 
   remove(id: string): Promise<NoteAnswer> {
     return this.ask('delete', id, () => this.send('deleteNote', { id, ...this.proof(id) })).then((answer) => {
-      if (answer.ok) this.drop(id);
+      if (answer.ok) {this.drop(id);}
       return answer;
     });
   }
@@ -207,7 +219,7 @@ export class NoteBook {
   /** Moves a note on this screen at once and tells the server, which has the last word. */
   move(id: string, x: number, y: number): void {
     const view = this.views.get(id);
-    if (view) this.views.set(id, { ...view, x, y });
+    if (view) {this.views.set(id, { ...view, x, y });}
     this.publish();
     this.send('moveNote', { id, x, y, ...this.proof(id) });
   }
@@ -238,7 +250,7 @@ export class NoteBook {
   private forgetMissing(notes: readonly NoteView[]): void {
     const present = new Set(notes.map(({ id }) => id));
     for (const id of Object.keys(this.keys)) {
-      if (!present.has(id) && !this.waiting.has(this.waitKey('create', id))) this.drop(id);
+      if (!present.has(id) && !this.waiting.has(this.waitKey('create', id))) {this.drop(id);}
     }
   }
 
@@ -280,7 +292,9 @@ export class NoteBook {
     });
     this.items = items;
     this.snapshot = { notes, spotlight: this.spotlighted, problem: this.problem };
-    this.listeners.forEach((listener) => listener());
+    for (const listener of this.listeners) {
+      listener();
+    }
   }
 
   private itemOf(view: NoteView, mine: boolean): NoteItem {
@@ -291,8 +305,7 @@ export class NoteBook {
       y: view.y,
       stackId: view.hidden ? null : view.stackId,
       hidden: view.hidden,
-      // A note that is only an image is read by its description, or just as an image.
-      text: view.hidden ? '' : documentText(view.content) || (imageHashes(view.content).length > 0 ? imageLabel(view.content) : ''),
+      text: view.hidden ? '' : textOf(view.content),
       content: view.hidden ? null : view.content,
       mine,
       owner: view.hidden ? null : view.owner,

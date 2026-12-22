@@ -14,9 +14,9 @@ interface Props {
 /**
  * The names of the zones, written over the floor with how many people stand in each: live while the vote is open, and the final count once it ended. It repeats what the panel says, so a screen reader skips it.
  */
-export function ZoneLabels({ bridge, vote, standing }: Props) {
+export function ZoneLabels({ bridge, vote, standing }: Readonly<Props>) {
   const count = useSyncExternalStore(bridge.subscribe, () => bridge.getState().zones.length);
-  if (!vote || vote.mode !== 'zones') return null;
+  if (vote?.mode !== 'zones') {return null;}
   const ended = vote.status === 'ended';
   return (
     <div aria-hidden className="zone-labels">
@@ -34,13 +34,13 @@ export function ZoneLabels({ bridge, vote, standing }: Props) {
 }
 
 /** One zone. The floor moves under the camera at every step, so its place and size are written into the page directly and never go through a render. */
-function ZoneLabel({ bridge, index, here, children }: { bridge: OfficeBridge; index: number; here: true | undefined; children: ReactNode }) {
+function ZoneLabel({ bridge, index, here, children }: Readonly<{ bridge: OfficeBridge; index: number; here: true | undefined; children: ReactNode }>) {
   const element = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     const follow = () => {
       const rect = bridge.getState().zones[index];
       const style = element.current?.style;
-      if (!rect || !style) return;
+      if (!rect || !style) {return;}
       style.transform = `translate(${rect.x}px, ${rect.y}px)`;
       style.width = `${rect.width}px`;
       style.height = `${rect.height}px`;

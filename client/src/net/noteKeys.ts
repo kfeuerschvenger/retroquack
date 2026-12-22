@@ -18,10 +18,13 @@ function randomHex(bytes: number): string {
   return Array.from(values, (value) => value.toString(16).padStart(2, '0')).join('');
 }
 
+const NOTE_ID_BYTES = 12;
+const OWNER_KEY_BYTES = 24;
+
 /** A new note id, which the browser makes so that it knows the note before the server answers. */
-export const newNoteId = (): string => randomHex(12);
+export const newNoteId = (): string => randomHex(NOTE_ID_BYTES);
 /** A new ownership key: 192 random bits that never leave this browser except to prove a note is its own. The server keeps only a hash. */
-export const newOwnerKey = (): string => randomHex(24);
+export const newOwnerKey = (): string => randomHex(OWNER_KEY_BYTES);
 
 function readAll(): Record<string, NoteKeys> {
   try {
@@ -45,7 +48,7 @@ export function rememberNoteKey(retroId: string, noteId: string, key: string): v
     const all = readAll();
     all[retroId] = { ...all[retroId], [noteId]: key };
     const retros = Object.keys(all);
-    for (const old of retros.slice(0, Math.max(0, retros.length - RETROS_KEPT))) delete all[old];
+    for (const old of retros.slice(0, Math.max(0, retros.length - RETROS_KEPT))) {delete all[old];}
     localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
   } catch {
     // Nothing to do: the key stays in memory.

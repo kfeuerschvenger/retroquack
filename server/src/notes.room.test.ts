@@ -30,7 +30,7 @@ afterEach(async () => {
   const leaving = open.splice(0);
   const roomId = leaving[0]?.roomId;
   await Promise.all(leaving.map((room) => room.leave()));
-  if (roomId) await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));
+  if (roomId) {await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));}
 });
 
 async function enter(name: string): Promise<Office> {
@@ -38,7 +38,7 @@ async function enter(name: string): Promise<Office> {
   const room = (await client.join(ROOM_NAME, { key: KEY, character: { name, look: DEFAULT_LOOK } }, OfficeRoomState)) as unknown as Office;
   const received: { type: string; payload: unknown }[] = [];
   log.set(room, received);
-  for (const type of TYPES) room.onMessage(type, (payload: unknown) => void received.push({ type, payload }));
+  for (const type of TYPES) {room.onMessage(type, (payload: unknown) => void received.push({ type, payload }));}
   room.onMessage('*', (type: string | number, payload: unknown) => void received.push({ type: String(type), payload }));
   open.push(room);
   await vi.waitFor(() => expect(room.state.people?.get(room.sessionId)).toBeDefined());
@@ -58,9 +58,9 @@ const key = (n: number) => (n + offset).toString(16).padStart(48, '0');
 function held(room: Office, mine: readonly string[] = []): Map<string, NoteView> {
   const notes = new Map<string, NoteView>();
   for (const { type, payload } of log.get(room)!) {
-    if (type !== 'notes') continue;
+    if (type !== 'notes') {continue;}
     const update = payload as ServerMessages['notes'];
-    if (update.replace) notes.clear();
+    if (update.replace) {notes.clear();}
     update.removed.forEach((removed) => notes.delete(removed));
     update.notes.forEach((note) => {
       const before = notes.get(note.id);
@@ -98,7 +98,7 @@ function retroAsk(room: Office, type: string, payload: object = {}): Promise<Ret
       reject(new Error(`No answer to ${type}`));
     }, 5000);
     const stop = room.onMessage('retroAnswer', (answer: RetroAnswer) => {
-      if (action !== undefined && answer.action !== action) return;
+      if (action !== undefined && answer.action !== action) {return;}
       clearTimeout(timer);
       stop();
       resolve(answer);
@@ -130,14 +130,14 @@ async function finish(boss: Office): Promise<void> {
     expect(attempt).toBeLessThan(40);
     const from = phaseOf(boss) as Phase;
     const answer = await retroAsk(boss, 'moveRetro', { from, direction: 'next' });
-    if (answer.ok) await vi.waitFor(() => expect(phaseOf(boss)).not.toBe(from));
-    else await sleep(50);
+    if (answer.ok) {await vi.waitFor(() => expect(phaseOf(boss)).not.toBe(from));}
+    else {await sleep(50);}
   }
   // The closing review has to decide about every action before the retro closes.
   boss.send('requestNotes', { keys: [] });
   await sleep(300);
   for (const note of held(boss).values()) {
-    if (note.region === 'actions') boss.send('reviewAction', { id: note.id, status: 'drop' });
+    if (note.region === 'actions') {boss.send('reviewAction', { id: note.id, status: 'drop' });}
     await sleep(120);
   }
   expect(await retroAsk(boss, 'closeRetro')).toMatchObject({ ok: true });
@@ -203,7 +203,7 @@ describe('notes over the wire', () => {
     luis.send('spotlightNote', { id: id(1), ask: true });
     await vi.waitFor(() => expect(answers(luis)).toEqual([{ action: 'spotlight', ok: false, reason: 'notFacilitator' }]));
     boss.send('spotlightNote', { id: id(1), ask: true });
-    for (const room of [ana, luis, boss]) await vi.waitFor(() => expect(log.get(room)!.filter(({ type }) => type === 'spotlight').at(-1)?.payload).toEqual({ id: id(1), ask: true }));
+    for (const room of [ana, luis, boss]) {await vi.waitFor(() => expect(log.get(room)!.filter(({ type }) => type === 'spotlight').at(-1)?.payload).toEqual({ id: id(1), ask: true }));}
     await finish(boss);
   }, 20_000);
 
@@ -234,7 +234,7 @@ describe('notes over the wire', () => {
     await vi.waitFor(() => expect(answers(ana)).toHaveLength(1));
     const count = () => log.get(ana)!.filter(({ type }) => type === 'notes').length;
     const before = count();
-    for (let n = 0; n < 3; n += 1) ana.send('requestNotes', { keys: [key(1)] });
+    for (let n = 0; n < 3; n += 1) {ana.send('requestNotes', { keys: [key(1)] });}
     await vi.waitFor(() => expect(count()).toBe(before + 3));
 
     ana.send('moveNote', { id: id(1), x: 300, y: 300, key: key(1) });
@@ -289,9 +289,9 @@ describe('notes over the wire', () => {
     expect(storage.notes.find(id(1))?.content).toEqual(note);
     for (const room of [luis, boss, late]) {
       expect(everything(room)).not.toContain(SECRET);
-      for (const word of ['bulletList', 'orderedList', 'listItem', 'hardBreak', 'paragraph', 'bold', 'italic', 'underline', 'strike', 'vineta', 'segunda']) expect(everything(room)).not.toContain(word);
+      for (const word of ['bulletList', 'orderedList', 'listItem', 'hardBreak', 'paragraph', 'bold', 'italic', 'underline', 'strike', 'vineta', 'segunda']) {expect(everything(room)).not.toContain(word);}
       for (const message of log.get(room)!.filter(({ type }) => type === 'notes')) {
-        for (const view of (message.payload as ServerMessages['notes']).notes.filter(({ id: noteId }) => noteId === id(1))) expect(Object.keys(view).sort()).toEqual(['hidden', 'id', 'region', 'x', 'y']);
+        for (const view of (message.payload as ServerMessages['notes']).notes.filter(({ id: noteId }) => noteId === id(1))) {expect(Object.keys(view).sort()).toEqual(['hidden', 'id', 'region', 'x', 'y']);}
       }
     }
     expect(held(ana, [id(1)]).get(id(1))).toMatchObject({ hidden: false, content: note });

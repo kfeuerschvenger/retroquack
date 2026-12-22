@@ -37,7 +37,7 @@ describe('the split of an anonymous vote', () => {
     const { id } = last()!;
     let voter = 0;
     answers.forEach((count, option) => {
-      for (let n = 0; n < count; n += 1) voteBooth.cast(`session-${(voter += 1)}`, id, option);
+      for (let n = 0; n < count; n += 1) {voteBooth.cast(`session-${(voter += 1)}`, id, option);}
     });
     // While it runs nobody is told how the answers split, whatever their number.
     expect(last()).toMatchObject({ status: 'open', answered: voter, totals: null, eligible: null });

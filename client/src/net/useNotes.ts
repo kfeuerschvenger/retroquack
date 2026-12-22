@@ -9,7 +9,9 @@ export function useNotes<T>(book: NoteBook, select: (state: NoteState) => T, equ
   const read = (): T => {
     const state = book.getSnapshot();
     const before = last.current;
-    if (before && before.state === state && before.select === select) return before.value;
+    if (before?.state === state && before.select === select) {
+      return before.value;
+    }
     const next = select(state);
     const value = before && equal(before.value, next) ? before.value : next;
     last.current = { state, select, value };

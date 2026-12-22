@@ -1,6 +1,6 @@
-import { isPrivateWriting, type Character, type Emote } from '@retroquack/shared';
+import { isPrivateWriting, type Character, type Emote, type VoteView } from '@retroquack/shared';
 import { AnimatePresence } from 'motion/react';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, type ComponentProps, type MouseEvent, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { OfficeBridge } from './bridge/officeBridge.ts';
 import { useAppVersion } from './net/appVersion.ts';
 import type { OfficeSession } from './net/session.ts';
@@ -20,7 +20,7 @@ import { OfficeContext, RoomContext, type OfficeContextValue, type RoomContextVa
 import { ObjectWindows } from './ui/ObjectWindows.tsx';
 import { FacilitatorPanel, RetroPanel } from './ui/RetroPanel.tsx';
 import { SpotlightSlot } from './ui/SpotlightSlot.tsx';
-import { useHints } from './ui/useHints.ts';
+import { useHints, type Hints } from './ui/useHints.ts';
 import { useNews } from './ui/useNews.ts';
 import { voteOutcome } from './ui/voteTallies.ts';
 import { VoteSlot } from './ui/VoteSlot.tsx';
@@ -37,10 +37,56 @@ interface Props {
   onLost: () => void;
 }
 
+/** How many zones the floor draws for a vote: one for each option of a vote in zone mode that is open, none otherwise. */
+function zoneCount(vote: VoteView | null): number {
+  const zoned = vote?.mode === 'zones' && vote.status === 'open';
+  return zoned ? vote.options.length : 0;
+}
+
+/** The hint about notes is drawn by the board, so the office draws every other one. */
+function hintOfOffice(current: Hints['current']): Hints['current'] {
+  return current === 'note' ? null : current;
+}
+
+/** Phaser listens to the mouse on the whole window, so a click on the interface must not travel up to it. */
+function stopMouseDown(event: MouseEvent<HTMLElement>) {
+  event.stopPropagation();
+}
+
+/** The full-screen stage of the office. */
+function Stage(props: Readonly<ComponentProps<'main'>>) {
+  return <main className="fixed inset-0 overflow-hidden" {...props} />;
+}
+
+/** What a vote announces: its question while it is open, its outcome once it is over, nothing when there is none. */
+function announcementOf(vote: VoteView | null): string {
+  if (!vote) {
+    return '';
+  }
+  return vote.status === 'open' ? es.vote.opened(vote.question, vote.mode) : es.vote.over(voteOutcome(vote));
+}
+
+/** Always in the page, so that a vote that opens or ends is announced once, whoever has the board open. */
+function VoteAnnouncement({ vote }: Readonly<{ vote: VoteView | null }>) {
+  return <output className="sr-only">{announcementOf(vote)}</output>;
+}
+
+/** One column for the notices at the top, so that a long one that wraps pushes the next down and never covers it. */
+function TopNotices({ online, ended, boardOpen, version }: Readonly<{ online: boolean; ended: boolean; boardOpen: boolean; version: string | null }>) {
+  const reconnecting = !online && !ended;
+  return (
+    <div className="top-notices">
+      <output className="connection empty:hidden">{reconnecting && es.connection.reconnecting}</output>
+      <SpotlightSlot boardOpen={boardOpen} />
+      <NewVersionNotice server={version} />
+    </div>
+  );
+}
+
 /**
  * The office with its interface on top. It holds what the whole page shares and puts it in the context, and each part of the interface reads there what it needs. It does not read the notes, so a note that changes does not draw it again.
  */
-export function SharedOffice({ session, character, onCharacter, onLost }: Props) {
+export function SharedOffice({ session, character, onCharacter, onLost }: Readonly<Props>) {
   const [bridge] = useState(() => new OfficeBridge());
   const [windows] = useState(() => new WindowStore());
   // Objects move on screen with the camera. Only their labels follow every step, and the rest renders once they exist.
@@ -57,12 +103,12 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Props)
   const news = useNews();
   const hints = useHints({ ready, hasMoved, nearObject, windowOpen: open !== null, boardWriting: open === 'board' && isPrivateWriting(retro.phase), notesEnabled: true });
   const { vote, phase: retroPhase } = retro;
-  const standing = useZoneStanding(session, vote?.mode === 'zones' && vote.status === 'open' ? vote.options.length : 0);
+  const standing = useZoneStanding(session, zoneCount(vote));
   const voted = useVoted(session, vote?.id ?? null);
   const present = roster.people.filter((person) => person.online).length;
 
   // The notice about a retro that did not open is only true until one does.
-  if (retroPhase && openFailed) setOpenFailed(false);
+  if (retroPhase && openFailed) {setOpenFailed(false);}
 
   // Another retro or phase changes what each person may read, so the notes are asked for again.
   useEffect(() => session.notes.follow(retro.id, retroPhase), [session, retro.id, retroPhase]);
@@ -74,13 +120,14 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Props)
   const windowOpen = open !== null;
   useEffect(() => (windowOpen ? bridge.holdInput() : undefined), [bridge, windowOpen]);
   useEffect(() => {
-    if (ended) onLost();
+    if (ended) {onLost();}
   }, [ended, onLost]);
 
   const emote = useCallback((name: Emote) => session.emote(name), [session]);
 
   const { since, markSeen } = news;
   const { current, dismiss, skipAll } = hints;
+  const officeHint = hintOfOffice(current);
   const office = useMemo<OfficeContextValue>(
     () => ({ session, bridge, windows, character, onCharacter, news: { unseen, since, markSeen }, hints: { current, dismiss, skipAll } }),
     [session, bridge, windows, character, onCharacter, unseen, since, markSeen, current, dismiss, skipAll],
@@ -90,8 +137,7 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Props)
   return (
     <OfficeContext.Provider value={office}>
       <RoomContext.Provider value={room}>
-        {/* Phaser listens to the mouse on the whole window, so a click on a button of the interface would also reach the objects and the floor behind it. */}
-        <main className="fixed inset-0 overflow-hidden" onMouseDown={(event) => event.stopPropagation()}>
+        <Stage onMouseDown={stopMouseDown}>
           <OfficeBoundary>
             <Suspense fallback={null}>
               <Office bridge={bridge} session={session} label={es.office.label} />
@@ -101,10 +147,7 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Props)
             <ObjectLabel key={id} bridge={bridge} id={id} />
           ))}
           <ZoneLabels bridge={bridge} vote={vote} standing={standing} />
-          {/* Always in the page, so that a vote that opens or ends is announced once, whoever has the board open. */}
-          <p role="status" className="sr-only">
-            {vote ? (vote.status === 'open' ? es.vote.opened(vote.question, vote.mode) : es.vote.over(voteOutcome(vote))) : ''}
-          </p>
+          <VoteAnnouncement vote={vote} />
           {open !== 'board' && <VoteSlot placement="office" />}
           {version && <p className="version">{es.appVersion(version)}</p>}
           <a className="credits" href="/creditos.html" target="_blank" rel="noreferrer">
@@ -114,17 +157,10 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Props)
           <RetroPanel openFailed={openFailed} />
           {ready && <EmoteBar bridge={bridge} onEmote={emote} />}
           <BoardButton bridge={bridge} />
-          <AnimatePresence>{hints.current && hints.current !== 'note' && <HintCard key={hints.current} id={hints.current} placement="office" onSkip={hints.dismiss} onSkipAll={hints.skipAll} />}</AnimatePresence>
-          {/* One column for the notices at the top, so that a long one that wraps pushes the next down and never covers it. */}
-          <div className="top-notices">
-            <p role="status" className="connection empty:hidden">
-              {!online && !ended && es.connection.reconnecting}
-            </p>
-            <SpotlightSlot boardOpen={open === 'board'} />
-            <NewVersionNotice server={version} />
-          </div>
+          <AnimatePresence>{officeHint && <HintCard key={officeHint} id={officeHint} placement="office" onSkip={dismiss} onSkipAll={skipAll} />}</AnimatePresence>
+          <TopNotices online={online} ended={ended} boardOpen={open === 'board'} version={version} />
           <ObjectWindows />
-        </main>
+        </Stage>
       </RoomContext.Provider>
     </OfficeContext.Provider>
   );
