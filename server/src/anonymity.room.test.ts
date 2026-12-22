@@ -39,7 +39,7 @@ afterAll(async () => {
   const leaving = open.splice(0);
   const roomId = leaving[0]?.roomId;
   await Promise.all(leaving.map((room) => room.leave()));
-  if (roomId) await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));
+  if (roomId) {await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));}
   await server.gracefullyShutdown(false);
   storage.close();
 });
@@ -51,11 +51,11 @@ async function enter(name: string): Promise<Office> {
   const held: string[] = [];
   log.set(room, received);
   states.set(room, held);
-  for (const type of TYPES) room.onMessage(type, (payload: unknown) => void received.push({ type, payload }));
+  for (const type of TYPES) {room.onMessage(type, (payload: unknown) => void received.push({ type, payload }));}
   room.onMessage('*', (type: string | number, payload: unknown) => void received.push({ type: String(type), payload }));
   room.onStateChange(() => {
     const text = JSON.stringify(room.state.toJSON());
-    if (held.at(-1) !== text) held.push(text);
+    if (held.at(-1) !== text) {held.push(text);}
   });
   open.push(room);
   await vi.waitFor(() => expect(room.state.people?.get(room.sessionId)).toBeDefined());
@@ -81,7 +81,7 @@ function retroAsk(room: Office, type: string, payload: object): Promise<RetroAns
       reject(new Error(`No answer to ${type}`));
     }, 5000);
     const stop = room.onMessage('retroAnswer', (answer: RetroAnswer) => {
-      if (answer.action !== ACTION_OF[type]) return;
+      if (answer.action !== ACTION_OF[type]) {return;}
       clearTimeout(timer);
       stop();
       resolve(answer);
@@ -118,9 +118,9 @@ type Viewer = keyof typeof KEYS;
 function expectedView(note: NoteRecord, phase: Phase, keys: readonly string[]): Record<string, unknown> {
   const { id: noteId, region, x, y } = note;
   const full = (stackId: string | null) => ({ id: noteId, region, x, y, hidden: false, stackId, content: note.content, owner: note.responsible, carried: note.timesCarried, review: note.reviewStatus });
-  if (turnedOver(phase)) return full(note.stackId);
+  if (turnedOver(phase)) {return full(note.stackId);}
   const wrote = keys.some((held) => hashOwnerKey(held) === note.ownerKeyHash);
-  if (wrote || note.timesCarried > 0) return full(null);
+  if (wrote || note.timesCarried > 0) {return full(null);}
   return { id: noteId, region, x, y, hidden: true };
 }
 
@@ -134,7 +134,7 @@ const boardOf = (update: Notes | undefined) => [...((update?.notes ?? []) as unk
 async function ask(room: Office, keys: readonly string[]) {
   const before = replaces(room).length;
   room.send('requestNotes', { keys });
-  await vi.waitFor(() => expect(replaces(room).length).toBe(before + 1));
+  await vi.waitFor(() => expect(replaces(room)).toHaveLength(before + 1));
   return replaces(room).at(-1)!;
 }
 
@@ -144,9 +144,9 @@ async function edit(room: Office, noteId: string, noteKey: string, text: string)
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const count = answers().length;
     room.send('editNote', { id: noteId, key: noteKey, content: textDocument(text) });
-    await vi.waitFor(() => expect(answers().length).toBe(count + 1));
+    await vi.waitFor(() => expect(answers()).toHaveLength(count + 1));
     const answer = answers().at(-1)!;
-    if (answer.ok) return;
+    if (answer.ok) {return;}
     expect(answer).toMatchObject({ reason: 'throttled' });
     await sleep(60);
   }
@@ -171,7 +171,7 @@ describe('what each person is sent about a note, phase by phase', () => {
     await vi.waitFor(() => expect(boss.state.facilitator).toBe(boss.sessionId));
     await vi.waitFor(() => expect(boss.state.retro.phase).toBe('waiting'));
     retroId = storage.retros.open()!.id;
-    for (const { n, region, secret, x, y } of NOTES) storage.notes.create({ id: id(n), retroId, region, content: textDocument(secret), ownerKeyHash: hashOwnerKey(key(n)), x, y });
+    for (const { n, region, secret, x, y } of NOTES) {storage.notes.create({ id: id(n), retroId, region, content: textDocument(secret), ownerKeyHash: hashOwnerKey(key(n)), x, y });}
     carried = storage.notes.list(retroId).find((note) => note.timesCarried > 0)!;
     expect(carried).toMatchObject({ region: 'actions', timesCarried: 1 });
   });
@@ -194,16 +194,16 @@ describe('what each person is sent about a note, phase by phase', () => {
       }
     }
     // The action that an earlier retro handed on is shown to everybody in every phase, with no stack until the reveal.
-    for (const [, room] of viewers) expect(replaces(room).at(-1)!.notes.find((view) => view.id === carried.id)).toMatchObject({ hidden: false, carried: 1, review: null });
+    for (const [, room] of viewers) {expect(replaces(room).at(-1)!.notes.find((view) => view.id === carried.id)).toMatchObject({ hidden: false, carried: 1, review: null });}
     // The shared state that every connection held, in any phase, never carries the text of anybody else's note.
     for (const [viewer, room] of viewers) {
       const held = states.get(room)!.join('\n') + JSON.stringify(room.state.toJSON());
-      for (const secret of secrets(viewer)) expect(held, `the state of ${viewer} in ${phase}`).not.toContain(secret);
+      for (const secret of secrets(viewer)) {expect(held, `the state of ${viewer} in ${phase}`).not.toContain(secret);}
     }
     if (!turnedOver(phase)) {
       for (const [viewer, room] of viewers) {
         const text = sent(room, marks.get(room)!);
-        for (const secret of secrets(viewer)) expect(text, `${viewer} in ${phase}`).not.toContain(secret);
+        for (const secret of secrets(viewer)) {expect(text, `${viewer} in ${phase}`).not.toContain(secret);}
         // No note was ever described as part of a stack.
         expect(text, `${viewer} in ${phase}`).not.toMatch(/"stackId":"/);
       }
@@ -217,15 +217,15 @@ describe('what each person is sent about a note, phase by phase', () => {
     version += 1;
     await edit(ana, id(note.n), key(note.n), `${note.secret} ${version}`);
     // Whatever the room would send to the others has arrived before the answer to a request that they make afterwards.
-    for (const room of [boss, luis]) await ask(room, []);
+    for (const room of [boss, luis]) {await ask(room, []);}
     const stored = storage.notes.find(id(note.n))!;
     const change = (room: Office) => updates(room, at.get(room)).filter(({ replace }) => !replace);
     const mine = change(ana);
     expect(mine).toHaveLength(1);
     expect(mine[0]).toEqual({ replace: false, notes: [expectedView(stored, phase, KEYS.ana)], removed: [] });
     for (const room of [boss, luis]) {
-      if (turnedOver(phase)) expect(change(room)).toEqual([{ replace: false, notes: [expectedView(stored, phase, [])], removed: [] }]);
-      else expect(change(room), `an edit in ${phase}`).toEqual([]);
+      if (turnedOver(phase)) {expect(change(room)).toEqual([{ replace: false, notes: [expectedView(stored, phase, [])], removed: [] }]);}
+      else {expect(change(room), `an edit in ${phase}`).toEqual([]);}
     }
   }
 
@@ -238,7 +238,9 @@ describe('what each person is sent about a note, phase by phase', () => {
       // The room tells everybody the board again when the phase changes, and the author is not given their text back by it: an author asks with their keys.
       const expected = expectedBoard(retroId, phase, []);
       for (const [viewer, room] of viewers) {
-        await vi.waitFor(() => expect(replaces(room).length).toBe(counts.get(room)! + 1));
+        const before = counts.get(room);
+        expect(before, `a baseline for ${viewer}`).toBeDefined();
+        await vi.waitFor(() => expect(replaces(room)).toHaveLength(before! + 1));
         expect(boardOf(replaces(room).at(-1)), `${viewer} after the move into ${phase}`).toEqual(expected);
       }
     }
@@ -277,6 +279,6 @@ describe('what each person is sent about a note, phase by phase', () => {
   it('turning the notes over again does not bring the groups back', async () => {
     await visit('reveal', 'next', 'writing');
     expect(storage.notes.list(retroId).every(({ stackId }) => stackId === null)).toBe(true);
-    for (const [, room] of viewers) expect(replaces(room).at(-1)!.notes.every((view) => !('stackId' in view) || view.stackId === null)).toBe(true);
+    for (const [, room] of viewers) {expect(replaces(room).at(-1)!.notes.every((view) => !('stackId' in view) || view.stackId === null)).toBe(true);}
   });
 });

@@ -12,18 +12,18 @@ from pathlib import Path
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
-# Isolated mode leaves the script folder off the import path.
-sys.path.insert(0, str(HERE))
-
-from duck import duck_sheet, incognito  # noqa: E402
-from office import SPRITES  # noqa: E402
-
 ASSETS = HERE.parent.parent / "client" / "public" / "assets"
 BACKDROP = (150, 150, 160, 255)
 
 
 def drawings() -> dict[str, Image.Image]:
     """Every drawn sprite by file name."""
+    # Isolated mode leaves the script folder off the import path, so it is added before the drawing modules load.
+    if str(HERE) not in sys.path:
+        sys.path.insert(0, str(HERE))
+    from duck import duck_sheet, incognito
+    from office import SPRITES
+
     sprites = {name: draw() for name, draw in SPRITES.items()}
     return {**sprites, "duck": duck_sheet(), "incognito-duck": incognito()}
 

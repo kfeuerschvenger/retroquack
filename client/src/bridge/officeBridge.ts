@@ -72,7 +72,7 @@ export class OfficeBridge {
     this.holds += 1;
     let released = false;
     return () => {
-      if (released) return;
+      if (released) {return;}
       released = true;
       this.holds -= 1;
     };
@@ -95,14 +95,33 @@ export class OfficeBridge {
   /** Merges a change into the state, and notifies only when a value is different. */
   update(change: Partial<OfficeState>): void {
     const keys = (Object.keys(change) as (keyof OfficeState)[]).filter((key) => !sameValue(this.state[key], change[key]));
-    if (keys.length === 0) return;
+    if (keys.length === 0) {return;}
     const before = this.state;
     this.state = { ...this.state, ...change };
     const moved = keys.some((key) => key === 'objects' || key === 'zones');
-    if (moved) this.layoutListeners.forEach((listener) => listener());
+    if (moved) {
+      for (const listener of this.layoutListeners) {
+        listener();
+      }
+    }
     // Moving a rectangle is not news to React. Having or losing one is: an object appears when the office is ready, and zones when a vote starts.
-    const drawn = keys.some((key) => (key === 'objects' ? !sameObjects(before.objects, this.state.objects) : key === 'zones' ? before.zones.length !== this.state.zones.length : true));
-    if (drawn) this.stateListeners.forEach((listener) => listener());
+    const drawn = keys.some((key) => this.isDrawnChange(before, key));
+    if (drawn) {
+      for (const listener of this.stateListeners) {
+        listener();
+      }
+    }
+  }
+
+  /** Whether the change of one key of the state is something that React draws. */
+  private isDrawnChange(before: OfficeState, key: keyof OfficeState): boolean {
+    if (key === 'objects') {
+      return !sameObjects(before.objects, this.state.objects);
+    }
+    if (key === 'zones') {
+      return before.zones.length !== this.state.zones.length;
+    }
+    return true;
   }
 
   on<K extends keyof OfficeEvents>(event: K, listener: Listener<OfficeEvents[K]>): () => void {

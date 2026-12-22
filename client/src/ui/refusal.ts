@@ -10,7 +10,7 @@ export interface Problems {
  */
 export function refusalKey<P extends Problems>(code: number, problems: P): keyof P {
   for (const [name, value] of Object.entries(REFUSAL)) {
-    if (value === code && name !== 'unavailable' && name in problems) return name as keyof P;
+    if (value === code && name !== 'unavailable' && name in problems) {return name as keyof P;}
   }
   return 'unavailable';
 }

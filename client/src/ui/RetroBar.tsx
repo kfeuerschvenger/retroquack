@@ -1,4 +1,4 @@
-import { isPrivateWriting, PHASES, type ReadyMark } from '@retroquack/shared';
+import { isPrivateWriting, PHASES, type Phase, type ReadyMark } from '@retroquack/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { recallRetroBarCollapsed, rememberRetroBarCollapsed } from '../net/retroBarCollapsed.ts';
 import { formatClock, useCountdown, type RetroView } from '../net/useRetro.ts';
@@ -19,19 +19,16 @@ interface Props {
 }
 
 /** The phase of the open retro for everybody, with the timer and the marks of private writing. Without an open retro it only holds the controls of the facilitator. */
-export function RetroBar({ retro, now, onMark, facilitating, children }: Props) {
+export function RetroBar({ retro, now, onMark, facilitating, children }: Readonly<Props>) {
   const { phase } = retro;
   const remaining = useCountdown(retro.timerEndsAt, now);
   const [collapsed, setCollapsed] = useState(recallRetroBarCollapsed);
-  // The only things announced are a change of phase and the end of the timer. This region is always in the page, so that a change of its text is read once, expanded or not.
-  const announcement = phase ? `${es.retro.step(PHASES.indexOf(phase) + 1, PHASES.length)}: ${es.retro.phases[phase]}` : '';
-  const timing = isPrivateWriting(phase) ? remaining : null;
-  const over = timing !== null && timing <= 0;
+  const { timing, over } = timerOf(phase, remaining);
   const [changed, setChanged] = useState(false);
   const previousPhase = useRef(phase);
   // Only a phase that differs from the one of the last render is a change: mounting, or folding the card, is not.
   useEffect(() => {
-    if (previousPhase.current === phase) return;
+    if (previousPhase.current === phase) {return undefined;}
     previousPhase.current = phase;
     setChanged(true);
     const timer = setTimeout(() => setChanged(false), CHANGE_CUE_MS);
@@ -45,47 +42,13 @@ export function RetroBar({ retro, now, onMark, facilitating, children }: Props) 
 
   return (
     <>
-      <p role="status" className="sr-only">
-        {announcement}
-      </p>
-      {/* Always mounted and independent of the minimised state, so folding or unfolding the card never changes its text and the end of the timer is read once. */}
-      <p role="status" className="sr-only">
-        {over && es.retro.timer.over}
-      </p>
+      <Announcements phase={phase} over={over} />
       {(phase || children) && (
         <section aria-label={es.retro.label} className="retro-bar" data-collapsed={collapsed || undefined}>
-          {/* A change of phase is never missed while minimised: the pill is highlighted for a few seconds, with an outline that needs no motion. */}
-          {collapsed && (
-            <p className="retro-pill" data-over={over || undefined} data-changed={changed || undefined}>
-              <span className="retro-pill-phase">{phase ? es.retro.phases[phase] : es.retro.panel.noRetro}</span>
-              {timing !== null && (
-                <span className="retro-pill-time" aria-hidden>
-                  {formatClock(timing)}
-                </span>
-              )}
-            </p>
-          )}
+          {collapsed && <Pill phase={phase} timing={timing} over={over} changed={changed} />}
           {/* Kept in the page and only hidden, so the state of the controls and their dialogs survives a minimise. */}
           <div className="retro-body" hidden={collapsed}>
-            {phase && (
-              <>
-                <p className="retro-step">
-                  <span>{es.retro.step(PHASES.indexOf(phase) + 1, PHASES.length)}</span>
-                  {retro.sprint > 0 && <span> · {es.retro.sprint(retro.sprint)}</span>}
-                </p>
-                <h2 className="retro-phase">{es.retro.phases[phase]}</h2>
-                <p className="retro-title">
-                  {retro.title}
-                  {retro.subtitle && <span className="retro-subtitle"> · {retro.subtitle}</span>}
-                </p>
-                {isPrivateWriting(phase) && (
-                  <>
-                    {remaining !== null && <Countdown remaining={remaining} />}
-                    <Marks retro={retro} onMark={onMark} facilitating={facilitating} />
-                  </>
-                )}
-              </>
-            )}
+            {phase && <PhaseDetails retro={retro} phase={phase} remaining={remaining} onMark={onMark} facilitating={facilitating} />}
             {children}
           </div>
           {/* The same button in the same place of the tree in both states, so that it keeps the focus when it toggles. */}
@@ -101,7 +64,67 @@ export function RetroBar({ retro, now, onMark, facilitating, children }: Props) 
   );
 }
 
-function Countdown({ remaining }: { remaining: number }) {
+/** What the clock shows while people write privately, which is nothing in any other phase, and whether it ran out. */
+function timerOf(phase: Phase | null, remaining: number | null): { timing: number | null; over: boolean } {
+  const timing = isPrivateWriting(phase) ? remaining : null;
+  return { timing, over: timing !== null && timing <= 0 };
+}
+
+/** The only things announced are a change of phase and the end of the timer. These regions are always in the page, so that a change of their text is read once, expanded or not. */
+function Announcements({ phase, over }: Readonly<{ phase: Phase | null; over: boolean }>) {
+  const announcement = phase ? `${es.retro.step(PHASES.indexOf(phase) + 1, PHASES.length)}: ${es.retro.phases[phase]}` : '';
+  return (
+    <>
+      <output className="sr-only">{announcement}</output>
+      {/* Always mounted and independent of the minimised state, so folding or unfolding the card never changes its text and the end of the timer is read once. */}
+      <output className="sr-only">{over && es.retro.timer.over}</output>
+    </>
+  );
+}
+
+/** A change of phase is never missed while minimised: the pill is highlighted for a few seconds, with an outline that needs no motion. */
+function Pill({ phase, timing, over, changed }: Readonly<{ phase: Phase | null; timing: number | null; over: boolean; changed: boolean }>) {
+  return (
+    <p className="retro-pill" data-over={over || undefined} data-changed={changed || undefined}>
+      <span className="retro-pill-phase">{phase ? es.retro.phases[phase] : es.retro.panel.noRetro}</span>
+      {timing !== null && (
+        <span className="retro-pill-time" aria-hidden>
+          {formatClock(timing)}
+        </span>
+      )}
+    </p>
+  );
+}
+
+interface PhaseDetailsProps extends Pick<Props, 'retro' | 'onMark' | 'facilitating'> {
+  phase: Phase;
+  remaining: number | null;
+}
+
+/** The step, the phase and the title of the retro, and while people write privately the timer and the marks. */
+function PhaseDetails({ retro, phase, remaining, onMark, facilitating }: Readonly<PhaseDetailsProps>) {
+  return (
+    <>
+      <p className="retro-step">
+        <span>{es.retro.step(PHASES.indexOf(phase) + 1, PHASES.length)}</span>
+        {retro.sprint > 0 && <span> · {es.retro.sprint(retro.sprint)}</span>}
+      </p>
+      <h2 className="retro-phase">{es.retro.phases[phase]}</h2>
+      <p className="retro-title">
+        {retro.title}
+        {retro.subtitle && <span className="retro-subtitle"> · {retro.subtitle}</span>}
+      </p>
+      {isPrivateWriting(phase) && (
+        <>
+          {remaining !== null && <Countdown remaining={remaining} />}
+          <Marks retro={retro} onMark={onMark} facilitating={facilitating} />
+        </>
+      )}
+    </>
+  );
+}
+
+function Countdown({ remaining }: Readonly<{ remaining: number }>) {
   const over = remaining <= 0;
   return (
     <div className="retro-timer-box" data-over={over || undefined}>
@@ -114,12 +137,12 @@ function Countdown({ remaining }: { remaining: number }) {
   );
 }
 
-function Marks({ retro, onMark, facilitating }: Pick<Props, 'retro' | 'onMark' | 'facilitating'>) {
+function Marks({ retro, onMark, facilitating }: Readonly<Pick<Props, 'retro' | 'onMark' | 'facilitating'>>) {
   const { mine, names } = retro;
   const toggle = (mark: ReadyMark) => onMark(mine === mark ? 'none' : mark);
 
   return (
-    <div role="group" aria-label={es.retro.marks.label} className="retro-marks">
+    <fieldset aria-label={es.retro.marks.label} className="retro-marks min-w-0">
       <div className="flex flex-wrap gap-2">
         <button type="button" className="mark-button" aria-pressed={mine === 'ready'} onClick={() => toggle('ready')}>
           {es.retro.marks.ready}
@@ -141,11 +164,11 @@ function Marks({ retro, onMark, facilitating }: Pick<Props, 'retro' | 'onMark' |
           <Names title={es.retro.marks.waitingList} names={names.waiting} />
         </details>
       )}
-    </div>
+    </fieldset>
   );
 }
 
-function Names({ title, names }: { title: string; names: string[] }) {
+function Names({ title, names }: Readonly<{ title: string; names: string[] }>) {
   return (
     <p>
       <strong>{title}: </strong>

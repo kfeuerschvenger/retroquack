@@ -75,17 +75,17 @@ export function readingUnits(notes: readonly ArchivedNote[]): ArchivedNote[][] {
   const stacks = new Map<string, ArchivedNote[]>();
   for (const note of notes) {
     const stack = note.stackId === null ? undefined : stacks.get(note.stackId);
-    if (stack) stack.push(note);
+    if (stack) {stack.push(note);}
     else {
       const unit = [note];
       units.push(unit);
-      if (note.stackId !== null) stacks.set(note.stackId, unit);
+      if (note.stackId !== null) {stacks.set(note.stackId, unit);}
     }
   }
   const band = NOTE_SIZE.height / 2;
   const rank = (unit: readonly ArchivedNote[]) => ({ row: Math.floor(Math.min(...unit.map((note) => note.y)) / band), x: Math.min(...unit.map((note) => note.x)) });
   const ordered = units.map((unit) => ({ unit: [...unit].sort((a, b) => a.x + a.y - (b.x + b.y)), ...rank(unit) }));
-  return ordered.sort((a, b) => a.row - b.row || a.x - b.x).map(({ unit }) => unit);
+  return ordered.toSorted((a, b) => a.row - b.row || a.x - b.x).map(({ unit }) => unit);
 }
 
 /** The answer to a request for one board. A board that does not exist, or that is still open, is absent: the archive holds closed retros only. A request that came too soon after the last one is throttled, and may be asked again a moment later. */

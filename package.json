@@ -19,6 +19,8 @@
     "build": "npm run build -w client",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",
+    "coverage": "npm run coverage --workspaces && bash scripts/pixelart-coverage.sh",
+    "sonar": "bash scripts/sonar.sh",
     "lint": "eslint .",
     "start": "npm run start -w server"
   },

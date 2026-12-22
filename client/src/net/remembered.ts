@@ -14,10 +14,10 @@ const EMPTY: Entry = { key: '', character: { name: '', look: DEFAULT_LOOK } };
 export function recallEntry(): Entry {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as { key?: unknown; character?: { name?: unknown } } | null;
-    if (!saved) return EMPTY;
+    if (!saved) {return EMPTY;}
     const key = typeof saved.key === 'string' ? saved.key : '';
     const character = characterSchema.safeParse(saved.character);
-    if (character.success) return { key, character: character.data };
+    if (character.success) {return { key, character: character.data };}
     const name = typeof saved.character?.name === 'string' ? saved.character.name : '';
     return { key, character: { name, look: DEFAULT_LOOK } };
   } catch {

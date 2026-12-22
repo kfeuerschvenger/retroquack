@@ -24,7 +24,7 @@ afterEach(cleanup);
 
 describe('texts', () => {
   it('names every piece and every colour, and nothing else', () => {
-    for (const category of CATEGORIES) expect(Object.keys(PIECE_NAMES[category]).sort(), category).toEqual(Object.keys(CATALOGUE.pieces[category]).sort());
+    for (const category of CATEGORIES) {expect(Object.keys(PIECE_NAMES[category]).sort(), category).toEqual(Object.keys(CATALOGUE.pieces[category]).sort());}
     const colours = new Set(MATERIALS.flatMap((material) => Object.keys(CATALOGUE.palettes[material])));
     expect(Object.keys(COLOUR_NAMES).sort()).toEqual([...colours].sort());
   });

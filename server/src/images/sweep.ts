@@ -17,8 +17,8 @@ export function sweepImages(store: ImageStore, notes: ImageReferences, graceMs: 
   const used = notes.imageHashes();
   let removed = 0;
   for (const image of store.list()) {
-    if (used.has(image.hash) || now - image.touchedAt < graceMs) continue;
-    if (store.remove(image.hash)) removed += 1;
+    if (used.has(image.hash) || now - image.touchedAt < graceMs) {continue;}
+    if (store.remove(image.hash)) {removed += 1;}
   }
   return removed;
 }

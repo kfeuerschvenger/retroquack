@@ -6,9 +6,9 @@ const RichEditor = lazy(() => import('./RichEditor.tsx'));
 
 export type RichEditorProps = ComponentProps<typeof RichEditor>;
 
-export function LazyRichEditor(props: RichEditorProps) {
+export function LazyRichEditor(props: Readonly<RichEditorProps>) {
   return (
-    <Suspense fallback={<p role="status">{es.rich.loading}</p>}>
+    <Suspense fallback={<output className="block">{es.rich.loading}</output>}>
       <RichEditor {...props} />
     </Suspense>
   );

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client, type Room } from '@colyseus/sdk';
 import { DEFAULT_LOOK, OfficeRoomState, ROOM_NAME, TICKET_HEADER, type ServerMessages } from '@retroquack/shared';
-import { startServer } from '../src/createServer.ts';
+import { portOf, startServer } from '../src/createServer.ts';
 import { convertImage } from '../src/images/convert.ts';
 import { animatedGif } from '../src/images/fixtures.ts';
 import { createImages } from '../src/images/index.ts';
@@ -13,10 +13,16 @@ import { openStorage } from '../src/storage/Storage.ts';
 import { hashKey } from '../src/teamKey.ts';
 
 const [frames = 250, width = 480, height = 270] = process.argv.slice(2).map(Number);
-const PORT = 25_690;
+const P95 = 0.95;
+/** The side of a block of noise in the test GIF, coarse enough to keep the file small enough to upload. */
+const GIF_BLOCK = 30;
+/** The room answers one clock request in half a second at most, per connection, so the pings are spaced a little further apart. */
+const PING_EVERY_MS = 520;
+/** How long the room is observed without a conversion, for reference. */
+const QUIET_MS = 3000;
 
 const percentile = (values: number[], share: number) => [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * share))] ?? 0;
-const summary = (label: string, values: number[]) => `${label}: median ${percentile(values, 0.5).toFixed(1)} ms, p95 ${percentile(values, 0.95).toFixed(1)} ms, max ${Math.max(...values).toFixed(1)} ms (${values.length} samples)`;
+const summary = (label: string, values: number[]) => `${label}: median ${percentile(values, 0.5).toFixed(1)} ms, p95 ${percentile(values, P95).toFixed(1)} ms, max ${Math.max(...values).toFixed(1)} ms (${values.length} samples)`;
 
 /** Runs `work` while sampling a 10 ms timer, and returns how late each tick was. */
 async function withTimerLag<T>(work: () => Promise<T>): Promise<{ result: T; lag: number[]; took: number }> {
@@ -37,9 +43,11 @@ async function withTimerLag<T>(work: () => Promise<T>): Promise<{ result: T; lag
 const directory = mkdtempSync(join(tmpdir(), 'retroquack-latency-'));
 const storage = openStorage(':memory:');
 const images = createImages(join(directory, 'images'));
-const server = await startServer(PORT, { team: await hashKey('x'), facilitator: await hashKey('y') }, storage, images);
+// The system picks a free port, so that the measure never meets a server that is already running.
+const server = await startServer(0, { team: await hashKey('x'), facilitator: await hashKey('y') }, storage, images);
+const PORT = portOf(server);
 try {
-  const gif = await animatedGif(width, height, frames, 30);
+  const gif = await animatedGif(width, height, frames, GIF_BLOCK);
   console.log(`GIF: ${frames} frames of ${width}x${height}, ${(gif.length / 1024 / 1024).toFixed(1)} MB`);
 
   const room = (await new Client(`http://localhost:${PORT}`).join(ROOM_NAME, { key: 'x', character: { name: 'Medida', look: DEFAULT_LOOK } }, OfficeRoomState)) as unknown as Room<unknown, OfficeRoomState>;
@@ -53,18 +61,17 @@ try {
   let measuring = false;
   let sentAt = 0;
   room.onMessage('clock', () => {
-    if (measuring) roundTrips.push(performance.now() - sentAt);
+    if (measuring) {roundTrips.push(performance.now() - sentAt);}
   });
   const pinger = setInterval(() => {
-    if (!measuring) return;
+    if (!measuring) {return;}
     sentAt = performance.now();
     room.send('clock', {});
-    // The room answers one clock request in half a second at most, per connection.
-  }, 520);
+  }, PING_EVERY_MS);
 
   // Without a conversion, for reference. The room limits clock requests, so the samples are spaced.
   measuring = true;
-  const quiet = await withTimerLag(() => new Promise<void>((resolve) => setTimeout(resolve, 3000)));
+  const quiet = await withTimerLag(() => new Promise<void>((resolve) => setTimeout(resolve, QUIET_MS)));
   const quietTrips = roundTrips.splice(0);
 
   const converting = await withTimerLag(async () => {

@@ -22,8 +22,8 @@ export class Transactions {
       this.db.exec(outermost ? 'COMMIT' : `RELEASE ${savepoint}`);
       return result;
     } catch (error) {
-      if (outermost) this.db.exec('ROLLBACK');
-      else this.db.exec(`ROLLBACK TO ${savepoint}; RELEASE ${savepoint}`);
+      if (outermost) {this.db.exec('ROLLBACK');}
+      else {this.db.exec(`ROLLBACK TO ${savepoint}; RELEASE ${savepoint}`);}
       throw error;
     } finally {
       this.depth -= 1;

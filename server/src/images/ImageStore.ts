@@ -7,7 +7,9 @@ import { ImageFailure } from './failure.ts';
 import { LIMITS } from './limits.ts';
 
 const EXTENSION = '.webp';
-const FILE = new RegExp(`^(${IMAGE_HASH_PATTERN.source.slice(1, -1)})\\.webp$`);
+const FILE = new RegExp(String.raw`^(${IMAGE_HASH_PATTERN.source.slice(1, -1)})\.webp$`);
+/** Hashes that are remembered as recent at most before the old ones are dropped from the table. */
+const RECENT_TABLE_MAX = 500;
 /** A file that was just saved or just answered for is not removed for this long, so that a hash handed to a person is never deleted before their note can name it. */
 const RECENT_MS = 2 * 60 * 1000;
 
@@ -41,8 +43,8 @@ export class ImageStore {
     for (const name of readdirSync(directory)) {
       const path = join(directory, name);
       // A file that was being written when the server stopped is not an image.
-      if (name.endsWith('.tmp')) unlinkSync(path);
-      else if (FILE.test(name)) this.total += statSync(path).size;
+      if (name.endsWith('.tmp')) {unlinkSync(path);}
+      else if (FILE.test(name)) {this.total += statSync(path).size;}
     }
   }
 
@@ -76,7 +78,7 @@ export class ImageStore {
 
   /** Keeps an image. A second one with the same hash is not written again, and only renews the time that the sweep goes by. */
   async save(hash: string, data: Uint8Array): Promise<void> {
-    if (!IMAGE_HASH_PATTERN.test(hash)) throw new Error('Not a hash');
+    if (!IMAGE_HASH_PATTERN.test(hash)) {throw new Error('Not a hash');}
     const target = this.pathOf(hash);
     // Marked before anything else: from here a sweep leaves this file alone, so the answer that follows stays true.
     this.markRecent(hash);
@@ -85,13 +87,13 @@ export class ImageStore {
       try {
         await utimes(target, now, now);
         // Another process may have removed it between the check and the touch.
-        if (existsSync(target)) return;
+        if (existsSync(target)) {return;}
       } catch {
         // It is gone, so it is written again below.
       }
     }
-    if (this.total + data.byteLength > this.maxBytes) this.makeRoom(data.byteLength);
-    if (this.total + data.byteLength > this.maxBytes) throw new ImageFailure('full');
+    if (this.total + data.byteLength > this.maxBytes) {this.makeRoom(data.byteLength);}
+    if (this.total + data.byteLength > this.maxBytes) {throw new ImageFailure('full');}
     // The file appears whole or not at all: it is written under another name and renamed.
     const temporary = join(this.directory, `${randomBytes(8).toString('hex')}.tmp`);
     try {
@@ -108,7 +110,7 @@ export class ImageStore {
   /** Removes an image, unless it was saved or answered for lately. It says whether the file went. */
   remove(hash: string): boolean {
     const path = this.path(hash);
-    if (!path || this.isRecent(hash) || !existsSync(path)) return false;
+    if (!path || this.isRecent(hash) || !existsSync(path)) {return false;}
     const { size } = statSync(path);
     unlinkSync(path);
     this.total = Math.max(0, this.total - size);
@@ -124,7 +126,7 @@ export class ImageStore {
       .filter((image) => !used.has(image.hash) && now - image.touchedAt >= LIMITS.evictGraceMs)
       .sort((a, b) => a.touchedAt - b.touchedAt);
     for (const image of candidates) {
-      if (this.total + needed <= this.maxBytes) return;
+      if (this.total + needed <= this.maxBytes) {return;}
       this.remove(image.hash);
     }
   }
@@ -133,7 +135,7 @@ export class ImageStore {
     const images: StoredImage[] = [];
     for (const name of readdirSync(this.directory)) {
       const hash = FILE.exec(name)?.[1];
-      if (!hash) continue;
+      if (!hash) {continue;}
       try {
         const { size, mtimeMs } = statSync(join(this.directory, name));
         images.push({ hash, bytes: size, touchedAt: mtimeMs });
@@ -146,7 +148,7 @@ export class ImageStore {
 
   private markRecent(hash: string): void {
     const now = Date.now();
-    if (this.recent.size > 500) for (const [key, at] of this.recent) if (now - at >= this.recentMs) this.recent.delete(key);
+    if (this.recent.size > RECENT_TABLE_MAX) {for (const [key, at] of this.recent) {if (now - at >= this.recentMs) {this.recent.delete(key);}}}
     this.recent.set(hash, now);
   }
 

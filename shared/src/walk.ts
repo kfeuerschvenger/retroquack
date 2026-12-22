@@ -3,12 +3,14 @@ import { WALK_SPEED } from './protocol.ts';
 
 /** The longest frame that is walked in full. A tab that was in the background reports far more, and the server would not grant that much distance. */
 export const MAX_FRAME_SECONDS = 0.25;
+/** The frame rate that the longest stretch assumes at the least. */
+const MIN_FRAME_RATE = 30;
 /** The longest stretch walked in one go. At walking speed it is under 4 pixels, which is less than the thinnest solid, so no step can pass through one. */
-export const MAX_SUBSTEP_SECONDS = 1 / 30;
+export const MAX_SUBSTEP_SECONDS = 1 / MIN_FRAME_RATE;
 
 /** The time to walk for a frame that took this many milliseconds, which is never negative and never more than a quarter of a second. */
 export function frameSeconds(milliseconds: number): number {
-  if (!Number.isFinite(milliseconds)) return 0;
+  if (!Number.isFinite(milliseconds)) {return 0;}
   return Math.min(Math.max(milliseconds, 1), MAX_FRAME_SECONDS * 1000) / 1000;
 }
 
@@ -17,7 +19,7 @@ export function frameSeconds(milliseconds: number): number {
  */
 export function walkKeys(floor: Floor, from: Point, dx: number, dy: number, seconds: number, trail?: Point[]): Point {
   const length = Math.hypot(dx, dy);
-  if (length === 0) return from;
+  if (length === 0) {return from;}
   const stretches = Math.max(1, Math.ceil(seconds / MAX_SUBSTEP_SECONDS));
   const step = (WALK_SPEED * seconds) / stretches;
   let at = from;
@@ -56,6 +58,6 @@ export function walkPath(from: Point, path: readonly Point[], seconds: number, t
  * The positions to tell the server about a walk from the last one reported. A straight line that touches nothing needs only the end, which is all the server checks. When a frame was long enough to slide around a corner, the straight line cuts it, so the stretches walked go one by one and each can be checked on its own.
  */
 export function reportRoute(floor: Floor, last: Point, trail: readonly Point[], end: Point): Point[] {
-  if (floor.isClear(last, end)) return [end];
+  if (floor.isClear(last, end)) {return [end];}
   return [...trail, end];
 }

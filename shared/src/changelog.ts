@@ -3,11 +3,17 @@ import { z } from 'zod';
 /** A version number written as three numbers separated by dots. */
 const versionSchema = z.string().regex(/^\d+\.\d+\.\d+$/, 'a version has three numbers separated by dots');
 
+/** The longest item of a version, in characters, and how many items a version lists. */
+const ITEM_MAX = 200;
+const ITEMS_MAX = 12;
+/** The numbers of a version: major, minor and patch. */
+const VERSION_PARTS = 3;
+
 /** One deployed version, with what a person can now do. */
 export const changelogEntrySchema = z.strictObject({
   version: versionSchema,
   date: z.iso.date(),
-  items: z.array(z.string().min(1).max(200)).min(1).max(12),
+  items: z.array(z.string().min(1).max(ITEM_MAX)).min(1).max(ITEMS_MAX),
 });
 
 export type ChangelogEntry = z.infer<typeof changelogEntrySchema>;
@@ -16,9 +22,9 @@ export type ChangelogEntry = z.infer<typeof changelogEntrySchema>;
 export function compareVersions(a: string, b: string): number {
   const left = a.split('.').map(Number);
   const right = b.split('.').map(Number);
-  for (let index = 0; index < 3; index += 1) {
+  for (let index = 0; index < VERSION_PARTS; index += 1) {
     const difference = (left[index] ?? 0) - (right[index] ?? 0);
-    if (difference !== 0) return difference;
+    if (difference !== 0) {return difference;}
   }
   return 0;
 }
@@ -28,21 +34,24 @@ export const changelogSchema = z
   .array(changelogEntrySchema)
   .min(1)
   .superRefine((entries, context) => {
-    entries.forEach((entry, index) => {
+    for (const [index, entry] of entries.entries()) {
       const previous = entries[index - 1];
       if (previous && compareVersions(previous.version, entry.version) <= 0) {
         context.addIssue({ code: 'custom', message: `${entry.version} must be older than ${previous.version}`, path: [index, 'version'] });
       }
-    });
+    }
   });
 
 /** Whether a person who last saw `seen` has something new to read. A person who has seen nothing has. */
 export function hasUnseen(entries: readonly ChangelogEntry[], seen: string | null): boolean {
   const newest = entries[0];
-  if (!newest) return false;
-  if (seen === null || !versionSchema.safeParse(seen).success) return true;
+  if (!newest) {return false;}
+  if (seen === null || !versionSchema.safeParse(seen).success) {return true;}
   return compareVersions(newest.version, seen) > 0;
 }
+
+/** The days on which more than one version shipped, so that each date is written once. */
+const released = { dec17: '2026-12-17', dec18: '2026-12-18', dec21: '2026-12-21' } as const;
 
 /**
  * What each version brought, newest first. Each item is written in Spanish for people who use the app, and says what they can do now. A new version needs its entry before it is deployed.
@@ -50,7 +59,7 @@ export function hasUnseen(entries: readonly ChangelogEntry[], seen: string | nul
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
     version: '0.14.0',
-    date: '2026-12-21',
+    date: released.dec21,
     items: [
       'La oficina abre mucho más rápido, sobre todo con una conexión lenta.',
       'Caminar y recibir gente nueva se siente más fluido.',
@@ -59,12 +68,12 @@ export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   },
   {
     version: '0.13.1',
-    date: '2026-12-21',
+    date: released.dec21,
     items: ['El buzón de sugerencias brilla y lleva una flecha hasta que lo abres, como los demás objetos.'],
   },
   {
     version: '0.13.0',
-    date: '2026-12-21',
+    date: released.dec21,
     items: [
       'Hay un buzón de sugerencias en la oficina: puedes dejar una opinión, firmada o no.',
       'El buzón muestra las opiniones de todos, así no se repiten.',
@@ -72,7 +81,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   },
   {
     version: '0.12.0',
-    date: '2026-12-21',
+    date: released.dec21,
     items: [
       'Las acciones pueden tener responsable.',
       'En el cierre, quien facilita decide qué acciones se mantienen. La retro no se cierra hasta decidirlas todas.',
@@ -84,7 +93,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   },
   {
     version: '0.11.0',
-    date: '2026-12-21',
+    date: released.dec21,
     items: [
       'Ya se puede votar. Quien facilita inicia una votación desde la revelación en adelante, sobre uno a cuatro post-its revelados o sobre una pregunta libre, con sí o no o con dos a cuatro opciones.',
       'En una votación por zonas respondes caminando a una de las zonas dibujadas en el piso. Es pública: todos ven quién está en cada una, y el panel lo avisa antes de votar.',
@@ -114,7 +123,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   },
   {
     version: '0.9.0',
-    date: '2026-12-18',
+    date: released.dec18,
     items: [
       'La retro tiene ahora cinco fases: En espera, Escritura privada, Revelar y leer, Discutir ideas y escribir acciones, y Revisión de cierre. Preparación y Llegada se unieron en En espera.',
       'Al tomar el rol de quien facilita, la retro se crea sola, en espera, con el título "Retro" y el número de sprint que sigue al de la última. Si ya había una retro abierta, solo tomas el rol.',
@@ -127,7 +136,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   },
   {
     version: '0.8.0',
-    date: '2026-12-18',
+    date: released.dec18,
     items: [
       'Ahora puedes poner una imagen en un post-it: subes un archivo, lo arrastras a la ventana del post-it, lo pegas desde el portapapeles o das el enlace de un GIF de Giphy o Tenor.',
       'La imagen se reduce a unos 1200 píxeles de lado y se guarda como WebP, animado si era un GIF. El original se descarta junto con sus metadatos, como los datos de la cámara.',
@@ -141,7 +150,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   },
   {
     version: '0.7.2',
-    date: '2026-12-18',
+    date: released.dec18,
     items: [
       'Tu personaje camina a la misma velocidad desde el primer paso. Antes, al entrar o al volver a la pestaña, avanzaba más lento durante unos segundos si la imagen no llegaba a 60 cuadros por segundo.',
       'Si la imagen va a tirones, el personaje ya no pierde el tiempo de esos cuadros: recorre la misma distancia y sigue sin atravesar muebles ni paredes.',
@@ -150,7 +159,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   },
   {
     version: '0.7.1',
-    date: '2026-12-18',
+    date: released.dec18,
     items: [
       'El panel de la retro pasó a la esquina inferior izquierda, y ya no tapa el armario donde personalizas a tu personaje.',
       'Ahora puedes minimizar el panel con su botón: queda una barra con el nombre de la fase y, si corre, el tiempo. El navegador recuerda si lo dejaste minimizado.',
@@ -159,7 +168,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   },
   {
     version: '0.7.0',
-    date: '2026-12-18',
+    date: released.dec18,
     items: [
       'Ahora puedes dar formato al texto de un post-it: negrita, cursiva, subrayado, tachado, listas con viñetas o numeradas y saltos de línea.',
       'Aplica el formato con los botones, con atajos como Ctrl+B, Ctrl+I y Ctrl+U, o escribiendo Markdown: **negrita**, ~~tachado~~ o un guion al inicio de la línea para una lista.',
@@ -170,7 +179,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   },
   {
     version: '0.6.0',
-    date: '2026-12-18',
+    date: released.dec18,
     items: [
       'Ya puedes escribir post-its: las tres primeras regiones se abren en la escritura privada, y las acciones al discutir. Cada región tiene su botón "Agregar post-it".',
       'En la escritura privada, los post-its ajenos se ven como un pato incógnito, y nadie recibe su texto hasta que se revela. Ningún post-it muestra quién lo escribió, ni a quien facilita.',
@@ -183,7 +192,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   },
   {
     version: '0.5.0',
-    date: '2026-12-18',
+    date: released.dec18,
     items: [
       'El tablero de la pared ahora se usa: acércate y pulsa Enter, haz clic en él o toca el botón "Tablero" de la esquina, y se abre en una ventana grande con la oficina visible alrededor.',
       'El tablero muestra sus cuatro regiones, con su título y sus preguntas guía: qué salió bien, qué salió mal, ideas y acciones.',
@@ -195,7 +204,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   },
   {
     version: '0.4.0',
-    date: '2026-12-17',
+    date: released.dec17,
     items: [
       'Quien facilita puede crear una retro con título, subtítulo opcional y número de sprint. La oficina sugiere el sprint que sigue al de la última retro.',
       'Todos ven en qué fase está la retro: Preparación, Llegada, Escritura privada, Revelar y leer, Discutir ideas y escribir acciones, o Revisión de cierre.',
@@ -208,7 +217,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   },
   {
     version: '0.3.0',
-    date: '2026-12-17',
+    date: released.dec17,
     items: [
       'Ahora una persona puede tomar el rol de quien facilita con su clave, y todos ven con una estrella quién lo tiene.',
       'Quien facilita puede pasar el rol a otra persona de la oficina o soltarlo para que otra lo tome.',
@@ -217,7 +226,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   },
   {
     version: '0.2.0',
-    date: '2026-12-17',
+    date: released.dec17,
     items: [
       'Ahora la oficina es compartida: entras con la clave del equipo y ves a tus compañeros.',
       'Creas tu personaje con categorías de ropa y accesorios, colores, dados para sorprenderte y candados para conservar lo que te gusta.',

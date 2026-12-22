@@ -15,7 +15,20 @@ export interface Look {
   wear: Partial<Record<Category, Worn>>;
 }
 
-const worn = z.strictObject({ piece: z.string().max(40), dye: z.string().max(40).optional() });
+/** The longest name of a piece or of a dye. */
+const NAME_MAX = 40;
+
+const worn = z.strictObject({ piece: z.string().max(NAME_MAX), dye: z.string().max(NAME_MAX).optional() });
+
+/** What is wrong with the piece that a character wears in a category, or nothing when it can be drawn. */
+function wearProblem(category: Category, item: Worn | undefined): string | undefined {
+  if (!item) {return isRequired(category) ? `${category} is missing` : undefined;}
+  const piece = findPiece(category, item.piece);
+  if (!piece) {return `unknown ${category}`;}
+  const dyes = dyesOf(category, piece);
+  const fits = dyes.length === 0 ? item.dye === undefined : item.dye !== undefined && dyes.includes(item.dye);
+  return fits ? undefined : `wrong colour for ${category}`;
+}
 
 /** Accepts only characters that the catalogue can draw. */
 export const lookSchema = z
@@ -27,19 +40,8 @@ export const lookSchema = z
   })
   .superRefine(({ wear }, context) => {
     for (const category of CATEGORIES) {
-      const item = wear[category];
-      if (!item) {
-        if (isRequired(category)) context.addIssue({ code: 'custom', message: `${category} is missing` });
-        continue;
-      }
-      const piece = findPiece(category, item.piece);
-      if (!piece) {
-        context.addIssue({ code: 'custom', message: `unknown ${category}` });
-        continue;
-      }
-      const dyes = dyesOf(category, piece);
-      const fits = dyes.length === 0 ? item.dye === undefined : item.dye !== undefined && dyes.includes(item.dye);
-      if (!fits) context.addIssue({ code: 'custom', message: `wrong colour for ${category}` });
+      const message = wearProblem(category, wear[category]);
+      if (message) {context.addIssue({ code: 'custom', message });}
     }
   });
 
@@ -78,14 +80,14 @@ export function paintedLayers(look: Look): PaintedLayer[] {
       const palette = palettes[piece.dye.material];
       ramps.push({ from: palette[piece.dye.from], to: palette[dye] });
     }
-    if (piece.eyes) ramps.push({ from: palettes.eye[SOURCE_EYES], to: palettes.eye[look.eyes] });
-    return piece.layers.map(({ files, z }) => ({ file: files[look.body], z, ramps }));
+    if (piece.eyes) {ramps.push({ from: palettes.eye[SOURCE_EYES], to: palettes.eye[look.eyes] });}
+    return piece.layers.map(({ files, z: depth }) => ({ file: files[look.body], z: depth, ramps }));
   };
   const layers = paint(CATALOGUE.body, look.skin);
   for (const category of CATEGORIES) {
     const item = look.wear[category];
     const piece = item && findPiece(category, item.piece);
-    if (piece) layers.push(...paint(piece, category === 'head' ? look.skin : item.dye));
+    if (piece) {layers.push(...paint(piece, category === 'head' ? look.skin : item.dye));}
   }
   return layers.sort((a, b) => a.z - b.z);
 }
@@ -103,6 +105,8 @@ const CHANCES: Partial<Record<Category, number>> = {
   shoes: 0.97,
   extra: 0.07,
 };
+/** How likely a roll is a person and not one of the other beings of the catalogue. */
+const HUMAN_CHANCE = 0.75;
 const PEOPLE = ['human', 'human', 'human', 'plump', 'gaunt', 'elder'];
 const SKINS = ['light', 'light', 'amber', 'olive', 'taupe', 'bronze', 'brown', 'black'];
 
@@ -112,26 +116,44 @@ export type Part = Category | 'body' | 'skin' | 'eyes';
 /** Rolls a character. Most results are people, and some are not. Locked parts keep what `current` has. */
 export function randomLook(current: Look, locked: ReadonlySet<Part> = new Set(), random: () => number = Math.random): Look {
   const pick = <T>(options: readonly T[]): T => options[Math.floor(random() * options.length)];
-  const human = random() < 0.75;
+  const human = random() < HUMAN_CHANCE;
   const hairDye = pick(Object.keys(CATALOGUE.palettes.hair));
-  const wear: Look['wear'] = {};
-  for (const category of CATEGORIES) {
-    if (locked.has(category)) {
-      if (current.wear[category]) wear[category] = current.wear[category];
-      continue;
-    }
-    if (!isRequired(category) && random() >= (CHANCES[category] ?? 1)) continue;
-    const name = category === 'head' && human ? pick(PEOPLE) : pick(Object.keys(CATALOGUE.pieces[category]));
-    const piece = findPiece(category, name)!;
-    const dyes = dyesOf(category, piece);
-    // Hair, eyebrows and beard share a colour, because three different ones rarely look intended.
-    const dye = dyes.length === 0 ? undefined : piece.dye!.material === 'hair' ? hairDye : pick(dyes);
-    wear[category] = dye ? { piece: name, dye } : { piece: name };
-  }
+  const skins = human ? SKINS : Object.keys(CATALOGUE.palettes.body);
+  const wear = rollWear(current, locked, human, hairDye, random, pick);
   return {
     body: locked.has('body') ? current.body : pick(BODIES),
-    skin: locked.has('skin') ? current.skin : pick(human ? SKINS : Object.keys(CATALOGUE.palettes.body)),
+    skin: locked.has('skin') ? current.skin : pick(skins),
     eyes: locked.has('eyes') ? current.eyes : pick(Object.keys(CATALOGUE.palettes.eye)),
     wear,
   };
+}
+
+type Pick = <T>(options: readonly T[]) => T;
+
+/** Rolls what a character wears, category by category, in catalogue order. A locked category keeps what the current look has. */
+function rollWear(current: Look, locked: ReadonlySet<Part>, human: boolean, hairDye: string, random: () => number, pick: Pick): Look['wear'] {
+  const wear: Look['wear'] = {};
+  for (const category of CATEGORIES) {
+    const item = locked.has(category) ? keptItem(current, category) : rollItem(category, human, hairDye, random, pick);
+    if (item) {wear[category] = item;}
+  }
+  return wear;
+}
+
+/** What a locked category keeps from the current look, which is nothing when it is empty. */
+function keptItem(current: Look, category: Category): Worn | undefined {
+  return current.wear[category] || undefined;
+}
+
+/** Rolls one category: the dice may leave it empty, otherwise it picks a piece and its colour. */
+function rollItem(category: Category, human: boolean, hairDye: string, random: () => number, pick: Pick): Worn | undefined {
+  if (!isRequired(category) && random() >= (CHANCES[category] ?? 1)) {return undefined;}
+  const name = category === 'head' && human ? pick(PEOPLE) : pick(Object.keys(CATALOGUE.pieces[category]));
+  const piece = findPiece(category, name);
+  if (!piece) {throw new Error(`The catalogue has no ${name} in ${category}`);}
+  const dyes = dyesOf(category, piece);
+  if (dyes.length === 0) {return { piece: name };}
+  // Hair, eyebrows and beard share a colour, because three different ones rarely look intended.
+  const dye = piece.dye?.material === 'hair' ? hairDye : pick(dyes);
+  return dye ? { piece: name, dye } : { piece: name };
 }

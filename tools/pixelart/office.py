@@ -1,6 +1,8 @@
 """Draws the office: floor, walls, furniture and wall decoration, on the 32 px grid.
 
-Furniture is seen from the front and slightly above, so each piece shows a lit top surface and a darker front. The bottom row of every standing piece is the line where it touches the floor, which is what the game sorts by.
+Furniture is seen from the front and slightly above, so each piece shows a lit top surface and a darker front.
+
+The bottom row of every standing piece is the line where it touches the floor, which is what the game sorts by.
 """
 
 from __future__ import annotations
@@ -11,7 +13,10 @@ from canvas import BLUE, GREEN, INK, METAL, ORANGE, PINK, PURPLE, RED, TEAL, WHI
 
 
 def floor(variant: int) -> Image.Image:
-    """A tile of long wooden planks, 8 px each. Only one plank in four ends inside a tile, so boards span several tiles."""
+    """A tile of long wooden planks, 8 px each.
+
+    Only one plank in four ends inside a tile, so boards span several tiles.
+    """
     c = Canvas(32, 32)
     joint_plank, joint_x = [(0, 21), (2, 9), (3, 26), (1, 14)][variant]
     for plank in range(4):
@@ -71,7 +76,10 @@ def window() -> Image.Image:
 
 
 def board(opened: bool) -> Image.Image:
-    """The retro board: four coloured regions with notes, in a wooden frame, 160x62. The open one has lost its notes, which are on screen."""
+    """The retro board: four coloured regions with notes, in a wooden frame, 160x62.
+
+    The open one has lost its notes, which are on screen.
+    """
     c = Canvas(160, 62)
     c.panel(1, 1, 158, 56, [WOOD[1], WOOD[2], WOOD[4]])
     c.rect(4, 4, 152, 50, METAL[2])
@@ -128,7 +136,14 @@ def computer() -> Image.Image:
     c.panel(12, 29, 20, 3, [METAL[1], METAL[2], METAL[3]])
     c.panel(1, 1, 42, 25, [METAL[0], METAL[1], METAL[2]])
     c.rect(3, 3, 38, 20, BLUE[0])
-    code = ((0, 9, PURPLE[2]), (3, 14, BLUE[3]), (3, 8, GREEN[4]), (6, 17, YELLOW[3]), (6, 10, BLUE[3]), (3, 5, PINK[1]))
+    code = (
+        (0, 9, PURPLE[2]),
+        (3, 14, BLUE[3]),
+        (3, 8, GREEN[4]),
+        (6, 17, YELLOW[3]),
+        (6, 10, BLUE[3]),
+        (3, 5, PINK[1]),
+    )
     for row, (indent, length, colour) in enumerate(code):
         c.rect(5 + indent, 5 + row * 3, length, 1, colour)
         if row in (1, 3):
@@ -207,12 +222,32 @@ def chair_back() -> Image.Image:
 def plant() -> Image.Image:
     """A tall potted plant, 44x66."""
     c = Canvas(44, 66)
-    stems = ((21, 46, 10, 22), (21, 46, 33, 20), (21, 46, 21, 12), (21, 46, 6, 34), (21, 46, 37, 33), (21, 46, 14, 10), (21, 46, 30, 9))
+    stems = (
+        (21, 46, 10, 22),
+        (21, 46, 33, 20),
+        (21, 46, 21, 12),
+        (21, 46, 6, 34),
+        (21, 46, 37, 33),
+        (21, 46, 14, 10),
+        (21, 46, 30, 9),
+    )
     for x0, y0, x1, y1 in stems:
         for step in range(40):
             t = step / 39
             c.px(round(x0 + (x1 - x0) * t * t), round(y0 + (y1 - y0) * t), GREEN[1])
-    for x, y, rx, ry in ((6, 33, 5, 4), (37, 32, 5.5, 4), (10, 21, 6.5, 5), (33, 19, 6.5, 5), (14, 10, 6, 5), (30, 8, 6, 5), (21, 27, 7, 6), (22, 15, 6.5, 7), (15, 36, 5.5, 4), (28, 36, 5.5, 4)):
+    leaves = (
+        (6, 33, 5, 4),
+        (37, 32, 5.5, 4),
+        (10, 21, 6.5, 5),
+        (33, 19, 6.5, 5),
+        (14, 10, 6, 5),
+        (30, 8, 6, 5),
+        (21, 27, 7, 6),
+        (22, 15, 6.5, 7),
+        (15, 36, 5.5, 4),
+        (28, 36, 5.5, 4),
+    )
+    for x, y, rx, ry in leaves:
         c.ball(x, y, rx, ry, GREEN)
         for step in range(int(rx)):
             c.px(round(x - rx / 2 + step), round(y + 1 - step / 3), GREEN[1])
@@ -248,7 +283,8 @@ def cabinet(opened: bool) -> Image.Image:
         c.rect(16, y + 12, 13, 1, METAL[5])
     if opened:
         c.rect(5, 12, 35, 20, METAL[0])
-        for n, (colour, light) in enumerate(((YELLOW[2], YELLOW[3]), (RED[2], RED[3]), (BLUE[2], BLUE[3]), (GREEN[2], GREEN[3]))):
+        notes = ((YELLOW[2], YELLOW[3]), (RED[2], RED[3]), (BLUE[2], BLUE[3]), (GREEN[2], GREEN[3]))
+        for n, (colour, light) in enumerate(notes):
             y = 11 + n * 4
             c.rect(7, y, 31, 16, colour)
             c.rect(7, y, 31, 1, light)
@@ -498,7 +534,8 @@ def wardrobe(opened: bool) -> Image.Image:
     if opened:
         c.rect(5, 9, 38, 76, INK)
         c.rect(5, 14, 38, 2, METAL[3])
-        for n, (ramp, length) in enumerate(((TEAL[2:5], 36), (ORANGE, 44), (METAL[1:4], 40), (RED[1:4], 34), (YELLOW[1:4], 42))):
+        bars = ((TEAL[2:5], 36), (ORANGE, 44), (METAL[1:4], 40), (RED[1:4], 34), (YELLOW[1:4], 42))
+        for n, (ramp, length) in enumerate(bars):
             x = 7 + n * 7
             c.rect(x + 2, 12, 2, 5, METAL[4])
             c.rect(x, 18, 6, length, ramp[1])
@@ -555,7 +592,10 @@ def news_board(opened: bool) -> Image.Image:
 
 
 def feedback_box(opened: bool) -> Image.Image:
-    """The suggestion box, 28x44: a blue box with a slot and a heart label, on a wooden post. The open one has a folded note going into the slot."""
+    """The suggestion box, 28x44: a blue box with a slot and a heart label, on a wooden post.
+
+    The open one has a folded note going into the slot.
+    """
     c = Canvas(28, 44)
     c.rect(5, 40, 18, 3, WOOD[0])
     c.rect(6, 39, 16, 1, WOOD[1])
@@ -582,11 +622,13 @@ def feedback_box(opened: bool) -> Image.Image:
     return c.image()
 
 
+BANG = "...oo..."
+HOOK = "...bb..."
 EMOTES = {
     "heart": [".rr..rr.", "rwrrrrrr", "rrrrrrrr", "rrrrrrrr", ".rrrrrr.", "..rrrr..", "...rr..."],
     "laugh": ["..yyyy..", ".yyyyyy.", "ykyyykyy", "kykykyky", "yyyyyyyy", "ykkkkkky", ".ykrrky.", "..yyyy.."],
-    "surprise": ["...oo...", "...oo...", "...oo...", "...oo...", "...oo...", "........", "...oo...", "...oo..."],
-    "question": ["..bbbb..", ".bb..bb.", ".....bb.", "....bb..", "...bb...", "........", "...bb...", "...bb..."],
+    "surprise": [BANG, BANG, BANG, BANG, BANG, "........", BANG, BANG],
+    "question": ["..bbbb..", ".bb..bb.", ".....bb.", "....bb..", "...bb...", "........", HOOK, HOOK],
     "idea": ["..yyyy..", ".ywyyyy.", ".yyyyyy.", ".yyyyyy.", "..yyyy..", "..mmmm..", "..mmmm..", "...mm..."],
     "wave": [".s.s.s..", ".s.s.s..", ".s.s.s.s", ".sssss.s", ".sssssss", ".ssssss.", "..ssss..", "..ssss.."],
 }
@@ -599,7 +641,16 @@ def emote(name: str) -> Image.Image:
     c.rect(1, 2, 18, 12, WHITE)
     c.rect(8, 15, 4, 2, WHITE)
     c.rect(9, 17, 2, 2, WHITE)
-    colours = {"r": RED[2], "w": WHITE, "y": YELLOW[2], "k": INK, "o": ORANGE[1], "b": BLUE[1], "m": METAL[2], "s": WOOD[3]}
+    colours = {
+        "r": RED[2],
+        "w": WHITE,
+        "y": YELLOW[2],
+        "k": INK,
+        "o": ORANGE[1],
+        "b": BLUE[1],
+        "m": METAL[2],
+        "s": WOOD[3],
+    }
     c.pattern(6, 4, EMOTES[name], colours)
     c.outline()
     return c.image()

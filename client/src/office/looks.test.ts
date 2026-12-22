@@ -9,7 +9,7 @@ vi.mock('./paint.ts', async (original) => ({
   ...(await original<typeof import('./paint.ts')>()),
   paintOfficeCharacter: async () => {
     painted.calls += 1;
-    if (painted.fail) throw new Error('a sheet did not download');
+    if (painted.fail) {throw new Error('a sheet did not download');}
     return {} as HTMLCanvasElement;
   },
 }));
@@ -82,10 +82,10 @@ describe('inTurn', () => {
     expect(yielded).toBe(1);
     now.mockReturnValue(start + 2);
     await inTurn(() => undefined);
-    expect(frames.mock.calls.length).toBe(yielded);
+    expect(frames.mock.calls).toHaveLength(yielded);
     now.mockReturnValue(start + 100);
     await inTurn(() => undefined);
-    expect(frames.mock.calls.length).toBe(yielded + 1);
+    expect(frames.mock.calls).toHaveLength(yielded + 1);
     now.mockRestore();
     frames.mockRestore();
   });

@@ -1,10 +1,20 @@
 """Import the LPC character pieces of the catalogue, packed into one sheet per layer.
 
-Each output sheet is 576x1280: nine columns of 64 px frames and twenty rows, four directions (up, left, down, right) for each animation of ANIMATIONS in order. Unused cells stay transparent. Files are read from one pinned commit of the LPC generator and kept in a local cache, so a second run needs no network and gives identical files.
+Each output sheet is 576x1280: nine columns of 64 px frames and twenty rows.
 
-Sheets keep their source colours. The game changes them in the browser, so one sheet serves every colour. The script checks that each sheet is really painted in the palette it declares.
+Each animation of ANIMATIONS takes four rows, one per direction (up, left, down, right). Unused cells stay transparent.
 
-It also writes shared/src/catalogue.json, which the game and the server read, and CREDITS.txt, which the credits page links to, taken from the CREDITS.csv of the project. A piece with no credit entry, with a missing animation or with the wrong palette stops the import.
+Files are read from one pinned commit of the LPC generator and kept in a local cache, so a second run needs no network.
+
+Sheets keep their source colours, because the game changes them in the browser and one sheet serves every colour.
+
+The script checks that each sheet is really painted in the palette it declares.
+
+It also writes shared/src/catalogue.json, which the game and the server read.
+
+It writes CREDITS.txt as well, which the credits page links to, taken from the CREDITS.csv of the project.
+
+A piece with no credit entry, with a missing animation or with the wrong palette stops the import.
 
 usage: python -I tools/pixelart/lpc_import.py [--out <folder>] [--catalogue <file>] [--cache <folder>]
 """
@@ -21,6 +31,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 from PIL import Image
 
@@ -120,9 +131,13 @@ def credit_lines(used: list[str], entries: dict[str, dict[str, str]]) -> list[st
     lines = [
         "# Character art credits",
         "",
-        "The character sprites in this folder come from the Liberated Pixel Cup collection. They were repacked by `tools/pixelart/lpc_import.py`. Each one keeps the licences listed here, which are separate from the licence of the code.",
+        "The character sprites in this folder come from the Liberated Pixel Cup collection. "
+        "They were repacked by `tools/pixelart/lpc_import.py`. "
+        "Each one keeps the licences listed here, which are separate from the licence of the code.",
     ]
-    uncredited = [path for path in sorted(used) if not all(entries.get(path, {}).get(key) for key in ("authors", "licenses"))]
+    uncredited = [
+        path for path in sorted(used) if not all(entries.get(path, {}).get(key) for key in ("authors", "licenses"))
+    ]
     if uncredited:
         raise ImportProblem("\n".join(f"{path} has no credit entry" for path in uncredited))
     for path in sorted(used):
@@ -135,7 +150,10 @@ def credit_lines(used: list[str], entries: dict[str, dict[str, str]]) -> list[st
 def read_sheets(source: Source, folder: str, variant: str | None) -> dict[str, Image.Image]:
     """Reads the animations of a layer, in a ready-made colour when the piece names one."""
     paths = {name: f"{folder}/{name}/{variant}.png" if variant else f"{folder}/{name}.png" for name in ANIMATIONS}
-    return {name: Image.open(io.BytesIO(source.read(f"spritesheets/{path}"))).convert("RGBA") for name, path in paths.items()}
+    return {
+        name: Image.open(io.BytesIO(source.read(f"spritesheets/{path}"))).convert("RGBA")
+        for name, path in paths.items()
+    }
 
 
 def check_palette(sheets: dict[str, Image.Image], colours: list[str], minimum: float) -> None:
@@ -149,17 +167,21 @@ def check_palette(sheets: dict[str, Image.Image], colours: list[str], minimum: f
 class Importer:
     """Writes the sheets and collects what the catalogue and the credits need."""
 
-    def __init__(self, config: dict, source: Source, out: Path) -> None:
+    def __init__(self, config: dict[str, Any], source: Source, out: Path) -> None:
         self.source = source
         self.out = out
         self.bodies: dict[str, dict[str, str]] = config["bodies"]
-        self.palettes = {name: json.loads(source.read(f"palette_definitions/{name}/{name}_ulpc.json")) for name in MATERIALS}
+        self.palettes = {
+            name: json.loads(source.read(f"palette_definitions/{name}/{name}_ulpc.json")) for name in MATERIALS
+        }
         self.used: set[str] = set()
         self.files: set[str] = set()
 
-    def add(self, name: str, piece: dict) -> dict:
+    def add(self, name: str, piece: dict[str, Any]) -> dict[str, Any]:
         """Imports a piece and returns its catalogue entry."""
-        entry: dict = {"layers": [self._add_layer(name, index, layer, piece) for index, layer in enumerate(piece["layers"])]}
+        entry: dict[str, Any] = {
+            "layers": [self._add_layer(name, index, layer, piece) for index, layer in enumerate(piece["layers"])]
+        }
         if "dye" in piece:
             material, original = piece["dye"].split(":")
             entry["dye"] = {"material": material, "from": original}
@@ -167,7 +189,7 @@ class Importer:
             entry["eyes"] = True
         return entry
 
-    def _add_layer(self, name: str, index: int, layer: dict, piece: dict) -> dict:
+    def _add_layer(self, name: str, index: int, layer: dict[str, Any], piece: dict[str, Any]) -> dict[str, Any]:
         stem = name if index == 0 else f"{name}-{index + 1}"
         folders = {body: layer["source"].format(**parts) for body, parts in self.bodies.items()}
         shared = len(set(folders.values())) == 1
@@ -187,14 +209,15 @@ class Importer:
         return {"files": files, "z": layer["z"]}
 
 
-def import_catalogue(config: dict, source: Source, out: Path, catalogue_file: Path) -> None:
+def import_catalogue(config: dict[str, Any], source: Source, out: Path, catalogue_file: Path) -> None:
     """Writes every sheet, the catalogue and the credits, and reports every faulty piece at once."""
     entries = read_credits(source)
     out.mkdir(parents=True, exist_ok=True)
     importer = Importer(config, source, out)
     problems = []
 
-    def attempt(name: str, piece: dict) -> dict | None:
+    def attempt(name: str, piece: dict[str, Any]) -> dict[str, Any] | None:
+        """Imports one piece, recording the reason instead of raising when it cannot be imported."""
         try:
             return importer.add(name, piece)
         except ImportProblem as problem:
@@ -236,7 +259,8 @@ def main() -> int:
     options = parser.parse_args()
     config = json.loads(PIECES_FILE.read_text(encoding="utf-8"))
     try:
-        import_catalogue(config, Source(config["repository"], config["commit"], options.cache), options.out, options.catalogue)
+        source = Source(config["repository"], config["commit"], options.cache)
+        import_catalogue(config, source, options.out, options.catalogue)
     except ImportProblem as problem:
         print(f"error: {problem}", file=sys.stderr)
         return 1

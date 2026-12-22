@@ -1,4 +1,5 @@
 import { FEEDBACK_PAGE, type FeedbackItem, type FeedbackRefusal, type FeedbackRequest, type ServerMessages } from '@retroquack/shared';
+import { log } from './log.ts';
 import type { OfficeDeps } from './OfficeDeps.ts';
 import type { FeedbackRecord } from './storage/FeedbackStore.ts';
 import type { Throttle, Throttles } from './Throttles.ts';
@@ -39,21 +40,21 @@ export class FeedbackDesk {
   /** Keeps an opinion with the version of the app, and nothing that says who sent it: not the session, not the address and not the character. The name is whatever the person typed, and it is shown with the opinion. A connection that is not in the room gets no answer. */
   send(session: string, request: FeedbackRequest): ServerMessages['feedbackAnswer'] | undefined {
     const address = this.link.addressOf(session);
-    if (address === undefined) return undefined;
+    if (address === undefined) {return undefined;}
     const refuse = (reason: FeedbackRefusal): ServerMessages['feedbackAnswer'] => ({ action: 'send', ok: false, reason });
     const { storage, feedbackLimiter } = this.deps;
-    if (!storage) return refuse('unavailable');
+    if (!storage) {return refuse('unavailable');}
     // Both limits are only looked at first and spent once the opinion is kept, so that a full box or a failing disk costs the sender neither the wait nor a place in the day.
-    if (!this.sendTurn.ready(session)) return refuse('throttled');
-    if (!feedbackLimiter.allows(address)) return refuse('daily');
+    if (!this.sendTurn.ready(session)) {return refuse('throttled');}
+    if (!feedbackLimiter.allows(address)) {return refuse('daily');}
     let kept: FeedbackRecord | null;
     try {
       kept = storage.feedback.add({ text: request.text, name: request.name === '' ? null : request.name, version: APP_VERSION });
     } catch (error) {
-      console.error('An opinion could not be stored', error);
+      log.error('An opinion could not be stored', error);
       return refuse('unavailable');
     }
-    if (!kept) return refuse('full');
+    if (!kept) {return refuse('full');}
     this.sendTurn.spend(session);
     feedbackLimiter.take(address);
     return { action: 'send', ok: true, opinion: feedbackItem(kept) };
@@ -62,14 +63,14 @@ export class FeedbackDesk {
   /** One page of the opinions for a person in the office. The room is the only way to them, and it is reached with the team key. */
   list(session: string, before: number | null): ServerMessages['feedbackList'] {
     // A page is read from the database, so this is what keeps a script from asking for them all at once.
-    if (!this.listTurn.take(session)) return { ok: false, before, reason: 'throttled' };
+    if (!this.listTurn.take(session)) {return { ok: false, before, reason: 'throttled' };}
     const { storage } = this.deps;
-    if (!storage) return { ok: false, before, reason: 'unavailable' };
+    if (!storage) {return { ok: false, before, reason: 'unavailable' };}
     try {
       const { opinions, more } = storage.feedback.page(before, FEEDBACK_PAGE);
       return { ok: true, before, opinions: opinions.map(feedbackItem), more };
     } catch (error) {
-      console.error('The opinions could not be read', error);
+      log.error('The opinions could not be read', error);
       return { ok: false, before, reason: 'unavailable' };
     }
   }

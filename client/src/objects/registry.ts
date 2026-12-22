@@ -67,14 +67,28 @@ export const OBJECT_SPRITES: readonly string[] = OBJECT_IDS.flatMap((id) => {
 /** The declarations that the functions below read, which a test may replace with its own. */
 type Declarations = Readonly<Record<string, Pick<ObjectDeclaration, 'use'>>>;
 
+/** The use of an object in a set of declarations, which must have it. */
+function usageOf(objects: Declarations, id: ObjectId): ObjectUse {
+  const declaration = objects[id];
+  if (!declaration) {
+    throw new Error(`The object ${id} has no declaration`);
+  }
+  return declaration.use;
+}
+
 /** Asks the office to use an object: its window opens, or its action runs. It is what a click on its label, a click on the object itself and the use key all do. */
 export function triggerObject(bridge: OfficeBridge, id: ObjectId, objects: Declarations = OFFICE_OBJECTS): void {
-  if (objects[id]!.use.kind === 'window') bridge.emit('open', id as WindowId);
-  else bridge.emit('act', id as ActionId);
+  if (usageOf(objects, id).kind === 'window') {
+    bridge.emit('open', id as WindowId);
+  } else {
+    bridge.emit('act', id as ActionId);
+  }
 }
 
 /** Runs the action of an object. A window object has none. */
 export function runAction(id: ObjectId, context: ObjectContext, objects: Declarations = OFFICE_OBJECTS): void {
-  const { use } = objects[id]!;
-  if (use.kind === 'action') use.run(context);
+  const use = usageOf(objects, id);
+  if (use.kind === 'action') {
+    use.run(context);
+  }
 }

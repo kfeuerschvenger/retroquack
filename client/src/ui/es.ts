@@ -1,3 +1,17 @@
+const OFFICE_UNREACHABLE = 'No se pudo hablar con la oficina. Prueba otra vez.';
+const NOT_FACILITATOR = 'Ya no tienes el rol de facilitación.';
+const NO_RETRO_OPEN = 'No hay una retro abierta.';
+const CLOSE_RETRO = 'Cerrar la retro';
+
+/** The name of a vote option, in quotes. */
+const quoted = (option: string): string => `"${option}"`;
+
+/** The name of the file of an exported board: the sprint when it has one, the day of the closing when it has not. */
+const exportName = (sprint: number | null, closedAt: string): string => {
+  const label = sprint === null ? closedAt.slice(0, 10) : `sprint-${sprint}`;
+  return `retro-${label}.md`;
+};
+
 /** Every text of the interface. A second language is a second object with this shape. */
 export const es = {
   windowLoading: 'Abriendo...',
@@ -122,8 +136,8 @@ export const es = {
       tooManyAttempts: 'Hubo demasiados intentos con una clave incorrecta. Espera unos minutos y prueba otra vez.',
       taken: 'Alguien ya tiene el rol de facilitación.',
       absent: 'Esa persona ya no está en la oficina.',
-      notFacilitator: 'Ya no tienes el rol de facilitación.',
-      unavailable: 'No se pudo hablar con la oficina. Prueba otra vez.',
+      notFacilitator: NOT_FACILITATOR,
+      unavailable: OFFICE_UNREACHABLE,
     },
   },
   retro: {
@@ -159,14 +173,14 @@ export const es = {
     },
     controls: {
       label: 'Controles de la retro',
-      none: 'No hay una retro abierta.',
+      none: NO_RETRO_OPEN,
       create: 'Nueva retro',
       edit: 'Editar título y sprint',
       discard: 'Descartar retro',
       openFailed: 'No se pudo abrir la retro. Prueba con "Nueva retro".',
       next: (phase: string) => `Siguiente: ${phase}`,
       back: (phase: string) => `Volver a: ${phase}`,
-      close: 'Cerrar la retro',
+      close: CLOSE_RETRO,
       unreviewed: (count: number) => (count === 1 ? 'Falta decidir sobre 1 acción. Mantén o descarta cada acción en el tablero.' : `Faltan ${count} acciones por decidir. Mantén o descarta cada acción en el tablero.`),
     },
     edit: {
@@ -197,9 +211,9 @@ export const es = {
       cancel: 'Todavía no',
     },
     confirmClose: {
-      title: 'Cerrar la retro',
+      title: CLOSE_RETRO,
       description: 'Al cerrarla, la retro queda en el archivo, solo para leer, y ya no se puede cambiar. Las acciones que mantuviste pasan a la siguiente retro. Después podrás crear esa retro.',
-      confirm: 'Cerrar la retro',
+      confirm: CLOSE_RETRO,
       cancel: 'Todavía no',
     },
     problems: {
@@ -207,10 +221,10 @@ export const es = {
       badSprint: 'El sprint es un número entero entre 1 y 999.',
       badMinutes: 'Escribe una duración entera entre 1 y 120 minutos.',
       conflict: 'Algo cambió mientras tanto. Mira cómo está la retro ahora y prueba otra vez.',
-      notFacilitator: 'Ya no tienes el rol de facilitación.',
-      absent: 'No hay una retro abierta.',
+      notFacilitator: NOT_FACILITATOR,
+      absent: NO_RETRO_OPEN,
       invalid: 'El servidor no aceptó esos datos. Revísalos y prueba otra vez.',
-      unavailable: 'No se pudo hablar con la oficina. Prueba otra vez.',
+      unavailable: OFFICE_UNREACHABLE,
     },
   },
   board: {
@@ -218,7 +232,7 @@ export const es = {
     description: 'Tablero de la retro con sus cuatro regiones: qué salió bien, qué salió mal, ideas y acciones.',
     open: 'Tablero',
     close: 'Cerrar el tablero',
-    noRetro: 'No hay una retro abierta.',
+    noRetro: NO_RETRO_OPEN,
     noRetroHelp: 'Cuando quien facilita abra una retro, aquí verás sus cuatro regiones. Las retros cerradas están en el archivador.',
     empty: 'Todavía no hay post-its.',
     access: {
@@ -231,16 +245,21 @@ export const es = {
     expand: (region: string) => `Expandir ${region} para todos`,
     expandedFor: 'Quien facilita expandió esta región para todos.',
     problems: {
-      notFacilitator: 'Ya no tienes el rol de facilitación.',
+      notFacilitator: NOT_FACILITATOR,
       absent: 'La retro ya no está abierta.',
-      unavailable: 'No se pudo hablar con la oficina. Prueba otra vez.',
+      unavailable: OFFICE_UNREACHABLE,
     },
   },
   notes: {
     /** The label of a note never names its author, whatever the person reading it is allowed to see. */
     hidden: (region: string) => `Post-it privado en ${region}. Su texto se ve al revelar.`,
     shown: (text: string, stacked: number) => (stacked > 1 ? `Post-it: ${text}. En una pila de ${stacked}.` : `Post-it: ${text}`),
-    keys: 'Flechas para moverlo, Enter para editarlo.',
+    /** The hint about the keys of a note, one for each set of things that can be done to it. */
+    keys: {
+      all: 'Las flechas mueven el post-it; con Mayús avanzan más. Enter lo edita, Suprimir o Retroceso lo elimina y Escape lo deselecciona.',
+      move: 'Las flechas mueven el post-it; con Mayús avanzan más. Escape lo deselecciona.',
+      edit: 'Enter edita el post-it, Suprimir o Retroceso lo elimina y Escape lo deselecciona.',
+    },
     add: 'Agregar post-it',
     addTo: (region: string) => `Agregar un post-it en ${region}`,
     tidy: 'Ordenar',
@@ -334,7 +353,7 @@ export const es = {
       noSpace: 'No queda lugar libre en esta región. Pide a quien facilita que la ordene o expándela.',
       early: 'Eso se puede hacer cuando se revelen los post-its.',
       invalid: 'El servidor no aceptó ese cambio. Prueba otra vez.',
-      unavailable: 'No se pudo hablar con la oficina. Prueba otra vez.',
+      unavailable: OFFICE_UNREACHABLE,
       imageMissing: 'La imagen ya no está en el servidor. Súbela otra vez.',
       limitImages: 'El tablero ya tiene el máximo de post-its con imagen.',
       inVote: 'Este post-it está en una votación abierta.',
@@ -352,7 +371,10 @@ export const es = {
       setOwner: 'Responsable',
       keep: 'Mantener',
       drop: 'Descartar',
-      pending: (count: number) => (count === 0 ? 'Todas las acciones están revisadas' : count === 1 ? 'Falta decidir sobre 1 acción' : `Faltan ${count} acciones por decidir`),
+      pending: (count: number) => {
+        if (count === 0) {return 'Todas las acciones están revisadas';}
+        return count === 1 ? 'Falta decidir sobre 1 acción' : `Faltan ${count} acciones por decidir`;
+      },
       ownerDialog: {
         title: 'Responsable de la acción',
         description: 'Escribe quién se encarga de esta acción: una persona, un grupo o un equipo. Es solo un nombre, no cambia quién escribió el post-it.',
@@ -404,8 +426,8 @@ export const es = {
     outcome: {
       hidden: 'Votaron pocas personas para mostrar el resultado sin revelar respuestas.',
       none: 'Nadie votó.',
-      leading: (option: string, count: number) => `Gana "${option}" con ${count === 1 ? '1 voto' : `${count} votos`}.`,
-      tie: (options: string[], count: number) => `Empatan ${options.map((option) => `"${option}"`).join(' y ')} con ${count === 1 ? '1 voto' : `${count} votos`} cada una.`,
+      leading: (option: string, count: number) => `Gana ${quoted(option)} con ${es.vote.tally.votes(count)}.`,
+      tie: (options: string[], count: number) => `Empatan ${options.map(quoted).join(' y ')} con ${es.vote.tally.votes(count)} cada una.`,
     },
     subject: (text: string) => `Sobre el post-it: ${text}`,
     publicNotice: 'Votación pública: tu respuesta es la zona donde te paras, y todos ven quién está en cada una.',
@@ -437,11 +459,15 @@ export const es = {
       tooFew: 'Votaron pocas personas para mostrar el resultado sin revelar respuestas.',
       tooFewNote: 'Solo se guarda cuántas personas votaron.',
       unsaved: 'No se pudo guardar este resultado. Solo se ve aquí, hasta que se cierre.',
-      option: (label: string, count: number) => `${label}: ${count === 1 ? '1 voto' : `${count} votos`}`,
+      option: (label: string, count: number) => `${label}: ${es.vote.tally.votes(count)}`,
     },
     end: 'Terminar la votación',
     dismiss: 'Cerrar los resultados',
-    tally: { votes: (count: number) => (count === 1 ? '1 voto' : `${count} votos`), aria: (tally: string) => `Votación: ${tally}.` },
+    tally: {
+      /** A number of votes, said in the singular when it is one. */
+      votes: (count: number): string => (count === 1 ? '1 voto' : `${count} votos`),
+      aria: (tally: string) => `Votación: ${tally}.`,
+    },
     dialog: {
       title: 'Iniciar una votación',
       description: 'Elige sobre qué se vota y cómo responde la gente. Solo se guardan los totales.',
@@ -475,10 +501,10 @@ export const es = {
       noOptions: 'Cada opción necesita un texto, y deben ser distintas.',
       noNotes: 'Elige al menos un post-it.',
       conflict: 'Ya hay una votación abierta, o esta fase no permite votar todavía.',
-      notFacilitator: 'Ya no tienes el rol de facilitación.',
+      notFacilitator: NOT_FACILITATOR,
       absent: 'No hay una votación abierta.',
       invalid: 'El servidor no aceptó esa votación. Revísala y prueba otra vez.',
-      unavailable: 'No se pudo hablar con la oficina. Prueba otra vez.',
+      unavailable: OFFICE_UNREACHABLE,
       closed: 'Esa votación ya terminó.',
       already: 'Ya votaste en esta votación.',
       throttled: 'Vas muy rápido. Espera un momento y prueba otra vez.',
@@ -516,15 +542,17 @@ export const es = {
       zones: 'Por zonas, pública',
       anonymous: 'Anónima',
       about: 'Sobre',
-      answered: (answered: number, eligible: number) => `${answered === 1 ? 'Votó' : 'Votaron'} ${answered} de ${eligible === 1 ? 'la única persona' : `las ${eligible} personas`} que estaban en la oficina.`,
+      /** Who was in the office when a vote closed, said in the singular when it was one person. */
+      people: (eligible: number): string => (eligible === 1 ? 'la única persona' : `las ${eligible} personas`),
+      answered: (answered: number, eligible: number) => `${answered === 1 ? 'Votó' : 'Votaron'} ${answered} de ${es.folder.vote.people(eligible)} que estaban en la oficina.`,
       hidden: (answered: number) => (answered === 1 ? 'Votó 1 persona. Con menos de 3 votos no se muestra el reparto.' : `Votaron ${answered} personas. Con menos de 3 votos no se muestra el reparto.`),
-      count: (count: number) => (count === 1 ? '1 voto' : `${count} votos`),
+      count: (count: number): string => es.vote.tally.votes(count),
     },
     export: {
       button: 'Descargar en Markdown',
       working: 'Preparando el archivo...',
       done: 'El archivo se descargó.',
-      fileName: (sprint: number | null, closedAt: string) => `retro-${sprint === null ? closedAt.slice(0, 10) : `sprint-${sprint}`}.md`,
+      fileName: exportName,
     },
   },
   regions: {

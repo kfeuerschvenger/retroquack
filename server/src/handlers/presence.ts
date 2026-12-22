@@ -22,8 +22,11 @@ export function correct(client: Client, { guard }: Guest): void {
   client.send('correct', payload);
 }
 
+/** The messages that ask for something of a person or the duck. */
+type PresenceMessages = 'move' | 'emote' | 'character' | 'pokeDuck' | 'clock';
+
 /** Where people are and how they look: walking, emotes, the character, the duck and the clock. */
-export function presenceHandlers(ctx: RoomContext): HandlersFor<'move' | 'emote' | 'character' | 'pokeDuck' | 'clock'> {
+export function presenceHandlers(ctx: RoomContext): HandlersFor<PresenceMessages> {
   const emote = ctx.throttles.limit('emote', EMOTE_INTERVAL_MS);
   const character = ctx.throttles.limit('character', CHARACTER_INTERVAL_MS);
   const clock = ctx.throttles.limit('clock', CLOCK_INTERVAL_MS);
@@ -31,7 +34,7 @@ export function presenceHandlers(ctx: RoomContext): HandlersFor<'move' | 'emote'
   const move = (client: Client, target: Point): void => {
     const person = ctx.state.people.get(client.sessionId);
     const guest = ctx.guests.get(client.sessionId);
-    if (!person || !guest) return;
+    if (!person || !guest) {return;}
     if (guest.guard.accept(target, ctx.deps.now())) {
       person.x = target.x;
       person.y = target.y;
@@ -43,15 +46,15 @@ export function presenceHandlers(ctx: RoomContext): HandlersFor<'move' | 'emote'
   return {
     move,
     emote: (client, { emote: kind }) => {
-      if (emote.take(client.sessionId)) ctx.announce('emote', { id: client.sessionId, emote: kind });
+      if (emote.take(client.sessionId)) {ctx.announce('emote', { id: client.sessionId, emote: kind });}
     },
     character: (client, request) => {
       const person = ctx.state.people.get(client.sessionId);
-      if (person && character.take(client.sessionId)) dress(person, request);
+      if (person && character.take(client.sessionId)) {dress(person, request);}
     },
     pokeDuck: () => ctx.duck.poke(),
     clock: (client) => {
-      if (clock.take(client.sessionId)) client.send('clock', { now: ctx.deps.now() } satisfies ServerMessages['clock']);
+      if (clock.take(client.sessionId)) {client.send('clock', { now: ctx.deps.now() } satisfies ServerMessages['clock']);}
     },
   };
 }

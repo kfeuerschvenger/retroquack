@@ -11,7 +11,12 @@ import { watchStaleChunks } from './net/staleChunks.ts';
 
 watchStaleChunks();
 
-createRoot(document.getElementById('root')!).render(
+const container = document.getElementById('root');
+if (!container) {
+  throw new Error('The page has no element with the id "root"');
+}
+
+createRoot(container).render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
       <App />

@@ -6,7 +6,7 @@ export function feedbackHandlers({ feedback }: RoomContext): HandlersFor<'sendFe
   return {
     sendFeedback: (client, request) => {
       const answer = feedback.send(client.sessionId, request);
-      if (answer) client.send('feedbackAnswer', answer);
+      if (answer) {client.send('feedbackAnswer', answer);}
     },
     requestFeedback: (client, { before }) => client.send('feedbackList', feedback.list(client.sessionId, before)),
   };

@@ -58,7 +58,7 @@ type MaybePhase = Phase | null | undefined;
 /** What a region does in a phase. */
 export function regionAccess(phase: Phase, region: Region): RegionAccess {
   const rule: PhaseRule = PHASE_RULES[phase];
-  if (rule.open.includes(region)) return 'open';
+  if (rule.open.includes(region)) {return 'open';}
   return rule.leading.includes(region) ? 'leading' : 'closed';
 }
 
@@ -101,8 +101,12 @@ export const DEFAULT_TITLE = 'Retro';
 export const TIMER_MIN_MINUTES = 1;
 export const TIMER_MAX_MINUTES = 120;
 export const TIMER_ADD_MAX_MINUTES = 30;
-export const TIMER_PRESETS = [5, 10, 15, 20] as const;
-export const TIMER_ADD_PRESETS = [2, 5] as const;
+/** The lengths that the interface offers, in minutes, for the timer and for the time added to it. */
+const SHORT_TIMER_MINUTES = 5;
+const QUARTER_HOUR_MINUTES = 15;
+const LONG_TIMER_MINUTES = 20;
+export const TIMER_PRESETS = [SHORT_TIMER_MINUTES, 10, QUARTER_HOUR_MINUTES, LONG_TIMER_MINUTES] as const;
+export const TIMER_ADD_PRESETS = [2, SHORT_TIMER_MINUTES] as const;
 
 /** What a person says about their private writing. `none` takes the mark back. */
 export const READY_MARKS = ['ready', 'more'] as const;
@@ -142,13 +146,13 @@ export function hasVisibleText(text: string): boolean {
 export function documentText(document: unknown): string {
   const parts: string[] = [];
   const walk = (node: unknown): void => {
-    if (typeof node !== 'object' || node === null) return;
+    if (typeof node !== 'object' || node === null) {return;}
     const { type, text, content } = node as { type?: unknown; text?: unknown; content?: unknown };
-    if (type === 'text' && typeof text === 'string') parts.push(text);
-    if (type === 'hardBreak') parts.push(' ');
+    if (type === 'text' && typeof text === 'string') {parts.push(text);}
+    if (type === 'hardBreak') {parts.push(' ');}
     if (Array.isArray(content)) {
-      content.forEach(walk);
-      if (type === 'paragraph' || type === 'heading') parts.push(' ');
+      for (const child of content) {walk(child);}
+      if (type === 'paragraph' || type === 'heading') {parts.push(' ');}
     }
   };
   walk(document);

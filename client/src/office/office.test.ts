@@ -7,10 +7,10 @@ import { Track } from './Track.ts';
 describe('Track', () => {
   it('draws a walk as a steady movement', () => {
     const track = new Track({ x: 0, y: 0 });
-    for (let update = 1; update <= 10; update += 1) track.push({ x: update * 7, y: 0 }, 10_000 + update * 66);
+    for (let update = 1; update <= 10; update += 1) {track.push({ x: update * 7, y: 0 }, 10_000 + update * 66);}
     const positions = Array.from({ length: 30 }, (_, frame) => track.at(10_300 + frame * 10).x);
     const steps = positions.slice(1).map((x, index) => x - positions[index]);
-    for (const step of steps) expect(step).toBeCloseTo((7 / 66) * 10, 5);
+    for (const step of steps) {expect(step).toBeCloseTo((7 / 66) * 10, 5);}
   });
 
   it('does not jump when someone starts walking after a rest', () => {

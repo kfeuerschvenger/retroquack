@@ -1,4 +1,5 @@
 import { AlertDialog } from 'radix-ui';
+import { useCallback } from 'react';
 
 /** The words of a confirmation. */
 export interface ConfirmCopy {
@@ -18,9 +19,15 @@ interface Props {
 }
 
 /** A question that must be answered before something that cannot be undone. Cancel takes the focus first, so a stray Enter does not confirm. */
-export function ConfirmDialog({ open, copy, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ open, copy, onConfirm, onCancel }: Readonly<Props>) {
+  const onOpenChange = useCallback(
+    (next: boolean) => {
+      if (!next) {onCancel();}
+    },
+    [onCancel],
+  );
   return (
-    <AlertDialog.Root open={open} onOpenChange={(next) => !next && onCancel()}>
+    <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 bg-[#271920]/45" />
         <AlertDialog.Content className="small-card">

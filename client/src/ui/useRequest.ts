@@ -15,13 +15,13 @@ export function useRequest<P extends Problems>(problems: P) {
 
   const run = useCallback(
     async (request: () => Promise<Answer>): Promise<boolean> => {
-      if (busy.current) return false;
+      if (busy.current) {return false;}
       busy.current = true;
       setPending(true);
       setProblem(null);
       try {
         const answer = await request();
-        if (!answer.ok) setProblem('code' in answer ? refusalKey(answer.code, problems) : (answer.reason as keyof P));
+        if (!answer.ok) {setProblem('code' in answer ? refusalKey(answer.code, problems) : (answer.reason as keyof P));}
         return answer.ok;
       } finally {
         busy.current = false;

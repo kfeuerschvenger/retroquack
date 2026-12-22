@@ -69,7 +69,7 @@ describe('the office layout', () => {
   const floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
 
   it('starts everyone on free floor', () => {
-    for (const spot of [PLAYER_START, DUCK_START, ...SPOTS]) expect(floor.isFree(spot.x, spot.y)).toBe(true);
+    for (const spot of [PLAYER_START, DUCK_START, ...SPOTS]) {expect(floor.isFree(spot.x, spot.y)).toBe(true);}
   });
 
   it('takes the floor of the furniture and of the objects, and no other', () => {
@@ -86,7 +86,7 @@ describe('the office layout', () => {
 
   it('keeps the place of each object further from the others than a character reaches, so that standing at one never offers two', () => {
     SPOTS.forEach((spot, index) => {
-      for (const other of SPOTS.slice(index + 1)) expect(Math.hypot(spot.x - other.x, spot.y - other.y)).toBeGreaterThanOrEqual(58);
+      for (const other of SPOTS.slice(index + 1)) {expect(Math.hypot(spot.x - other.x, spot.y - other.y)).toBeGreaterThanOrEqual(58);}
     });
   });
 
@@ -98,8 +98,8 @@ describe('the office layout', () => {
     const box = OBSTACLES.find((obstacle) => obstacle.x <= FEEDBACK.x && FEEDBACK.x <= obstacle.x + obstacle.width && obstacle.y + obstacle.height === FEEDBACK.y)!;
     expect(box).toBeDefined();
     const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-    for (const count of [2, 3, 4]) for (const zone of voteZones(count)) expect(overlaps(zone, box)).toBe(false);
-    for (const other of OBSTACLES.filter((obstacle) => obstacle !== box)) expect(overlaps(other, { x: box.x - 24, y: box.y - 24, width: box.width + 48, height: box.height + 48 })).toBe(false);
+    for (const count of [2, 3, 4]) {for (const zone of voteZones(count)) {expect(overlaps(zone, box)).toBe(false);}}
+    for (const other of OBSTACLES.filter((obstacle) => obstacle !== box)) {expect(overlaps(other, { x: box.x - 24, y: box.y - 24, width: box.width + 48, height: box.height + 48 })).toBe(false);}
     expect(Math.hypot(FEEDBACK_SPOT.x - NEWS_SPOT.x, FEEDBACK_SPOT.y - NEWS_SPOT.y)).toBeGreaterThan(100);
   });
 
@@ -114,7 +114,7 @@ describe('the office layout', () => {
   it('lets a character reach every free spot', () => {
     for (let x = FLOOR_BOUNDS.left; x <= FLOOR_BOUNDS.right; x += 24) {
       for (let y = FLOOR_BOUNDS.top; y <= FLOOR_BOUNDS.bottom; y += 24) {
-        if (!floor.isFree(x, y)) continue;
+        if (!floor.isFree(x, y)) {continue;}
         const path = floor.findPath(PLAYER_START, { x, y });
         expect(path.at(-1), `no way to ${x},${y}`).toEqual({ x, y });
         expectClear(floor, PLAYER_START, path);

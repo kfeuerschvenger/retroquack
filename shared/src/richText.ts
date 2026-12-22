@@ -7,7 +7,8 @@ export const TEXT_MARKS = ['bold', 'italic', 'underline', 'strike'] as const;
 export type TextMark = (typeof TEXT_MARKS)[number];
 
 /** The sizes of a title, as heading levels. Plain paragraphs are the normal size. */
-export const TITLE_LEVELS = [1, 2, 3] as const;
+const SMALLEST_TITLE_LEVEL = 3;
+export const TITLE_LEVELS = [1, 2, SMALLEST_TITLE_LEVEL] as const;
 export const TEXT_ALIGNMENTS = ['left', 'center', 'right'] as const;
 export type TextAlignment = (typeof TEXT_ALIGNMENTS)[number];
 
@@ -48,7 +49,9 @@ const oneOf = (allowed: readonly unknown[]) => (value: unknown) => allowed.inclu
 const isNull = (value: unknown) => value === null;
 /** The editor writes a null for an alignment that was never set. */
 const alignment = { textAlign: oneOf([...TEXT_ALIGNMENTS, null]) };
-const ordered = { start: (value: unknown) => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 9999, type: isNull };
+/** The highest number that an ordered list may start at. */
+const ORDERED_START_MAX = 9999;
+const ordered = { start: (value: unknown) => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= ORDERED_START_MAX, type: isNull };
 
 /** An image is kept by the hash of its file, with a short description for people who cannot see it. The attributes hold no address, so a note cannot point anywhere outside the server's own files. */
 const imageAlt = (value: unknown) => typeof value === 'string' && value.length <= IMAGE_ALT_MAX && !CONTROL_TEST.test(value);
@@ -100,7 +103,7 @@ export function cleanImageAlt(alt: string): string {
   let kept = '';
   // Counted the way that the validator counts, in UTF-16 units, and cut between characters, never inside an emoji's surrogate pair.
   for (const character of alt.replace(CONTROL, ' ').trim()) {
-    if (kept.length + character.length > IMAGE_ALT_MAX) break;
+    if (kept.length + character.length > IMAGE_ALT_MAX) {break;}
     kept += character;
   }
   return kept.trim();
@@ -114,66 +117,113 @@ interface Budget {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-function cleanAttrs(raw: unknown, rule: NodeRule): RichAttrs | null | undefined {
-  if (raw === undefined || raw === null) return undefined;
-  if (!isRecord(raw)) return null;
+/** Whether an attribute may stay: the rule names it, its check accepts the value, and the value is a plain scalar or the editor's null. */
+function acceptsAttr(rule: NodeRule, name: string, value: unknown): boolean {
+  // Only the attributes that the rule itself names count: a name such as `constructor` or `__proto__` belongs to every object.
+  if (!rule.attrs || !Object.hasOwn(rule.attrs, name)) {return false;}
+  if (!rule.attrs[name]?.(value)) {return false;}
+  return value === null || typeof value === 'string' || typeof value === 'number';
+}
+
+/** The attributes of a record that the rule accepts, or null when any of them is refused. */
+function collectAttrs(raw: Record<string, unknown>, rule: NodeRule): RichAttrs | null {
   const attrs: RichAttrs = {};
   for (const [name, value] of Object.entries(raw)) {
-    // Only the attributes that the rule itself names count: a name such as `constructor` or `__proto__` belongs to every object.
-    if (!rule.attrs || !Object.hasOwn(rule.attrs, name)) return null;
-    const check = rule.attrs[name]!;
-    if (!check(value)) return null;
-    if (value !== null && typeof value !== 'string' && typeof value !== 'number') return null;
+    if (!acceptsAttr(rule, name, value)) {return null;}
     // A null is the editor saying that the attribute has its default.
-    if (value !== null) attrs[name] = value;
+    if (value !== null) {attrs[name] = value as string | number;}
   }
+  return attrs;
+}
+
+function cleanAttrs(raw: unknown, rule: NodeRule): RichAttrs | null | undefined {
+  if (raw === undefined || raw === null) {return undefined;}
+  if (!isRecord(raw)) {return null;}
+  const attrs = collectAttrs(raw, rule);
+  if (attrs === null) {return null;}
   return Object.keys(attrs).length > 0 ? attrs : undefined;
 }
 
+/** Whether a mark is a record of one known type that the node has not carried yet. */
+function isNewMark(mark: unknown, seen: ReadonlySet<string>): boolean {
+  if (!isRecord(mark) || Object.keys(mark).length !== 1) {return false;}
+  const { type } = mark;
+  return typeof type === 'string' && (TEXT_MARKS as readonly string[]).includes(type) && !seen.has(type);
+}
+
 function cleanMarks(raw: unknown): { type: TextMark }[] | null | undefined {
-  if (raw === undefined) return undefined;
-  if (!Array.isArray(raw) || raw.length > TEXT_MARKS.length) return null;
+  if (raw === undefined) {return undefined;}
+  if (!Array.isArray(raw) || raw.length > TEXT_MARKS.length) {return null;}
   const seen = new Set<string>();
   for (const mark of raw) {
-    if (!isRecord(mark) || Object.keys(mark).length !== 1 || typeof mark.type !== 'string' || !(TEXT_MARKS as readonly string[]).includes(mark.type) || seen.has(mark.type)) return null;
-    seen.add(mark.type);
+    if (!isNewMark(mark, seen)) {return null;}
+    seen.add((mark as { type: string }).type);
   }
   return raw.length === 0 ? undefined : (raw as { type: TextMark }[]);
 }
 
-/** A copy of the node made only of what the profile allows, or null when anything in it is not allowed. */
-function cleanNode(raw: unknown, profile: Profile, allowed: readonly string[], depth: number, budget: Budget): RichNode | null {
-  if (!isRecord(raw) || depth > profile.maxDepth || (budget.nodes -= 1) < 0) return null;
-  if (Object.keys(raw).some((key) => !NODE_KEYS.has(key))) return null;
-  const { type } = raw;
-  if (typeof type !== 'string' || !allowed.includes(type) || !Object.hasOwn(profile.nodes, type)) return null;
-  const rule = profile.nodes[type]!;
+/** A text node: a non-empty string with control characters turned into spaces, charged to the text budget, and nothing nested inside. */
+function cleanText(raw: Record<string, unknown>, budget: Budget): RichNode | null {
+  const { text: source } = raw;
+  if (typeof source !== 'string' || source === '') {return null;}
+  if (raw.content !== undefined || raw.attrs !== undefined) {return null;}
+  const text = source.replace(CONTROL, ' ');
+  if ((budget.text -= text.length) < 0) {return null;}
+  const marks = cleanMarks(raw.marks);
+  return marks === null ? null : { type: 'text', text, ...(marks && { marks }) };
+}
 
-  if (type === 'text') {
-    if (typeof raw.text !== 'string' || raw.text === '' || raw.content !== undefined || raw.attrs !== undefined) return null;
-    const text = raw.text.replace(CONTROL, ' ');
-    if ((budget.text -= text.length) < 0) return null;
-    const marks = cleanMarks(raw.marks);
-    return marks === null ? null : { type, text, ...(marks && { marks }) };
-  }
-  // A hard break is inline, so the editor marks it like the text around it.
-  const marks = type === 'hardBreak' ? cleanMarks(raw.marks) : raw.marks === undefined ? undefined : null;
-  if (raw.text !== undefined || marks === null) return null;
-  const attrs = cleanAttrs(raw.attrs, rule);
-  if (attrs === null) return null;
-  if (rule.required?.some((name) => attrs === undefined || !Object.hasOwn(attrs, name))) return null;
-  if (type === 'image' && (budget.images -= 1) < 0) return null;
+/** The marks of a node that is not text. A hard break is inline, so the editor marks it like the text around it. */
+function elementMarks(type: string, raw: unknown): { type: TextMark }[] | null | undefined {
+  if (type === 'hardBreak') {return cleanMarks(raw);}
+  return raw === undefined ? undefined : null;
+}
+
+/** Whether the node lacks an attribute that its rule cannot do without. */
+function lacksRequired(rule: NodeRule, attrs: RichAttrs | undefined): boolean {
+  return rule.required?.some((name) => attrs === undefined || !Object.hasOwn(attrs, name)) ?? false;
+}
+
+/** The children of a node, each cleaned against what the rule allows under it, or null when any is refused or a required child is missing. */
+function cleanChildren(raw: unknown, rule: NodeRule, profile: Profile, depth: number, budget: Budget): RichNode[] | null {
   const content: RichNode[] = [];
-  if (raw.content !== undefined) {
-    if (!Array.isArray(raw.content) || !rule.children) return null;
-    for (const child of raw.content) {
+  if (raw !== undefined) {
+    if (!Array.isArray(raw) || !rule.children) {return null;}
+    for (const child of raw) {
       const clean = cleanNode(child, profile, rule.children, depth + 1, budget);
-      if (!clean) return null;
+      if (!clean) {return null;}
       content.push(clean);
     }
   }
-  if (rule.needsChildren && content.length === 0) return null;
+  return rule.needsChildren && content.length === 0 ? null : content;
+}
+
+/** Charges an image against the budget, and tells whether that was one image too many. Other nodes cost nothing here. */
+function overImageBudget(type: string, budget: Budget): boolean {
+  return type === 'image' && (budget.images -= 1) < 0;
+}
+
+/** A node that holds other nodes or none at all: its marks, attributes, image budget and children are checked in that order. */
+function cleanElement(raw: Record<string, unknown>, type: string, rule: NodeRule, profile: Profile, depth: number, budget: Budget): RichNode | null {
+  const marks = elementMarks(type, raw.marks);
+  if (raw.text !== undefined || marks === null) {return null;}
+  const attrs = cleanAttrs(raw.attrs, rule);
+  if (attrs === null || lacksRequired(rule, attrs)) {return null;}
+  if (overImageBudget(type, budget)) {return null;}
+  const content = cleanChildren(raw.content, rule, profile, depth, budget);
+  if (content === null) {return null;}
   return { type, ...(attrs && { attrs }), ...(content.length > 0 && { content }), ...(marks && { marks }) };
+}
+
+/** A copy of the node made only of what the profile allows, or null when anything in it is not allowed. */
+function cleanNode(raw: unknown, profile: Profile, allowed: readonly string[], depth: number, budget: Budget): RichNode | null {
+  if (!isRecord(raw) || depth > profile.maxDepth || (budget.nodes -= 1) < 0) {return null;}
+  if (Object.keys(raw).some((key) => !NODE_KEYS.has(key))) {return null;}
+  const { type } = raw;
+  if (typeof type !== 'string' || !allowed.includes(type) || !Object.hasOwn(profile.nodes, type)) {return null;}
+  const rule = profile.nodes[type];
+  if (!rule) {return null;}
+  return type === 'text' ? cleanText(raw, budget) : cleanElement(raw, type, rule, profile, depth, budget);
 }
 
 /**
@@ -197,10 +247,12 @@ export function readDocument(value: unknown, kind: 'note' | 'title'): RichDocume
 export function imageHashes(document: unknown): string[] {
   const found: string[] = [];
   const walk = (node: unknown, depth: number): void => {
-    if (typeof node !== 'object' || node === null || depth > 8) return;
+    if (typeof node !== 'object' || node === null || depth > 8) {return;}
     const { type, attrs, content } = node as { type?: unknown; attrs?: { hash?: unknown }; content?: unknown };
-    if (type === 'image' && isImageHash(attrs?.hash)) found.push(attrs.hash);
-    if (Array.isArray(content)) content.forEach((child) => walk(child, depth + 1));
+    if (type === 'image' && isImageHash(attrs?.hash)) {found.push(attrs.hash);}
+    if (Array.isArray(content)) {
+      for (const child of content) {walk(child, depth + 1);}
+    }
   };
   walk(document, 0);
   return found;
@@ -213,7 +265,9 @@ function documentSchema(profile: Profile, min: number, max: number) {
     const plain = clean ? documentText(clean) : '';
     // A note may be only an image: the image is what there is to read.
     const needsText = min > 0 && !(clean && imageHashes(clean).length > 0);
-    if (!clean || plain.length > max || (needsText && (plain.length < min || !hasVisibleText(plain)))) {
+    const tooLong = plain.length > max;
+    const unreadable = needsText && (plain.length < min || !hasVisibleText(plain));
+    if (!clean || tooLong || unreadable) {
       context.addIssue({ code: 'custom', message: 'The document is not an allowed one' });
       return z.NEVER;
     }

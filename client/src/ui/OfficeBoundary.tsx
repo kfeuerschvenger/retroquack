@@ -1,5 +1,7 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, type ReactNode } from 'react';
 import { es } from './es.ts';
+
+const reloadPage = () => globalThis.location.reload();
 
 interface Props {
   children: ReactNode;
@@ -23,14 +25,14 @@ export class OfficeBoundary extends Component<Props, { failed: boolean }> {
     return { failed: true };
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('The office could not load', error, info.componentStack);
+  /** React already reports the error that it caught, so this only lets the owner know. */
+  componentDidCatch(): void {
     this.props.onError?.();
   }
 
   render(): ReactNode {
-    if (!this.state.failed) return this.props.children;
-    const reload = this.props.reload ?? (() => window.location.reload());
+    if (!this.state.failed) {return this.props.children;}
+    const reload = this.props.reload ?? reloadPage;
     return (
       <div role="alert" className={this.props.className ?? 'office-failed'}>
         <p>{this.props.message ?? es.office.failed}</p>

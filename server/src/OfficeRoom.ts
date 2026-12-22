@@ -30,7 +30,7 @@ const SPAWN_RADIUS = 70;
 /** Enough for a walking client with its emotes, and far from what a flood would need. */
 const MESSAGES_PER_SECOND = 40;
 /** What the server sees when the network fails. A closed or reloaded page says goodbye with another code, and so does someone that the server expels. */
-const LOST_CODES: readonly number[] = [CloseCode.NO_STATUS_RECEIVED, CloseCode.ABNORMAL_CLOSURE, CloseCode.MAY_TRY_RECONNECT];
+const LOST_CODES: ReadonlySet<number> = new Set([CloseCode.NO_STATUS_RECEIVED, CloseCode.ABNORMAL_CLOSURE, CloseCode.MAY_TRY_RECONNECT]);
 
 /**
  * The shared office: who is in it, where they are, and the duck. The room keeps the lifecycle of Colyseus and the wiring of its services, and every feature lives outside it: each one has a service, and a module of handlers for its messages. It is built from the dependencies of one office, which `officeRoom` binds.
@@ -66,16 +66,18 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     const storage = () => deps.storage;
     this.director = new RetroDirector(state, storage, () => deps.now(), () => this.role.publishMarks(), (change) => retro.phaseChanged(change));
     this.votes = new VoteBooth(storage, context, {
-      show: (view) => void (state.retro.vote = view ? JSON.stringify(view) : ''),
+      show: (view) => {
+        state.retro.vote = view ? JSON.stringify(view) : '';
+      },
       people: () => [...state.people.values()].filter((person) => person.online).map(({ x, y }) => ({ x, y })),
-      send: (session, type, payload) => this.clients.getById(session)?.send(type, payload),
+      send: (session, type, payload) => this.clients.get(session)?.send(type, payload),
     });
     this.notes = new NoteBoard(
       storage,
       context,
       {
         sessions: () => this.clients.map((client) => client.sessionId),
-        send: (session, type, payload) => this.clients.getById(session)?.send(type, payload),
+        send: (session, type, payload) => this.clients.get(session)?.send(type, payload),
         isFacilitator: (session) => this.role.holds(session),
         inOpenVote: (id) => this.votes.holdsNote(id),
       },
@@ -118,7 +120,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     this.state.retro = new RetroState({ id: '', title: '', subtitle: '', titleDoc: '', subtitleDoc: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '', vote: '' });
     // A retro left open by a previous run resumes in the phase and with the timer that it had.
     this.director.load();
-    this.setSimulationInterval((elapsed) => this.tick(elapsed / 1000), TICK_MS);
+    this.setTimestep((elapsed) => this.tick(elapsed / 1000), TICK_MS);
   }
 
   override onJoin(client: Client, options: unknown, auth?: { address?: string }): void {
@@ -133,9 +135,9 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
 
   /** Without a reconnection, `onLeave` follows at once. */
   override onDrop(client: Client, code?: number): void {
-    if (!LOST_CODES.includes(code ?? CloseCode.NO_STATUS_RECEIVED)) return;
+    if (!LOST_CODES.has(code ?? CloseCode.NO_STATUS_RECEIVED)) {return;}
     const person = this.state.people.get(client.sessionId);
-    if (person) person.online = false;
+    if (person) {person.online = false;}
     this.director.recount();
     this.allowReconnection(client, RECONNECTION_SECONDS);
   }
@@ -143,7 +145,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   override onReconnect(client: Client): void {
     const person = this.state.people.get(client.sessionId);
     const guest = this.guests.get(client.sessionId);
-    if (!person || !guest) return;
+    if (!person || !guest) {return;}
     person.online = true;
     this.director.recount();
     // The last steps before the loss may not have arrived, so the client starts again from where everyone sees it.

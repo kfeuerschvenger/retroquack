@@ -114,7 +114,7 @@ class SqliteRetroStore implements RetroStore {
     const id = randomUUID();
     // The phase is written out because the default of the column is a phase that no longer exists.
     this.db.prepare('INSERT INTO retro (id, title, subtitle, sprint, phase) VALUES (?, ?, ?, ?, ?)').run(id, JSON.stringify(title), subtitle === null ? null : JSON.stringify(subtitle), sprint, FIRST_PHASE);
-    return this.find(id)!;
+    return this.mustFind(id);
   }
 
   update(id: string, { title, subtitle = null, sprint = null }: NewRetro): RetroRecord {
@@ -122,7 +122,7 @@ class SqliteRetroStore implements RetroStore {
       this.db.prepare('UPDATE retro SET title = ?, subtitle = ?, sprint = ? WHERE id = ? AND closed_at IS NULL').run(JSON.stringify(title), subtitle === null ? null : JSON.stringify(subtitle), sprint, id).changes,
       id,
     );
-    return this.find(id)!;
+    return this.mustFind(id);
   }
 
   open(): RetroRecord | undefined {
@@ -145,7 +145,7 @@ class SqliteRetroStore implements RetroStore {
 
   close(id: string): RetroRecord {
     this.requireOpen(this.db.prepare("UPDATE retro SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), timer_ends_at = NULL WHERE id = ? AND closed_at IS NULL").run(id).changes, id);
-    return this.find(id)!;
+    return this.mustFind(id);
   }
 
   discard(id: string): void {
@@ -158,12 +158,19 @@ class SqliteRetroStore implements RetroStore {
   }
 
   private requireOpen(changes: number | bigint, id: string): void {
-    if (Number(changes) === 0) throw new Error(`The retro ${id} is closed or does not exist`);
+    if (Number(changes) === 0) {throw new Error(`The retro ${id} is closed or does not exist`);}
   }
 
   find(id: string): RetroRecord | undefined {
     const row = this.db.prepare('SELECT * FROM retro WHERE id = ?').get(id) as RetroRow | undefined;
     return row && toRecord(row);
+  }
+
+  /** A retro that is known to exist, because this code has just written it. */
+  private mustFind(id: string): RetroRecord {
+    const retro = this.find(id);
+    if (!retro) {throw new Error(`The retro ${id} is not in the database`);}
+    return retro;
   }
 
   list(): RetroRecord[] {
@@ -220,7 +227,7 @@ export function configure(db: DatabaseSync, onDisk: boolean): void {
  * Opens the database at `path`, or in memory for ':memory:', and brings its schema up to date. A file keeps its folder created.
  */
 export function openStorage(path: string): Storage {
-  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+  if (path !== ':memory:') {mkdirSync(dirname(path), { recursive: true });}
   const db = new DatabaseSync(path);
   try {
     configure(db, path !== ':memory:');

@@ -15,7 +15,7 @@ interface Props {
 }
 
 /** Draws a part of a character. The old drawing stays until the new one is ready, so nothing blinks. */
-export function CharacterCanvas({ look, area, x = 0, y = 0, width, height, className }: Props) {
+export function CharacterCanvas({ look, area, x = 0, y = 0, width, height, className }: Readonly<Props>) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [painted, setPainted] = useState<{ area: Area; image: HTMLCanvasElement } | null>(null);
 
@@ -33,8 +33,9 @@ export function CharacterCanvas({ look, area, x = 0, y = 0, width, height, class
 
   useEffect(() => {
     // A drawing of another area has other frames, so it would show the wrong pose.
-    if (painted?.area !== area) return;
-    const pen = canvas.current!.getContext('2d')!;
+    if (painted?.area !== area) {return;}
+    const pen = canvas.current?.getContext('2d');
+    if (!pen) {return;}
     pen.clearRect(0, 0, width, height);
     pen.drawImage(painted.image, -x, -y);
   }, [painted, area, x, y, width, height]);

@@ -14,5 +14,17 @@ export default defineConfig({
   },
   // Images are sent to the server and read from it with relative addresses, so that they work the same behind the proxy in production and here.
   server: { proxy: { '/images': 'http://localhost:2567' } },
-  test: { environment: 'jsdom', setupFiles: ['./src/testSetup.ts'], testTimeout: 15_000 },
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/testSetup.ts'],
+    testTimeout: 15_000,
+    coverage: {
+      // Active only under `vitest run --coverage`, so the plain test run pays nothing for it.
+      provider: 'v8',
+      reporter: ['lcov', 'text-summary'],
+      reportsDirectory: './coverage',
+      include: ['src/**/*.{ts,tsx}', 'build/**/*.ts'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'build/**/*.test.ts', 'src/testSetup.ts'],
+    },
+  },
 });

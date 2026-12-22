@@ -76,7 +76,7 @@ describe('the formats that notes allow', () => {
 
   it('refuses a document that is too deep, with too many nodes or with too much text', () => {
     let nested: unknown = paragraph(text('x'));
-    for (let level = 0; level < 20; level += 1) nested = { type: 'bulletList', content: [{ type: 'listItem', content: [nested] }] };
+    for (let level = 0; level < 20; level += 1) {nested = { type: 'bulletList', content: [{ type: 'listItem', content: [nested] }] };}
     expect(cleanDocument(doc(nested), NOTE_PROFILE)).toBeNull();
     const many = doc(...Array.from({ length: 401 }, () => paragraph()));
     expect(cleanDocument(many, NOTE_PROFILE)).toBeNull();
@@ -252,7 +252,7 @@ describe('images in notes', () => {
     expect(noteDocumentSchema.safeParse(doc(image({ hash, alt: family }))).success).toBe(true);
     expect(cleanImageAlt('a\u0000b\nc\u200Bd')).toBe('a b c d');
     expect(cleanImageAlt(family)).toBe(family);
-    expect(cleanImageAlt('x'.repeat(200)).length).toBe(120);
+    expect(cleanImageAlt('x'.repeat(200))).toHaveLength(120);
     expect(cleanImageAlt('\u{1F986}'.repeat(100)).length).toBeLessThanOrEqual(120);
     expect(noteDocumentSchema.safeParse(doc(image({ hash, alt: cleanImageAlt('\u{1F986}'.repeat(100)) }))).success).toBe(true);
   });

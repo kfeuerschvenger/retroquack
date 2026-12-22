@@ -62,7 +62,7 @@ describe('MoveGuard', () => {
 
   it('accepts messages that arrive together after a pause', () => {
     const guard = new MoveGuard(floor, { x: 10, y: 50 }, 0);
-    for (let tick = 1; tick <= 15; tick += 1) expect(guard.accept({ x: 10 + 7 * tick, y: 50 }, 1000)).toBe(true);
+    for (let tick = 1; tick <= 15; tick += 1) {expect(guard.accept({ x: 10 + 7 * tick, y: 50 }, 1000)).toBe(true);}
   });
 
   it('rejects a jump, a wall and the outside', () => {
@@ -88,7 +88,7 @@ describe('MoveGuard', () => {
     const route = reportRoute(corner, from, trail, end);
     expect(route.length).toBeGreaterThan(1);
     const guard = new MoveGuard(corner, from, 0);
-    for (const point of route) expect(guard.accept(point, MAX_FRAME_SECONDS * 1000)).toBe(true);
+    for (const point of route) {expect(guard.accept(point, MAX_FRAME_SECONDS * 1000)).toBe(true);}
     expect(guard.position).toEqual(end);
   });
 
@@ -119,9 +119,9 @@ describe('DuckBrain', () => {
   it('quacks once per scare and then runs away', () => {
     const events: DuckEvent[] = [];
     const duck = new DuckBrain(floor, DUCK_START, (event) => events.push(event), () => 0.2);
-    for (let click = 0; click < 5; click += 1) duck.poke();
+    for (let click = 0; click < 5; click += 1) {duck.poke();}
     expect(events).toEqual([{ action: 'quack' }]);
-    for (let tick = 0; tick < 40; tick += 1) duck.update(0.05);
+    for (let tick = 0; tick < 40; tick += 1) {duck.update(0.05);}
     expect(Math.hypot(duck.position.x - DUCK_START.x, duck.position.y - DUCK_START.y)).toBeGreaterThan(40);
   });
 });

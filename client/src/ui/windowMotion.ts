@@ -24,6 +24,35 @@ export function flightOrigin(object: ScreenRect, viewport: { width: number; heig
   };
 }
 
+/** The control points of a cubic Bezier easing curve, as the animation library takes them. */
+type Curve = [number, number, number, number];
+
+const curve = ({ x1, y1, x2, y2 }: Record<'x1' | 'y1' | 'x2' | 'y2', number>): Curve => [x1, y1, x2, y2];
+
+/** How the window leaves its object: it rises above the opening, grows a little past its size and tilts, then settles in the centre. */
+const LIFT_OUT = {
+  /** How far above the opening the window rises, in CSS pixels. */
+  rise: 46,
+  /** The size it reaches at the top of the rise, as a multiple of its size in the object. */
+  swell: 1.25,
+  /** The tilt at the top of the rise, in degrees. */
+  tilt: -5,
+  /** Where the top of the rise falls in the flight, from 0 to 1. */
+  peak: 0.3,
+  /** The settling leg eases out quickly and lands softly. */
+  settle: curve({ x1: 0.2, y1: 0.9, x2: 0.25, y2: 1 }),
+};
+
+/** How the window goes back: it lifts slightly, then drops into the opening and fades. */
+const FILE_AWAY = {
+  rise: 40,
+  swell: 1.2,
+  /** Where the top of the lift falls in the flight, from 0 to 1. */
+  peak: 0.72,
+  /** The drop eases in after a slow start. */
+  drop: curve({ x1: 0.5, y1: 0, x2: 0.3, y2: 1 }),
+};
+
 /**
  * The flight of a window. Opening lifts it out of its object before it travels to the centre, and closing sends it back. The first keyframe is always the current value, so either can start halfway through the other.
  */
@@ -31,19 +60,19 @@ export const FLIGHT: Variants = {
   filed: ({ x, y, scale }: FlightOrigin) => ({ x, y, scale, rotate: 0, opacity: 0 }),
   open: ({ x, y, scale }: FlightOrigin) => ({
     x: [null, x, 0],
-    y: [null, y - 46, 0],
-    scale: [null, scale * 1.25, 1],
-    rotate: [null, -5, 0],
+    y: [null, y - LIFT_OUT.rise, 0],
+    scale: [null, scale * LIFT_OUT.swell, 1],
+    rotate: [null, LIFT_OUT.tilt, 0],
     opacity: 1,
-    transition: { duration: 0.62, times: [0, 0.3, 1], ease: ['easeOut', [0.2, 0.9, 0.25, 1]], opacity: { duration: 0.08 } },
+    transition: { duration: 0.62, times: [0, LIFT_OUT.peak, 1], ease: ['easeOut', LIFT_OUT.settle], opacity: { duration: 0.08 } },
   }),
   filing: ({ x, y, scale }: FlightOrigin) => ({
     x: [null, x, x],
-    y: [null, y - 40, y],
-    scale: [null, scale * 1.2, scale],
+    y: [null, y - FILE_AWAY.rise, y],
+    scale: [null, scale * FILE_AWAY.swell, scale],
     rotate: [null, 4, 0],
     opacity: [null, 1, 0],
-    transition: { duration: 0.5, delay: 0.12, times: [0, 0.72, 1], ease: [[0.5, 0, 0.3, 1], 'easeIn'] },
+    transition: { duration: 0.5, delay: 0.12, times: [0, FILE_AWAY.peak, 1], ease: [FILE_AWAY.drop, 'easeIn'] },
   }),
 };
 

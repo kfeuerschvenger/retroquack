@@ -176,7 +176,7 @@ describe('ArchiveFolder', () => {
     const region = within(screen.getByRole('region', { name: es.regions.well.title }));
     const next = region.getByRole('button', { name: es.folder.nextNotes(es.regions.well.title) });
     expect(region.getByText('1 de 3')).toBeTruthy();
-    for (let click = 0; click < 4; click += 1) await userEvent.click(next);
+    for (let click = 0; click < 4; click += 1) {await userEvent.click(next);}
     expect(region.getByText('3 de 3')).toBeTruthy();
     expect(region.getByText('Siete')).toBeTruthy();
     expect(next.getAttribute('aria-disabled')).toBe('true');
@@ -244,7 +244,7 @@ describe('ArchiveFolder', () => {
       answerBoard(latest.id);
     });
     const dialog = within(screen.getByRole('dialog'));
-    for (const name of [es.notes.add, es.notes.tidy, es.notes.selection.edit, es.notes.selection.delete, es.notes.action.keep, es.notes.action.drop, es.notes.action.setOwner]) expect(dialog.queryByRole('button', { name })).toBeNull();
+    for (const name of [es.notes.add, es.notes.tidy, es.notes.selection.edit, es.notes.selection.delete, es.notes.action.keep, es.notes.action.drop, es.notes.action.setOwner]) {expect(dialog.queryByRole('button', { name })).toBeNull();}
     expect(dialog.queryAllByRole('textbox')).toHaveLength(0);
     expect(screen.queryByText(es.folder.readOnly) ?? screen.getByText(es.folder.readOnly)).toBeTruthy();
   });
@@ -586,7 +586,7 @@ describe('RetroBar', () => {
     expect(texts()).toEqual([`${es.retro.step(2, 5)}: ${es.retro.phases.writing}`]);
     rerender(bar(retro({ readyCount: 5, moreCount: 2 })));
     expect(live().every((region) => !region.textContent?.includes(es.retro.marks.readyCount(5)))).toBe(true);
-    expect(screen.getByText(es.retro.marks.readyCount(5)).closest('[role="status"]')).toBeNull();
+    expect(screen.getByText(es.retro.marks.readyCount(5)).closest('output')).toBeNull();
   });
 
   it('draws the countdown from the time it is given, and warns without blocking when it is over', () => {
@@ -595,7 +595,7 @@ describe('RetroBar', () => {
     rerender(bar(retro({ timerEndsAt: 1_000_000 - 1000 })));
     expect(screen.getByRole('timer').textContent).toBe('00:00');
     expect(screen.getByText(es.retro.timer.over, { selector: '.retro-over' })).toBeTruthy();
-    expect(screen.getByText(es.retro.timer.over, { selector: '[role="status"]' })).toBeTruthy();
+    expect(screen.getByText(es.retro.timer.over, { selector: 'output' })).toBeTruthy();
     expect(screen.getByRole('button', { name: es.retro.marks.ready }).getAttribute('aria-disabled')).toBeNull();
   });
 
@@ -685,7 +685,7 @@ describe('RetroBar', () => {
       await userEvent.click(toggle());
       expect(screen.getAllByRole('status')).toEqual(regions);
       expect(screen.getAllByRole('status').map((region) => region.textContent)).toEqual(before);
-      expect(screen.getAllByText(es.retro.timer.over, { selector: '[role="status"]' })).toHaveLength(1);
+      expect(screen.getAllByText(es.retro.timer.over, { selector: 'output' })).toHaveLength(1);
     });
 
     it('highlights the pill only when the phase changes, and drops the highlight after a few seconds', () => {

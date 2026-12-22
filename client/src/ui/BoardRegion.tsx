@@ -18,18 +18,25 @@ interface Props {
   canExpand: boolean;
   /** Whether a request to expand or collapse is on its way. */
   busy: boolean;
-  onToggle: () => void;
+  /** Asks to expand this region, or to collapse it when it is the expanded one. It is told which region is asking. */
+  onToggle: (region: Region) => void;
   /** Where the notes of the region go. Without any, an open region shows that it has none yet. */
   children?: ReactNode;
 }
 
+/** What the access pill says. A closed region says whether it is still to come or already over. */
+function pillText(access: ReturnType<typeof regionAccess>, later: boolean): string {
+  if (access !== 'closed') {return es.board.access[access];}
+  return later ? es.board.access.notYet : es.board.access.over;
+}
+
 /** One region of the live board: a sheet of paper taped to the cork, with its title, its guiding questions and a place for notes. */
-export function BoardRegion({ region, phase, expanded, canExpand, busy, onToggle, children }: Props) {
+export function BoardRegion({ region, phase, expanded, canExpand, busy, onToggle, children }: Readonly<Props>) {
   const { title, questions } = es.regions[region];
   const access = regionAccess(phase, region);
   const label = es.board.expand(title);
   const later = access === 'closed' && opensLater(phase, region);
-  const pill = access === 'closed' ? (later ? es.board.access.notYet : es.board.access.over) : es.board.access[access];
+  const pill = pillText(access, later);
 
   return (
     <section aria-label={title} data-region={region} data-access={access} data-opens-later={later || undefined} className="board-region">
@@ -39,7 +46,7 @@ export function BoardRegion({ region, phase, expanded, canExpand, busy, onToggle
           {pill}
         </span>
         {canExpand && (
-          <button type="button" className="board-expand" aria-label={label} title={label} aria-pressed={expanded} aria-disabled={busy} onClick={() => !busy && onToggle()}>
+          <button type="button" className="board-expand" aria-label={label} title={label} aria-pressed={expanded} aria-disabled={busy} onClick={() => !busy && onToggle(region)}>
             <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
               <path d={expanded ? 'M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4' : 'M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4'} />
             </svg>

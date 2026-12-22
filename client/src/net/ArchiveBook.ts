@@ -61,7 +61,7 @@ export class ArchiveBook {
   /** Asks for the board of a closed retro, unless it is here or on its way. */
   open(id: string): void {
     const { boards, loading } = this.snapshot;
-    if (boards[id] || loading.includes(id)) return;
+    if (boards[id] || loading.includes(id)) {return;}
     this.set({ failures: without(this.snapshot.failures, id), loading: [...loading, id] });
     this.asked.delete(id);
     this.send('requestArchivedBoard', { id });
@@ -85,7 +85,7 @@ export class ArchiveBook {
   applyBoard(answer: ArchivedBoardAnswer): void {
     if (!answer.ok && answer.reason === 'throttled') {
       // A request that came too soon is made once more after a moment. Only a second refusal is a failure.
-      if (this.asked.has(answer.id)) return this.fail(answer.id, 'unavailable');
+      if (this.asked.has(answer.id)) {return this.fail(answer.id, 'unavailable');}
       this.asked.add(answer.id);
       this.deadlines.start(
         answer.id,
@@ -122,6 +122,8 @@ export class ArchiveBook {
 
   private set(change: Partial<ArchiveState>): void {
     this.snapshot = { ...this.snapshot, ...change };
-    this.listeners.forEach((listener) => listener());
+    for (const listener of this.listeners) {
+      listener();
+    }
   }
 }

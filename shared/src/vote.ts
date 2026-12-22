@@ -98,7 +98,7 @@ const viewSchema = z.object({
 
 /** The vote that the room holds as JSON text, or null when there is none or the text is not a vote. */
 export function readVote(json: string): VoteView | null {
-  if (json === '') return null;
+  if (json === '') {return null;}
   try {
     const parsed = viewSchema.safeParse(JSON.parse(json));
     return parsed.success ? parsed.data : null;
@@ -144,7 +144,7 @@ export function zoneAt(count: number, { x, y }: Point): number {
 /** Where a character walks to for a zone. `seed` in [0, 1) spreads the people of one zone over its floor instead of stacking them. */
 export function zoneSpot(count: number, index: number, seed: [number, number] = [0.5, 0.5]): Point {
   const zone = voteZones(count)[index];
-  if (!zone) throw new RangeError(`There is no zone ${index}`);
+  if (!zone) {throw new RangeError(`There is no zone ${index}`);}
   return { x: Math.round(zone.x + ZONE_MARGIN + seed[0] * (zone.width - 2 * ZONE_MARGIN)), y: Math.round(zone.y + ZONE_MARGIN + seed[1] * (zone.height - 2 * ZONE_MARGIN)) };
 }
 
@@ -153,7 +153,7 @@ export function countZones(count: number, people: readonly Point[]): number[] {
   const totals = Array.from({ length: count }, () => 0);
   for (const person of people) {
     const zone = zoneAt(count, person);
-    if (zone >= 0) totals[zone] = (totals[zone] ?? 0) + 1;
+    if (zone >= 0) {totals[zone] = (totals[zone] ?? 0) + 1;}
   }
   return totals;
 }

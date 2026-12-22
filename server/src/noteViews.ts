@@ -12,7 +12,7 @@ const EMPTY: RichDocument = { type: 'doc', content: [{ type: 'paragraph' }] };
  */
 export function viewOf(note: NoteRecord, phase: Phase | undefined, owns: boolean): NoteView {
   const { id, region, x, y } = note;
-  if (phase === undefined) return { id, region, x, y, hidden: true };
+  if (phase === undefined) {return { id, region, x, y, hidden: true };}
   const revealed = notesRevealed(phase);
   const carried = note.timesCarried > 0;
   // What leaves the server is checked against the allow list again, so that a stored document that was edited by hand never reaches a browser.

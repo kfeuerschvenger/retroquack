@@ -27,11 +27,12 @@ process.once('SIGINT', () => {
 });
 
 try {
-  if (!SEED_STAGES.includes(values.through as SeedStage)) throw new ToolError(`--through must be one of ${SEED_STAGES.join(', ')}`);
+  if (!SEED_STAGES.includes(values.through as SeedStage)) {throw new ToolError(`--through must be one of ${SEED_STAGES.join(', ')}`);}
   const { teamKey, facilitatorKey } = readKeys(values.url);
-  const summary = await runSeed({ signal: interruption.signal, url: values.url, teamKey, facilitatorKey: facilitatorKey!, through: values.through as SeedStage, bots: Number(values.bots), force: values.force, log: (line) => console.log(line) });
+  if (!facilitatorKey) {throw new ToolError('Set FACILITATOR_KEY in the environment: the key of the facilitator role at this address.');}
+  const summary = await runSeed({ signal: interruption.signal, url: values.url, teamKey, facilitatorKey, through: values.through as SeedStage, bots: Number(values.bots), force: values.force, log: (line) => console.log(line) });
   console.log('');
-  describeSeed(summary).forEach((line) => console.log(line));
+  for (const line of describeSeed(summary)) {console.log(line);}
   process.exit(0);
 } catch (error) {
   console.error(error instanceof ToolError ? error.message : error);

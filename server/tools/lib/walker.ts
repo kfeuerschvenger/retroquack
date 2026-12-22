@@ -1,5 +1,5 @@
 import { EMOTES, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, WALK_SPEED, type Point, type ServerMessages } from '@retroquack/shared';
-import { pick, type Session } from './office.ts';
+import { pick, ToolError, type Session } from './office.ts';
 
 const floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
 
@@ -25,8 +25,9 @@ export class Walker {
   constructor(session: Session, options: WalkerOptions = {}) {
     this.session = session;
     this.options = options;
-    const { x, y } = session.room.state.people.get(session.id)!;
-    this.position = { x, y };
+    const self = session.room.state.people.get(session.id);
+    if (!self) {throw new ToolError(`${session.name} is not in the office yet, so it cannot walk.`);}
+    this.position = { x: self.x, y: self.y };
     session.room.onMessage('correct', (point: ServerMessages['correct']) => {
       options.onCorrect?.();
       this.position = point;
@@ -50,24 +51,25 @@ export class Walker {
 
   /** Advances one step and reports it. With `wander`, a person without a place to go picks a new one anywhere on the floor. */
   step(wander = true): void {
-    if (this.options.emotes && Math.random() < EMOTE_CHANCE) this.session.send('emote', { emote: pick(EMOTES) });
+    if (this.options.emotes && Math.random() < EMOTE_CHANCE) {this.session.send('emote', { emote: pick(EMOTES) });}
     if (this.path.length === 0) {
-      if (!wander) return;
+      if (!wander) {return;}
       const { left, right, top, bottom } = FLOOR_BOUNDS;
       this.path = floor.findPath(this.position, { x: left + Math.random() * (right - left), y: top + Math.random() * (bottom - top) });
     }
-    let left = (WALK_SPEED * MOVE_INTERVAL_MS) / 1000;
-    while (left > 0 && this.path.length > 0) {
-      const target = this.path[0]!;
+    let remaining = (WALK_SPEED * MOVE_INTERVAL_MS) / 1000;
+    let target = this.path[0];
+    while (remaining > 0 && target) {
       const distance = Math.hypot(target.x - this.position.x, target.y - this.position.y);
-      if (distance <= left) {
+      if (distance <= remaining) {
         this.position = target;
         this.path.shift();
       } else {
-        const part = left / distance;
+        const part = remaining / distance;
         this.position = { x: this.position.x + (target.x - this.position.x) * part, y: this.position.y + (target.y - this.position.y) * part };
       }
-      left -= distance;
+      remaining -= distance;
+      target = this.path[0];
     }
     this.options.onSend?.(this.position);
     this.session.send('move', this.position);

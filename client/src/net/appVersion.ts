@@ -2,11 +2,19 @@ import { CHANGELOG, compareVersions } from '@retroquack/shared';
 import { useEffect, useState } from 'react';
 import { ENDPOINT } from './session.ts';
 
+const MINUTE_MS = 60_000;
+const VERSION_CHECK_MINUTES = 5;
+
 /** How often a page that stays open asks the server which version it runs. */
-export const VERSION_CHECK_MS = 5 * 60_000;
+export const VERSION_CHECK_MS = VERSION_CHECK_MINUTES * MINUTE_MS;
+
+const [latestRelease] = CHANGELOG;
+if (!latestRelease) {
+  throw new Error('The changelog lists no version');
+}
 
 /** The version of this page, which the changelog must list first. */
-export const OWN_VERSION = CHANGELOG[0]!.version;
+export const OWN_VERSION = latestRelease.version;
 
 /** Whether the server runs a newer version than the page. Equal, older and unreadable versions are not news. */
 export function isNewerVersion(server: string | null, own: string = OWN_VERSION): boolean {
@@ -19,7 +27,9 @@ export function isNewerVersion(server: string | null, own: string = OWN_VERSION)
 export function useAppVersion(online = true): string | null {
   const [version, setVersion] = useState<string | null>(null);
   useEffect(() => {
-    if (!online) return;
+    if (!online) {
+      return undefined;
+    }
     const controller = new AbortController();
     const check = () => {
       fetch(`${ENDPOINT}/version`, { signal: controller.signal, cache: 'no-store' })
@@ -28,7 +38,7 @@ export function useAppVersion(online = true): string | null {
         .catch(() => {});
     };
     const onVisible = () => {
-      if (document.visibilityState === 'visible') check();
+      if (document.visibilityState === 'visible') {check();}
     };
     check();
     const timer = setInterval(check, VERSION_CHECK_MS);

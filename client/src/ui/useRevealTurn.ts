@@ -27,7 +27,7 @@ export function useRevealTurn(revealed: boolean, notes: readonly { hidden: boole
   }
 
   useEffect(() => {
-    if (!waiting) return;
+    if (!waiting) {return undefined;}
     const timer = setTimeout(() => {
       setWaiting(false);
       setTurning(true);
@@ -36,7 +36,7 @@ export function useRevealTurn(revealed: boolean, notes: readonly { hidden: boole
   }, [waiting]);
 
   useEffect(() => {
-    if (!turning) return;
+    if (!turning) {return undefined;}
     const timer = setTimeout(() => setTurning(false), TURN_MS);
     return () => clearTimeout(timer);
   }, [turning]);

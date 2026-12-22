@@ -6,6 +6,15 @@ import { isPublicAddress } from './addresses.ts';
 import { ImageFailure } from './failure.ts';
 import { LIMITS } from './limits.ts';
 
+/** The address families that a socket is opened with. */
+const IP_V4 = 4;
+const IP_V6 = 6;
+
+/** The statuses that matter to a fetch: success, and the range of the redirects, which ends where the client errors begin. */
+const HTTP_OK = 200;
+const HTTP_REDIRECT_MIN = 300;
+const HTTP_CLIENT_ERROR_MIN = 400;
+
 /**
  * Where the bytes of an image come from. A source only brings bytes: what they are, how big they may get and what becomes of them is decided after, in one place, whatever the source. A GIF search plugs in here, as a source that turns the id of a result into bytes by asking a host of the list (with `LinkSource`, so that the same guards apply) and that has no way to reach anywhere else.
  */
@@ -20,7 +29,7 @@ export async function collect(chunks: AsyncIterable<Uint8Array>, maxBytes: numbe
   let size = 0;
   for await (const chunk of chunks) {
     size += chunk.byteLength;
-    if (size > maxBytes) throw new ImageFailure('tooLarge', 'over the limit while reading');
+    if (size > maxBytes) {throw new ImageFailure('tooLarge', 'over the limit while reading');}
     parts.push(chunk);
   }
   return Buffer.concat(parts, size);
@@ -46,7 +55,7 @@ export class UploadSource implements ImageSource<IncomingMessage> {
 
   async read(request: IncomingMessage): Promise<Buffer> {
     const declared = Number(request.headers['content-length']);
-    if (Number.isFinite(declared) && declared > LIMITS.maxInputBytes) throw new ImageFailure('tooLarge', 'declared size');
+    if (Number.isFinite(declared) && declared > LIMITS.maxInputBytes) {throw new ImageFailure('tooLarge', 'declared size');}
     try {
       return await withTimeout(LIMITS.readTimeoutMs, () => this.collectBody(request));
     } catch (error) {
@@ -64,13 +73,16 @@ export class UploadSource implements ImageSource<IncomingMessage> {
       let size = 0;
       request.on('data', (chunk: Buffer) => {
         size += chunk.length;
-        if (size > LIMITS.maxInputBytes) return reject(new ImageFailure('tooLarge', 'over the limit while reading'));
+        if (size > LIMITS.maxInputBytes) {
+          reject(new ImageFailure('tooLarge', 'over the limit while reading'));
+          return;
+        }
         parts.push(chunk);
       });
       request.on('end', () => resolve(Buffer.concat(parts, size)));
       request.on('error', () => reject(new ImageFailure('failed', 'the upload broke')));
       request.on('close', () => {
-        if (!request.complete) reject(new ImageFailure('failed', 'the upload was cut'));
+        if (!request.complete) {reject(new ImageFailure('failed', 'the upload was cut'));}
       });
     });
   }
@@ -100,7 +112,9 @@ export function parseAllowedUrl(raw: string, hosts: readonly string[] = GIF_HOST
   } catch {
     throw new ImageFailure('notAllowed', 'not a URL');
   }
-  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || (url.port !== '' && url.port !== '443') || !hosts.includes(url.hostname)) {
+  const hasCredentials = url.username !== '' || url.password !== '';
+  const hasOtherPort = url.port !== '' && url.port !== '443';
+  if (url.protocol !== 'https:' || hasCredentials || hasOtherPort || !hosts.includes(url.hostname)) {
     throw new ImageFailure('notAllowed', 'not a host of the list');
   }
   return url;
@@ -114,7 +128,7 @@ async function resolveAll(hostname: string): Promise<string[]> {
 /** Connects to the address that was checked and to no other, so that the name cannot be resolved a second time to something else. */
 function openHttps(url: URL, address: string, signal: AbortSignal): Promise<RemoteResponse> {
   return new Promise((resolve, reject) => {
-    const family = address.includes(':') ? 6 : 4;
+    const family = address.includes(':') ? IP_V6 : IP_V4;
     const request = httpsRequest(
       {
         host: url.hostname,
@@ -125,8 +139,8 @@ function openHttps(url: URL, address: string, signal: AbortSignal): Promise<Remo
         signal,
         headers: { accept: 'image/gif,image/webp,image/png,image/jpeg', 'accept-encoding': 'identity', 'user-agent': 'RetroQuack' },
         lookup: (_name, options, callback) => {
-          if ((options as { all?: boolean }).all) (callback as unknown as (error: null, all: { address: string; family: number }[]) => void)(null, [{ address, family }]);
-          else callback(null, address, family);
+          if ((options as { all?: boolean }).all) {(callback as unknown as (error: null, all: { address: string; family: number }[]) => void)(null, [{ address, family }]);}
+          else {callback(null, address, family);}
         },
       },
       (response) => resolve({ status: response.statusCode ?? 0, headers: response.headers, body: response, close: () => response.destroy() }),
@@ -154,39 +168,33 @@ export class LinkSource implements ImageSource<string> {
   async read(link: string): Promise<Buffer> {
     // The link is checked at once, so that a refused one costs nothing, not even a name lookup.
     const first = parseAllowedUrl(link, this.hosts);
-    return await withTimeout(LIMITS.linkTimeoutMs, (signal) => this.follow(first, signal));
+    return withTimeout(LIMITS.linkTimeoutMs, (signal) => this.follow(first, signal, LIMITS.redirects));
   }
 
-  private async follow(first: URL, signal: AbortSignal): Promise<Buffer> {
-    let url = first;
-    for (let hop = 0; hop <= LIMITS.redirects; hop += 1) {
-      const address = await this.publicAddress(url.hostname);
-      const response = await this.open(url, address, signal).catch((error: unknown) => {
-        throw error instanceof ImageFailure ? error : new ImageFailure('unreachable');
-      });
-      try {
-        if (response.status >= 300 && response.status < 400) {
-          const location = headerOf(response, 'location');
-          if (!location) throw new ImageFailure('unreachable', 'a redirect without a place');
-          // The next place is checked like the first one: it may be another host of the list and no other.
-          url = parseAllowedUrl(new URL(location, url).href, this.hosts);
-          continue;
-        }
-        if (response.status !== 200) throw new ImageFailure('unreachable', `status ${response.status}`);
-        const encoding = headerOf(response, 'content-encoding');
-        if (encoding && encoding.toLowerCase() !== 'identity') throw new ImageFailure('unsupported', 'compressed answer');
-        const declared = Number(headerOf(response, 'content-length'));
-        if (Number.isFinite(declared) && declared > LIMITS.maxInputBytes) throw new ImageFailure('tooLarge', 'declared size');
-        const type = headerOf(response, 'content-type')?.split(';')[0]?.trim().toLowerCase();
-        if (!type || !type.startsWith('image/')) throw new ImageFailure('unsupported', 'not an image');
-        return await collect(response.body);
-      } catch (error) {
-        throw error instanceof ImageFailure ? error : new ImageFailure('unreachable', 'the answer broke');
-      } finally {
-        response.close();
-      }
+  /** One request, then the next one when the answer is a redirect, each hop with the checks of the first. A chain is followed by recursion because every hop depends on the answer of the one before. */
+  private async follow(url: URL, signal: AbortSignal, redirectsLeft: number): Promise<Buffer> {
+    const address = await this.publicAddress(url.hostname);
+    const response = await this.open(url, address, signal).catch((error: unknown) => {
+      throw error instanceof ImageFailure ? error : new ImageFailure('unreachable');
+    });
+    let next: URL;
+    try {
+      if (!isRedirect(response.status)) {return await readImageBody(response);}
+      next = this.redirectTarget(response, url);
+    } catch (error) {
+      throw error instanceof ImageFailure ? error : new ImageFailure('unreachable', 'the answer broke');
+    } finally {
+      response.close();
     }
-    throw new ImageFailure('unreachable', 'too many redirects');
+    if (redirectsLeft <= 0) {throw new ImageFailure('unreachable', 'too many redirects');}
+    return this.follow(next, signal, redirectsLeft - 1);
+  }
+
+  /** The place a redirect points to. It is checked like the first one: it may be another host of the list and no other. */
+  private redirectTarget(response: RemoteResponse, from: URL): URL {
+    const location = headerOf(response, 'location');
+    if (!location) {throw new ImageFailure('unreachable', 'a redirect without a place');}
+    return parseAllowedUrl(new URL(location, from).href, this.hosts);
   }
 
   /** The address to connect to. The name must resolve, and each address that it resolves to must be public. */
@@ -198,7 +206,7 @@ export class LinkSource implements ImageSource<string> {
       throw new ImageFailure('unreachable', 'the name does not resolve');
     }
     const [first] = addresses;
-    if (!first || !addresses.every(isPublicAddress)) throw new ImageFailure('notAllowed', 'the host resolves to an address that is not public');
+    if (!first || !addresses.every(isPublicAddress)) {throw new ImageFailure('notAllowed', 'the host resolves to an address that is not public');}
     return first;
   }
 }
@@ -206,4 +214,30 @@ export class LinkSource implements ImageSource<string> {
 function headerOf(response: RemoteResponse, name: string): string | undefined {
   const value = response.headers[name];
   return Array.isArray(value) ? value[0] : value;
+}
+
+const isRedirect = (status: number): boolean => status >= HTTP_REDIRECT_MIN && status < HTTP_CLIENT_ERROR_MIN;
+
+function refuseCompressed(response: RemoteResponse): void {
+  const encoding = headerOf(response, 'content-encoding');
+  if (encoding && encoding.toLowerCase() !== 'identity') {throw new ImageFailure('unsupported', 'compressed answer');}
+}
+
+function refuseOversizedDeclaration(response: RemoteResponse): void {
+  const declared = Number(headerOf(response, 'content-length'));
+  if (Number.isFinite(declared) && declared > LIMITS.maxInputBytes) {throw new ImageFailure('tooLarge', 'declared size');}
+}
+
+function refuseNonImage(response: RemoteResponse): void {
+  const type = headerOf(response, 'content-type')?.split(';')[0]?.trim().toLowerCase();
+  if (!type?.startsWith('image/')) {throw new ImageFailure('unsupported', 'not an image');}
+}
+
+/** The body of a final answer, once its status and headers say that it is an uncompressed image of a size that may be read. */
+async function readImageBody(response: RemoteResponse): Promise<Buffer> {
+  if (response.status !== HTTP_OK) {throw new ImageFailure('unreachable', `status ${response.status}`);}
+  refuseCompressed(response);
+  refuseOversizedDeclaration(response);
+  refuseNonImage(response);
+  return collect(response.body);
 }

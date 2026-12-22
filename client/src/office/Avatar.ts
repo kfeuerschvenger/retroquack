@@ -4,8 +4,17 @@ import { looksOf, type LookTextures } from './looks.ts';
 import { isRetryable, type OFFICE_ANIMATIONS } from './paint.ts';
 import { shadowTexture } from './textures.ts';
 
-/** The row of a character frame where the feet touch the floor. */
-const FEET = 61 / 64;
+/** The height of a character frame, and the row of it where the feet touch the floor. */
+const FRAME_HEIGHT = 64;
+const FEET_ROW = 61;
+const FEET = FEET_ROW / FRAME_HEIGHT;
+/** The width of the shadow under a person. */
+const SHADOW_WIDTH = 28;
+/** How much of its opacity a person who is offline keeps, for the character and for the name. */
+const OFFLINE_CHARACTER_ALPHA = 0.4;
+const OFFLINE_NAME_ALPHA = 0.6;
+/** The space between the name and the bubble over it. */
+const BUBBLE_GAP = 12;
 /** High enough to leave a tall hat in view. */
 const NAME_HEIGHT = 60;
 const BUBBLE_SECONDS = 2.6;
@@ -39,7 +48,7 @@ export class Avatar {
 
   constructor(scene: Phaser.Scene, at: Point, isMe: boolean) {
     this.looks = looksOf(scene);
-    this.shadow = scene.add.image(at.x, at.y - 1, shadowTexture(scene, 28)).setDepth(1);
+    this.shadow = scene.add.image(at.x, at.y - 1, shadowTexture(scene, SHADOW_WIDTH)).setDepth(1);
     // The character stays hidden until it is drawn. Its name already shows where it is.
     this.sprite = scene.add.sprite(at.x, at.y, '__DEFAULT').setOrigin(0.5, FEET).setVisible(false);
     this.sprite.on(Phaser.Animations.Events.ANIMATION_COMPLETE, () => (this.waving = false));
@@ -70,10 +79,10 @@ export class Avatar {
   /** Applies the shared description. It does nothing when nothing changed, so it can run on every update. */
   describe(name: string, look: string, online: boolean, facilitator: boolean): void {
     const label = facilitator ? `${FACILITATOR_MARK} ${name}` : name;
-    if (this.tag.text !== label) this.tag.setText(label);
-    this.sprite.setAlpha(online ? 1 : 0.4);
-    this.tag.setAlpha(online ? 1 : 0.6);
-    if (look === this.look) return;
+    if (this.tag.text !== label) {this.tag.setText(label);}
+    this.sprite.setAlpha(online ? 1 : OFFLINE_CHARACTER_ALPHA);
+    this.tag.setAlpha(online ? 1 : OFFLINE_NAME_ALPHA);
+    if (look === this.look) {return;}
     this.look = look;
     void this.dress(look);
   }
@@ -82,20 +91,20 @@ export class Avatar {
     this.sprite.setPosition(x, y).setDepth(y);
     this.shadow.setPosition(x, y - 1);
     this.tag.setPosition(x, y - NAME_HEIGHT);
-    this.bubble.setPosition(x, y - NAME_HEIGHT - 12);
+    this.bubble.setPosition(x, y - NAME_HEIGHT - BUBBLE_GAP);
   }
 
   /** Shows the character walking or still. A wave goes on until it ends or the person walks. */
   animate(walking: boolean, seconds: number): void {
-    if (walking) this.waving = false;
-    if (this.bubbleLeft > 0 && (this.bubbleLeft -= seconds) <= 0) this.bubble.setVisible(false);
-    if (!this.waving) this.play(walking ? 'walk' : 'idle');
+    if (walking) {this.waving = false;}
+    if (this.bubbleLeft > 0 && (this.bubbleLeft -= seconds) <= 0) {this.bubble.setVisible(false);}
+    if (!this.waving) {this.play(walking ? 'walk' : 'idle');}
   }
 
   emote(emote: Emote): void {
     this.bubble.setTexture(`emote-${emote}`).setVisible(true);
     this.bubbleLeft = BUBBLE_SECONDS;
-    if (emote !== 'wave' || !this.texture) return;
+    if (emote !== 'wave' || !this.texture) {return;}
     this.waving = true;
     this.play('emote', false);
   }
@@ -107,14 +116,14 @@ export class Avatar {
 
   destroy(): void {
     this.stop();
-    for (const part of [this.sprite, this.shadow, this.tag, this.bubble]) part.destroy();
-    if (this.wearing !== null) this.looks.release(this.wearing);
+    for (const part of [this.sprite, this.shadow, this.tag, this.bubble]) {part.destroy();}
+    if (this.wearing !== null) {this.looks.release(this.wearing);}
     this.wearing = null;
     this.texture = null;
   }
 
   private play(action: Action, keepGoing = true): void {
-    if (this.texture) this.sprite.play(`${this.texture}:${action}:${this.direction}`, keepGoing);
+    if (this.texture) {this.sprite.play(`${this.texture}:${action}:${this.direction}`, keepGoing);}
   }
 
   private async dress(text: string): Promise<void> {
@@ -125,12 +134,12 @@ export class Avatar {
     } catch (error) {
       if (!isRetryable(error)) {
         // A look that cannot be drawn at all, because a sheet is missing or cannot be decoded, never will be: the person shows with the default look, and with nothing if even that fails, and no more tries are made.
-        if (text !== DEFAULT_TEXT && this.wearing === null) void this.dress(DEFAULT_TEXT);
+        if (text !== DEFAULT_TEXT && this.wearing === null) {void this.dress(DEFAULT_TEXT);}
         return;
       }
       // A sheet did not download. The person keeps the old look meanwhile.
       setTimeout(() => {
-        if (!this.gone && version === this.version) void this.dress(text);
+        if (!this.gone && version === this.version) {void this.dress(text);}
       }, RETRY_MS);
       return;
     }
@@ -144,6 +153,6 @@ export class Avatar {
     this.waving = false;
     this.sprite.setTexture(key, 0).setVisible(true);
     this.play('idle', false);
-    if (previous !== null) this.looks.release(previous);
+    if (previous !== null) {this.looks.release(previous);}
   }
 }

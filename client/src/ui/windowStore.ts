@@ -18,8 +18,8 @@ export class WindowStore {
   close = (): void => this.set(null);
 
   private set(next: WindowId | null): void {
-    if (next === this.current) return;
+    if (next === this.current) {return;}
     this.current = next;
-    this.listeners.forEach((listener) => listener());
+    for (const listener of this.listeners) {listener();}
   }
 }

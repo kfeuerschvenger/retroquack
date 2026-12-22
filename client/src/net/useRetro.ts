@@ -39,7 +39,7 @@ export interface RetroView {
 
 /** The document that the room holds as JSON text, or null when it is empty or is not a document that titles accept. */
 function readStored(json: string): RichDocument | null {
-  if (json === '') return null;
+  if (json === '') {return null;}
   try {
     return readDocument(JSON.parse(json), 'title');
   } catch {
@@ -47,16 +47,23 @@ function readStored(json: string): RichDocument | null {
   }
 }
 
-export function readRetro(state: OfficeRoomState, marks: MarksUpdate = { mine: null }): RetroView {
+/** What the room said about the marks when it has said nothing yet. */
+const NO_MARKS: MarksUpdate = { mine: null };
+
+export function readRetro(state: OfficeRoomState, marks: MarksUpdate = NO_MARKS): RetroView {
   const { retro } = state;
   const online = new Map<string, string>();
-  state.people.forEach((person, id) => {
-    if (person.online) online.set(id, person.name);
-  });
+  for (const [id, person] of state.people) {
+    if (person.online) {
+      online.set(id, person.name);
+    }
+  }
   const named = (ids: string[]) =>
     ids
-      .filter((id) => online.has(id))
-      .map((id) => online.get(id)!)
+      .flatMap((id) => {
+        const name = online.get(id);
+        return name === undefined ? [] : [name];
+      })
       .sort((a, b) => a.localeCompare(b));
   let names: MarkNames | null = null;
   if (marks.ready && marks.more) {
@@ -107,7 +114,9 @@ const TICK_MS = 250;
 export function useCountdown(endsAt: number, now: () => number): number | null {
   const [, tick] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {
-    if (endsAt === 0) return;
+    if (endsAt === 0) {
+      return undefined;
+    }
     const timer = setInterval(tick, TICK_MS);
     return () => clearInterval(timer);
   }, [endsAt]);
