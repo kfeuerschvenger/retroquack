@@ -1,7 +1,7 @@
 # One image that serves the built client and the Colyseus office on port 2567.
 # Node 24 or later runs the server's TypeScript directly, so the server needs no build step.
 
-FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY shared/package.json shared/
@@ -12,7 +12,7 @@ COPY shared shared
 COPY client client
 RUN npm run build
 
-FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runtime
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runtime
 ENV NODE_ENV=production
 # Everything that must survive a redeploy lives here, in a volume that docker-compose.yml mounts.
 ENV DATA_DIR=/app/data
