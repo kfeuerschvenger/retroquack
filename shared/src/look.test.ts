@@ -29,7 +29,7 @@ describe('the catalogue', () => {
         for (const dye of dyesOf(category, entry).length ? dyesOf(category, entry) : [undefined]) {
           const look: Look = { ...DEFAULT_LOOK, wear: { ...DEFAULT_LOOK.wear, [category]: dye ? { piece, dye } : { piece } } };
           expect(lookSchema.safeParse(look).error, `${category} ${piece} ${dye}`).toBeUndefined();
-          for (const { ramps } of paintedLayers(look)) for (const { from, to } of ramps) expect(to).toHaveLength(from.length);
+          for (const { ramps } of paintedLayers(look)) {for (const { from, to } of ramps) {expect(to).toHaveLength(from.length);}}
         }
       }
     }

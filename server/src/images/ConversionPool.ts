@@ -23,8 +23,8 @@ interface Job {
 interface Slot {
   worker: Worker | null;
   job: Job | null;
-  timeout: ReturnType<typeof setTimeout> | undefined;
-  idle: ReturnType<typeof setTimeout> | undefined;
+  timeout?: ReturnType<typeof setTimeout>;
+  idle?: ReturnType<typeof setTimeout>;
 }
 
 const WORKER_FILE = new URL('./convertWorker.ts', import.meta.url);
@@ -50,7 +50,7 @@ export class ConversionPool {
 
   constructor({ workers = 1, queueLimit = LIMITS.queueLimit, timeoutMs = LIMITS.conversionTimeoutMs, idleMs = LIMITS.workerIdleMs, workerFile = WORKER_FILE }: PoolOptions = {}) {
     this.workerFile = workerFile;
-    this.slots = Array.from({ length: workers }, () => ({ worker: null, job: null, timeout: undefined, idle: undefined }));
+    this.slots = Array.from({ length: workers }, () => ({ worker: null, job: null }));
     this.queueLimit = queueLimit;
     this.timeoutMs = timeoutMs;
     this.idleMs = idleMs;
@@ -62,8 +62,8 @@ export class ConversionPool {
   }
 
   convert(input: Uint8Array): Promise<Converted> {
-    if (this.closed) return Promise.reject(new ImageFailure('busy', 'closed'));
-    if (this.queue.length >= this.queueLimit && !this.slots.some((slot) => !slot.job)) return Promise.reject(new ImageFailure('busy', 'queue full'));
+    if (this.closed) {return Promise.reject(new ImageFailure('busy', 'closed'));}
+    if (this.queue.length >= this.queueLimit && !this.slots.some((slot) => !slot.job)) {return Promise.reject(new ImageFailure('busy', 'queue full'));}
     return new Promise((resolve, reject) => {
       this.queue.push({ input, resolve, reject });
       this.pump();
@@ -73,15 +73,15 @@ export class ConversionPool {
   /** Stops every worker and refuses what is waiting. */
   async close(): Promise<void> {
     this.closed = true;
-    for (const job of this.queue.splice(0)) job.reject(new ImageFailure('busy', 'closed'));
+    for (const job of this.queue.splice(0)) {job.reject(new ImageFailure('busy', 'closed'));}
     await Promise.all(this.slots.map((slot) => this.stop(slot, new ImageFailure('busy', 'closed'))));
   }
 
   private pump(): void {
     for (const slot of this.slots) {
-      if (slot.job) continue;
+      if (slot.job) {continue;}
       const job = this.queue.shift();
-      if (!job) return;
+      if (!job) {return;}
       this.run(slot, job);
     }
   }
@@ -110,13 +110,13 @@ export class ConversionPool {
     worker.unref();
     // A worker thread also carries messages of Node itself: `node --watch` reports every module that the worker loads as a `watch:import` message. Only an answer of the conversion ends a job.
     worker.on('message', (message: unknown) => {
-      if (isReply(message)) this.finish(slot, message);
+      if (isReply(message)) {this.finish(slot, message);}
     });
     worker.on('error', () => void this.stop(slot, new ImageFailure('failed', 'the worker failed')).then(() => this.pump()));
     worker.on('exit', () => {
-      if (slot.worker !== worker) return;
+      if (slot.worker !== worker) {return;}
       slot.worker = null;
-      if (slot.job) void this.stop(slot, new ImageFailure('failed', 'the worker exited')).then(() => this.pump());
+      if (slot.job) {void this.stop(slot, new ImageFailure('failed', 'the worker exited')).then(() => this.pump());}
     });
     slot.worker = worker;
     return worker;
@@ -146,7 +146,7 @@ export class ConversionPool {
     const { worker, job } = slot;
     slot.worker = null;
     slot.job = null;
-    if (job && failure) job.reject(failure);
-    if (worker) await worker.terminate();
+    if (job && failure) {job.reject(failure);}
+    if (worker) {await worker.terminate();}
   }
 }

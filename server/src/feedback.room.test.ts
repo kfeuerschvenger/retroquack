@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { startServer } from './createServer.ts';
+import { createOfficeDeps, startServer } from './createServer.ts';
 import { FeedbackLimiter } from './FeedbackLimiter.ts';
-import { OfficeRoom } from './OfficeRoom.ts';
+import type { OfficeDeps } from './OfficeDeps.ts';
 import { databasePath } from './storage/dataDir.ts';
 import { openStorage, type Storage } from './storage/Storage.ts';
 import { hashKey } from './teamKey.ts';
@@ -20,13 +20,16 @@ type Office = Room<unknown, OfficeRoomState>;
 
 let server: Server;
 let storage: Storage;
+let deps: OfficeDeps;
 let folder: string;
 const open: Office[] = [];
 
 beforeAll(async () => {
   folder = mkdtempSync(join(tmpdir(), 'retroquack-feedback-room-'));
   storage = openStorage(databasePath(folder));
-  server = await startServer(PORT, { team: await hashKey(KEY), facilitator: await hashKey('capitan') }, storage);
+  const keys = { team: await hashKey(KEY), facilitator: await hashKey('capitan') };
+  deps = createOfficeDeps(keys, storage);
+  server = await startServer(PORT, keys, storage, undefined, deps);
 });
 afterAll(async () => {
   await server.gracefullyShutdown(false);
@@ -37,9 +40,9 @@ afterEach(async () => {
   const leaving = open.splice(0);
   const roomId = leaving[0]?.roomId;
   await Promise.all(leaving.map((room) => room.leave()));
-  if (roomId) await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));
-  OfficeRoom.feedbackLimiter = new FeedbackLimiter();
-  OfficeRoom.storage = storage;
+  if (roomId) {await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));}
+  deps.feedbackLimiter = new FeedbackLimiter();
+  deps.storage = storage;
 });
 
 async function enter(name: string): Promise<Office> {
@@ -62,7 +65,7 @@ function send(room: Office, payload: object): Promise<FeedbackAnswer> {
 function ask(room: Office, before: number | null): Promise<FeedbackPage> {
   return new Promise((resolve) => {
     const stop = room.onMessage('feedbackList', (page: FeedbackPage) => {
-      if (page.before !== before) return;
+      if (page.before !== before) {return;}
       stop();
       resolve(page);
     });
@@ -82,20 +85,20 @@ function rows(): Record<string, unknown>[] {
 
 describe('the list of opinions', () => {
   it('pages from the newest, 20 at a time, to anybody in the office and with nothing but the five fields', async () => {
-    for (let n = 1; n <= 25; n += 1) storage.feedback.add({ text: `Opinión ${n}`, name: n % 2 ? 'Ana' : null, version: '0.13.0' });
+    for (let n = 1; n <= 25; n += 1) {storage.feedback.add({ text: `Opinión ${n}`, name: n % 2 ? 'Ana' : null, version: '0.13.0' });}
     const reader = await enter('Luis');
     const first = await ask(reader, null);
-    if (!first.ok) throw new Error('The first page was refused');
+    if (!first.ok) {throw new Error('The first page was refused');}
     expect(first.opinions).toHaveLength(FEEDBACK_PAGE);
     expect(first.more).toBe(true);
     const ids = first.opinions.map((opinion) => opinion.id);
     expect(ids).toEqual([...ids].sort((a, b) => b - a));
     expect(first.opinions[0]!.text).toMatch(/^Opinión /);
-    for (const opinion of first.opinions) expect(Object.keys(opinion).sort()).toEqual(['createdAt', 'id', 'name', 'text', 'version']);
+    for (const opinion of first.opinions) {expect(Object.keys(opinion).sort()).toEqual(['createdAt', 'id', 'name', 'text', 'version']);}
 
     await new Promise((resolve) => setTimeout(resolve, 350));
     const second = await ask(reader, ids.at(-1)!);
-    if (!second.ok) throw new Error('The second page was refused');
+    if (!second.ok) {throw new Error('The second page was refused');}
     expect(second.opinions.every((opinion) => opinion.id < ids.at(-1)!)).toBe(true);
     expect(new Set([...ids, ...second.opinions.map((opinion) => opinion.id)]).size).toBe(ids.length + second.opinions.length);
     // The second page holds the rest of what the table had before this file's other tests added theirs, and it ends the list.
@@ -159,7 +162,7 @@ describe('the suggestion box', () => {
   });
 
   it('stops an address once it reaches its share of the day, whichever connection it uses', async () => {
-    OfficeRoom.feedbackLimiter = new FeedbackLimiter(2);
+    deps.feedbackLimiter = new FeedbackLimiter(2);
     const [one, two, three] = [await enter('Uno'), await enter('Dos'), await enter('Tres')];
     expect(await send(one, { text: 'Uno.', name: '' })).toMatchObject({ ok: true });
     expect(await send(two, { text: 'Dos.', name: '' })).toMatchObject({ ok: true });
@@ -168,27 +171,27 @@ describe('the suggestion box', () => {
 
   it('refuses politely when the table is full, and when there is no storage', async () => {
     const room = await enter('Ana');
-    OfficeRoom.storage = Object.assign(Object.create(storage) as Storage, { feedback: { add: () => false } });
+    deps.storage = Object.assign(Object.create(storage) as Storage, { feedback: { add: () => false } });
     expect(await send(room, { text: 'Lleno.', name: '' })).toEqual({ action: 'send', ok: false, reason: 'full' });
-    OfficeRoom.feedbackLimiter = new FeedbackLimiter();
-    OfficeRoom.storage = undefined;
+    deps.feedbackLimiter = new FeedbackLimiter();
+    deps.storage = undefined;
     const other = await enter('Eva');
     expect(await send(other, { text: 'Sin disco.', name: '' })).toEqual({ action: 'send', ok: false, reason: 'unavailable' });
   });
 
   it('does not spend the wait or the place in the day on an opinion that was refused for being full or for a failing disk', async () => {
-    OfficeRoom.feedbackLimiter = new FeedbackLimiter(1);
+    deps.feedbackLimiter = new FeedbackLimiter(1);
     const room = await enter('Ana');
     const page = () => ({ opinions: [], more: false });
     const full = { add: () => null, page };
     const failing = { add: () => { throw new Error('disk'); }, page };
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    OfficeRoom.storage = Object.assign(Object.create(storage) as Storage, { feedback: full });
+    deps.storage = Object.assign(Object.create(storage) as Storage, { feedback: full });
     expect(await send(room, { text: 'No entra.', name: '' })).toEqual({ action: 'send', ok: false, reason: 'full' });
-    OfficeRoom.storage = Object.assign(Object.create(storage) as Storage, { feedback: failing });
+    deps.storage = Object.assign(Object.create(storage) as Storage, { feedback: failing });
     expect(await send(room, { text: 'No entra.', name: '' })).toEqual({ action: 'send', ok: false, reason: 'unavailable' });
     logged.mockRestore();
-    OfficeRoom.storage = storage;
+    deps.storage = storage;
     // The same connection and the same address, at once: neither the 30 seconds nor the one place of the day was used up.
     expect(await send(room, { text: 'Ahora sí.', name: '' })).toMatchObject({ ok: true });
     expect(await send(room, { text: 'Y ahora no.', name: '' })).toMatchObject({ ok: false, reason: 'throttled' });

@@ -11,7 +11,9 @@ export interface Roster {
 /** Reads who is in the office and who facilitates. */
 export function readRoster(session: OfficeSession): Roster {
   const people: Roster['people'] = [];
-  session.state.people.forEach((person, id) => people.push({ id, name: person.name, online: person.online }));
+  for (const [id, person] of session.state.people) {
+    people.push({ id, name: person.name, online: person.online });
+  }
   people.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   return { facilitator: session.facilitator, people };
 }

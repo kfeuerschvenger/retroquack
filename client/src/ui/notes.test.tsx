@@ -122,7 +122,7 @@ describe('the notes of a region', () => {
     const { notes } = book();
     notes.applyNotes(update([hiddenNote(ID)]));
     const { container } = setup(notes);
-    const card = screen.getByRole('group', { name: es.notes.hidden(es.regions.well.title) });
+    const card = screen.getByRole('option', { name: es.notes.hidden(es.regions.well.title) });
     expect(card.querySelector('img.incognito')).not.toBeNull();
     expect(card.textContent).toBe('');
     expect(container.textContent).not.toMatch(/autor|escribi/i);
@@ -132,7 +132,7 @@ describe('the notes of a region', () => {
     const { notes } = book();
     notes.applyNotes(update([shownNote(ID, 'deployar los viernes')]));
     setup(notes, { phase: 'reveal' });
-    expect(screen.getByRole('group', { name: es.notes.shown('deployar los viernes', 1) })).toBeTruthy();
+    expect(screen.getByRole('option', { name: es.notes.shown('deployar los viernes', 1) })).toBeTruthy();
   });
 
   it('offers to add a note only where the region is open, and to tidy only to the facilitator', () => {
@@ -155,7 +155,7 @@ describe('the notes of a region', () => {
     setup(notes);
     const user = userEvent.setup();
     send.mockClear();
-    screen.getByRole('group', { name: es.notes.shown('mia', 1) }).focus();
+    screen.getByRole('option', { name: es.notes.shown('mia', 1) }).focus();
     await user.keyboard('{ArrowRight}{ArrowRight}{ArrowDown}');
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     expect(send).toHaveBeenCalledWith('moveNote', { id, x: 132, y: 116, key: recallNoteKeys('retro')[id!] });
@@ -166,7 +166,7 @@ describe('the notes of a region', () => {
     notes.applyNotes(update([hiddenNote(ID, 100, 100)]));
     setup(notes);
     send.mockClear();
-    screen.getByRole('group', { name: es.notes.hidden(es.regions.well.title) }).focus();
+    screen.getByRole('option', { name: es.notes.hidden(es.regions.well.title) }).focus();
     await userEvent.setup().keyboard('{ArrowRight}');
     await new Promise((resolve) => setTimeout(resolve, 250));
     expect(send).not.toHaveBeenCalled();
@@ -180,7 +180,7 @@ describe('the notes of a region', () => {
     setup(notes);
     const user = userEvent.setup();
     send.mockClear();
-    screen.getByRole('group', { name: es.notes.shown('mia', 1) }).focus();
+    screen.getByRole('option', { name: es.notes.shown('mia', 1) }).focus();
     await user.keyboard('{Delete}');
     expect(send).not.toHaveBeenCalled();
     await user.click(await screen.findByRole('button', { name: es.notes.confirmDelete.confirm }));
@@ -193,7 +193,7 @@ describe('the actions of a region', () => {
   const action = (id: string, text: string, extra: { owner?: string; carried?: number; review?: 'keep' | 'drop' } = {}, x = 10): NoteView => ({ ...shownNote(id, text, x, 10), region: 'actions', ...extra }) as NoteView;
   const setup = (notes: ReturnType<typeof book>['notes'], props: Partial<React.ComponentProps<typeof NotesLayer>> = {}) =>
     render(<NotesLayer region="actions" phase="closing" notes={notes.getSnapshot().notes} book={notes} facilitating={false} spotlightId={null} onWritten={() => {}} {...props} />);
-  const card = (name: RegExp) => screen.getByRole('group', { name });
+  const card = (name: RegExp) => screen.getByRole('option', { name });
   const pick = (name: RegExp) => act(() => card(name).focus());
 
   it('shows who is responsible, how many retros an action has been carried through, and what the review decided', () => {
@@ -256,11 +256,11 @@ describe('the actions of a region', () => {
     setup(notes);
     pick(/Alertas/);
     expect(screen.getByText(es.notes.action.carriedHint)).toBeTruthy();
-    for (const name of [es.notes.selection.edit, es.notes.selection.delete, es.notes.action.setOwner]) expect(screen.queryByRole('button', { name })).toBeNull();
+    for (const name of [es.notes.selection.edit, es.notes.selection.delete, es.notes.action.setOwner]) {expect(screen.queryByRole('button', { name })).toBeNull();}
     cleanup();
     setup(notes, { facilitating: true });
     pick(/Alertas/);
-    for (const name of [es.notes.selection.edit, es.notes.selection.delete, es.notes.action.setOwner]) expect(screen.getByRole('button', { name })).toBeTruthy();
+    for (const name of [es.notes.selection.edit, es.notes.selection.delete, es.notes.action.setOwner]) {expect(screen.getByRole('button', { name })).toBeTruthy();}
   });
 
   it('names the owner with the key of its author, and the facilitator without one', async () => {

@@ -4,7 +4,13 @@ import { inTurn, OFFICE_ANIMATIONS, officeFrameIndex, paintOfficeCharacter } fro
 import { addSheet } from './textures.ts';
 
 /** How each animation plays, in the frames of a sheet of the office. */
-export const STEPS = { idle: [0, 0, 0, 1], walk: [1, 2, 3, 4, 5, 6, 7, 8], emote: [0, 1, 2, 2, 1, 2, 2, 2, 0] } as const;
+const WALK_FRAMES = 8;
+export const STEPS: Record<(typeof OFFICE_ANIMATIONS)[number], readonly number[]> = {
+  idle: [0, 0, 0, 1],
+  // The walk cycle is every frame of the row after the standing one.
+  walk: Array.from({ length: WALK_FRAMES }, (_, index) => index + 1),
+  emote: [0, 1, 2, 2, 1, 2, 2, 2, 0],
+};
 const RATES = { idle: 3, walk: 11, emote: 5 };
 
 interface Entry {
@@ -32,7 +38,8 @@ export class LookTextures {
   async acquire(text: string): Promise<string> {
     let entry = this.entries.get(text);
     if (!entry) {
-      const created: Entry = { key: `look:${(this.created += 1)}`, holders: 0, ready: Promise.resolve('') };
+      this.created += 1;
+      const created: Entry = { key: `look:${this.created}`, holders: 0, ready: Promise.resolve('') };
       created.ready = this.paint(text, created);
       this.entries.set(text, created);
       entry = created;
@@ -49,9 +56,9 @@ export class LookTextures {
   /** Stops wearing a look. The last one to stop removes its texture. */
   release(text: string): void {
     const entry = this.entries.get(text);
-    if (!entry) return;
+    if (!entry) {return;}
     entry.holders -= 1;
-    if (entry.holders > 0) return;
+    if (entry.holders > 0) {return;}
     this.entries.delete(text);
     this.remove(entry.key);
   }
@@ -66,7 +73,7 @@ export class LookTextures {
       });
       return entry.key;
     } catch (error) {
-      if (this.entries.get(text) === entry) this.entries.delete(text);
+      if (this.entries.get(text) === entry) {this.entries.delete(text);}
       throw error;
     }
   }
@@ -85,8 +92,8 @@ export class LookTextures {
   }
 
   private remove(key: string): void {
-    for (const animation of OFFICE_ANIMATIONS) for (const direction of DIRECTIONS) this.scene.anims.remove(`${key}:${animation}:${direction}`);
-    if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
+    for (const animation of OFFICE_ANIMATIONS) {for (const direction of DIRECTIONS) {this.scene.anims.remove(`${key}:${animation}:${direction}`);}}
+    if (this.scene.textures.exists(key)) {this.scene.textures.remove(key);}
   }
 }
 

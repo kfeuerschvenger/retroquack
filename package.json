@@ -2,7 +2,7 @@
   "name": "retroquack",
   "description": "A virtual pixel art office for sprint retrospectives, ducks included.",
   "private": true,
-  "version": "0.14.0",
+  "version": "0.14.1",
   "license": "MIT",
   "author": "Kevin Feuerschvenger (https://feuerschvenger.com/)",
   "engines": {
@@ -19,6 +19,8 @@
     "build": "npm run build -w client",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",
+    "coverage": "npm run coverage --workspaces && bash scripts/pixelart-coverage.sh",
+    "sonar": "bash scripts/sonar.sh",
     "lint": "eslint .",
     "start": "npm run start -w server"
   },

@@ -1,0 +1,94 @@
+import type { PlaceId } from '@retroquack/shared';
+import type { OfficeBridge } from '../bridge/officeBridge.ts';
+import type { OfficeSession } from '../net/session.ts';
+import { es } from '../ui/es.ts';
+
+/** What an object that does something other than open a window can reach. */
+export interface ObjectContext {
+  session: OfficeSession;
+  bridge: OfficeBridge;
+}
+
+/** What using an object does: it opens its window, or it runs an action of its own, such as a sound or an emote. */
+export type ObjectUse = { kind: 'window' } | { kind: 'action'; run: (context: ObjectContext) => void };
+
+/** What makes an object ask for attention, with a pulse under an arrow, until the person has seen it. */
+export type Attention = 'untilUsed' | 'newsUnseen' | 'never';
+
+/** Everything the office knows about an object that people use, apart from where it stands, which `PLACES` of the shared layout says because the server needs it too. */
+export interface ObjectDeclaration {
+  /** The names of its pictures. An object that opens a window shows `open` while the window is out. */
+  sprites: { closed: string; open?: string };
+  /** What the label over it says. The words are in `es.objects`. */
+  label: { name: string; action: string };
+  use: ObjectUse;
+  attention: Attention;
+  /** How far in front of the things at its height it is drawn, for an object that lies on a piece of furniture. Those have no shadow of their own. */
+  lift?: number;
+  /** Which side of the object the arrow of a pending object sits on. An object at the top of the wall has no room above it. */
+  arrow?: 'above' | 'below';
+}
+
+/**
+ * The objects of the office, one declaration each, in the order in which they are offered to somebody who stands between two. A place of the shared layout without a declaration here, or the other way around, does not compile. An object needs its place in `shared/src/layout.ts`, its words in `es.objects`, its declaration here, and, if it opens a window, a line in `ui/windows.ts` and the module of the window.
+ */
+export const OFFICE_OBJECTS = {
+  board: { sprites: { closed: 'board-closed', open: 'board-open' }, label: es.objects.board, use: { kind: 'window' }, attention: 'untilUsed', lift: 0, arrow: 'below' },
+  cabinet: { sprites: { closed: 'cabinet-closed', open: 'cabinet-open' }, label: es.objects.cabinet, use: { kind: 'window' }, attention: 'untilUsed' },
+  wardrobe: { sprites: { closed: 'wardrobe-closed', open: 'wardrobe-open' }, label: es.objects.wardrobe, use: { kind: 'window' }, attention: 'untilUsed' },
+  news: { sprites: { closed: 'news-closed', open: 'news-open' }, label: es.objects.news, use: { kind: 'window' }, attention: 'newsUnseen', lift: 50 },
+  feedback: { sprites: { closed: 'feedback-closed', open: 'feedback-open' }, label: es.objects.feedback, use: { kind: 'window' }, attention: 'untilUsed' },
+} as const satisfies Record<PlaceId, ObjectDeclaration>;
+
+export type ObjectId = PlaceId;
+export const OBJECT_IDS = Object.keys(OFFICE_OBJECTS) as ObjectId[];
+
+type UseOf<K extends ObjectId> = (typeof OFFICE_OBJECTS)[K]['use']['kind'];
+/** The objects that open a window. */
+export type WindowId = { [K in ObjectId]: UseOf<K> extends 'window' ? K : never }[ObjectId];
+/** The objects that run an action. */
+export type ActionId = Exclude<ObjectId, WindowId>;
+
+export const WINDOW_IDS = OBJECT_IDS.filter(isWindowObject);
+
+export function isWindowObject(id: ObjectId): id is WindowId {
+  return OFFICE_OBJECTS[id].use.kind === 'window';
+}
+
+/** The declaration of an object, with the optional parts that some declarations leave out. */
+export const declarationOf = (id: ObjectId): ObjectDeclaration => OFFICE_OBJECTS[id];
+
+/** Every picture that the objects need, so that the scene loads what the declarations name and nothing is listed twice. */
+export const OBJECT_SPRITES: readonly string[] = OBJECT_IDS.flatMap((id) => {
+  const { closed, open } = declarationOf(id).sprites;
+  return open ? [closed, open] : [closed];
+});
+
+/** The declarations that the functions below read, which a test may replace with its own. */
+type Declarations = Readonly<Record<string, Pick<ObjectDeclaration, 'use'>>>;
+
+/** The use of an object in a set of declarations, which must have it. */
+function usageOf(objects: Declarations, id: ObjectId): ObjectUse {
+  const declaration = objects[id];
+  if (!declaration) {
+    throw new Error(`The object ${id} has no declaration`);
+  }
+  return declaration.use;
+}
+
+/** Asks the office to use an object: its window opens, or its action runs. It is what a click on its label, a click on the object itself and the use key all do. */
+export function triggerObject(bridge: OfficeBridge, id: ObjectId, objects: Declarations = OFFICE_OBJECTS): void {
+  if (usageOf(objects, id).kind === 'window') {
+    bridge.emit('open', id as WindowId);
+  } else {
+    bridge.emit('act', id as ActionId);
+  }
+}
+
+/** Runs the action of an object. A window object has none. */
+export function runAction(id: ObjectId, context: ObjectContext, objects: Declarations = OFFICE_OBJECTS): void {
+  const use = usageOf(objects, id);
+  if (use.kind === 'action') {
+    use.run(context);
+  }
+}

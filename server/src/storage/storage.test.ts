@@ -15,7 +15,7 @@ const tempFolder = () => {
   return folder;
 };
 afterEach(() => {
-  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+  for (const folder of folders.splice(0)) {rmSync(folder, { recursive: true, force: true });}
 });
 
 const step = (version: number, sql = `CREATE TABLE t${version} (id INTEGER)`): Migration => ({ version, name: `step ${version}`, sql });

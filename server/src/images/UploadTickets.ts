@@ -1,20 +1,25 @@
 import { randomBytes } from 'node:crypto';
 import { LIMITS } from './limits.ts';
 
+const MS_PER_MINUTE = 60_000;
+const HOUR_MS = 60 * MS_PER_MINUTE;
+/** Keys that the window remembers before it forgets the ones that went quiet. */
+const KEYS_MAX = 2000;
+
 /** Counts events per key in a sliding window. A key that goes quiet is forgotten. */
 export class RateWindow {
   private readonly limit: number;
   private readonly windowMs: number;
   private readonly seen = new Map<string, number[]>();
 
-  constructor(limit: number, windowMs = 60_000) {
+  constructor(limit: number, windowMs = MS_PER_MINUTE) {
     this.limit = limit;
     this.windowMs = windowMs;
   }
 
   /** Counts one event for `key`, and says whether it is within the limit. */
   allow(key: string, now = Date.now()): boolean {
-    if (this.seen.size > 2000) this.forget(now);
+    if (this.seen.size > KEYS_MAX) {this.forget(now);}
     const recent = (this.seen.get(key) ?? []).filter((time) => now - time < this.windowMs);
     if (recent.length >= this.limit) {
       this.seen.set(key, recent);
@@ -26,7 +31,7 @@ export class RateWindow {
   }
 
   private forget(now: number): void {
-    for (const [key, times] of this.seen) if (times.every((time) => now - time >= this.windowMs)) this.seen.delete(key);
+    for (const [key, times] of this.seen) {if (times.every((time) => now - time >= this.windowMs)) {this.seen.delete(key);}}
   }
 }
 
@@ -55,20 +60,20 @@ export class UploadTickets {
   /** The ticket stops working with the session. */
   revoke(session: string): void {
     const ticket = this.bySession.get(session);
-    if (ticket) this.valid.delete(ticket);
+    if (ticket) {this.valid.delete(ticket);}
     this.bySession.delete(session);
   }
 
-  isValid(ticket: string | undefined): boolean {
+  isValid(ticket: string | undefined): ticket is string {
     return ticket !== undefined && this.valid.has(ticket);
   }
 
   private readonly spent = new Map<string, { at: number; bytes: number }[]>();
 
   private recentBytes(address: string, now: number): number {
-    const recent = (this.spent.get(address) ?? []).filter(({ at }) => now - at < 3_600_000);
-    if (recent.length === 0) this.spent.delete(address);
-    else this.spent.set(address, recent);
+    const recent = (this.spent.get(address) ?? []).filter(({ at }) => now - at < HOUR_MS);
+    if (recent.length === 0) {this.spent.delete(address);}
+    else {this.spent.set(address, recent);}
     return recent.reduce((sum, { bytes }) => sum + bytes, 0);
   }
 
@@ -79,7 +84,7 @@ export class UploadTickets {
 
   /** Counts the bytes that an address added to the folder. */
   spend(address: string, bytes: number, now = Date.now()): void {
-    if (bytes <= 0) return;
+    if (bytes <= 0) {return;}
     this.recentBytes(address, now);
     this.spent.set(address, [...(this.spent.get(address) ?? []), { at: now, bytes }]);
   }

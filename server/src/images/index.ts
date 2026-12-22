@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { log } from '../log.ts';
 import { ConversionPool, type PoolOptions } from './ConversionPool.ts';
 import { ImageService } from './ImageService.ts';
 import { ImageStore } from './ImageStore.ts';
@@ -50,9 +51,9 @@ export function createImages(directory: string, options: ImageOptions = {}): Ima
       timer = setInterval(() => {
         try {
           const removed = sweepImages(store, references);
-          if (removed > 0) console.log(`Removed ${removed} images that no note shows`);
+          if (removed > 0) {log.info(`Removed ${removed} images that no note shows`);}
         } catch (error) {
-          console.error('The images could not be swept', error);
+          log.error('The images could not be swept', error);
         }
       }, options.sweepIntervalMs ?? LIMITS.sweepIntervalMs);
       timer.unref();

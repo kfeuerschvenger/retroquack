@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
-import { assetVersions, folderVersion, precompressTree, versionedStyle } from './assets.ts';
+import { assetVersions, folderVersion, precompressTree, retroquackAssets, versionedStyle } from './assets.ts';
 
 const folders: string[] = [];
 function folder(): string {
@@ -14,7 +14,7 @@ function folder(): string {
   return path;
 }
 afterEach(() => {
-  for (const path of folders.splice(0)) rmSync(path, { recursive: true, force: true });
+  for (const path of folders.splice(0)) {rmSync(path, { recursive: true, force: true });}
 });
 
 describe('versions', () => {
@@ -75,5 +75,63 @@ describe('precompressTree', () => {
     precompressTree(root);
     expect(existsSync(join(root, 'noise.json.br'))).toBe(false);
     expect(existsSync(join(root, 'noise.json.gz'))).toBe(false);
+  });
+});
+
+/** The hooks of the plugin as a build calls them, with the types that a test needs. */
+interface Hooks {
+  config: (config: { root?: string }) => { define: Record<string, string> };
+  configResolved: (resolved: { command: string; root: string; build: { outDir: string } }) => void;
+  transform: { handler: (code: string, id: string) => { code: string; map: null } | null };
+  closeBundle: { handler: () => void };
+}
+
+describe('retroquackAssets', () => {
+  function plugin(): Hooks {
+    return retroquackAssets() as unknown as Hooks;
+  }
+
+  it('defines the versions of the sprite folders that it finds under the root', () => {
+    const root = folder();
+    mkdirSync(join(root, 'public', 'assets', 'office'), { recursive: true });
+    writeFileSync(join(root, 'public', 'assets', 'office', 'desk.png'), 'one');
+    const { define } = plugin().config({ root });
+    const versions = JSON.parse(define.__ASSET_VERSIONS__) as Record<string, string>;
+    expect(versions.office).toBe(folderVersion(join(root, 'public', 'assets', 'office')));
+    expect(Object.keys(versions)).toEqual(['office', 'lpc']);
+  });
+
+  it('versions the sprites that a stylesheet names, and passes every other module through', () => {
+    const root = folder();
+    mkdirSync(join(root, 'public', 'assets', 'lpc'), { recursive: true });
+    writeFileSync(join(root, 'public', 'assets', 'lpc', 'body.png'), 'one');
+    const hooks = plugin();
+    const { define } = hooks.config({ root });
+    const versions = JSON.parse(define.__ASSET_VERSIONS__) as Record<string, string>;
+    const css = 'a{background:url(/assets/lpc/body.png)}';
+    expect(hooks.transform.handler(css, '/src/index.css?inline')?.code).toBe(`a{background:url(/assets/lpc/body.png?v=${versions.lpc})}`);
+    expect(hooks.transform.handler(css, '/src/main.ts')).toBeNull();
+  });
+
+  it('compresses the output of a build, and writes nothing for the development server', () => {
+    const root = folder();
+    const text = 'body{color:red}\n'.repeat(100);
+    mkdirSync(join(root, 'dist'));
+    writeFileSync(join(root, 'dist', 'app.css'), text);
+
+    const serving = plugin();
+    serving.configResolved({ command: 'serve', root, build: { outDir: 'dist' } });
+    serving.closeBundle.handler();
+    expect(existsSync(join(root, 'dist', 'app.css.br'))).toBe(false);
+
+    const building = plugin();
+    building.configResolved({ command: 'build', root, build: { outDir: 'dist' } });
+    building.closeBundle.handler();
+    expect(brotliDecompressSync(readFileSync(join(root, 'dist', 'app.css.br'))).toString()).toBe(text);
+  });
+
+  it('falls back to the working directory when the configuration names no root', () => {
+    const { define } = plugin().config({});
+    expect(Object.keys(JSON.parse(define.__ASSET_VERSIONS__) as object)).toEqual(['office', 'lpc']);
   });
 });

@@ -53,6 +53,13 @@ body {
     background: var(--paper);
   }
 
+  .window-failed,
+  .window-opening {
+    @apply fixed top-16 left-1/2 z-50 flex -translate-x-1/2 flex-col items-center gap-3 px-5 py-3 text-center text-lg;
+    background: var(--paper);
+    border: 2px solid var(--ink, #271920);
+  }
+
   .hint {
     @apply absolute bottom-24 left-1/2 flex w-max max-w-[90vw] flex-col items-center gap-1 px-4 py-2 text-center text-xl;
     translate: -50% 0;
@@ -284,6 +291,11 @@ body {
 
   .folder-chips {
     @apply mt-2 ml-0 flex-wrap;
+  }
+
+  .small-button {
+    @apply cursor-pointer px-4 py-2 text-sm font-semibold;
+    border: 2px solid var(--ink);
   }
 
   .folder-tools {
@@ -574,14 +586,17 @@ body {
     box-shadow: 2px 3px 0 rgb(39 25 32 / 0.22);
     touch-action: none;
     user-select: none;
+    /* The card sets its own height and layer through these two, so that a card that is hovered or focused can take its natural height and the top layer. */
+    height: var(--note-height);
+    z-index: var(--note-layer);
   }
 
   .note-card:hover,
   .note-card:focus-visible {
-    height: auto !important;
+    height: auto;
     min-height: calc(var(--s) * 100px);
     overflow: visible;
-    z-index: 4000 !important;
+    z-index: 4000;
   }
 
   .note-card[data-selected] {
@@ -618,6 +633,13 @@ body {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 4;
+    overflow: hidden;
+  }
+
+  /* A note that is an image keeps it in view, so the text is a column that the image fills. */
+  .note-text:has(.rich-image) {
+    @apply flex h-full flex-col gap-1;
+    display: flex;
     overflow: hidden;
   }
 
@@ -811,6 +833,11 @@ body {
     margin: 0;
   }
 
+  /* A title is drawn inside a heading element, which holds phrasing content only, so its blocks are spans that look like blocks. */
+  .rich-inline .rich-block {
+    display: block;
+  }
+
   .rich [data-align='center'],
   .rich-editor [data-align='center'] {
     text-align: center;
@@ -867,10 +894,6 @@ body {
     border: 2px solid var(--ink);
   }
 
-  .rich-group > .rich-button + .rich-button {
-    margin-left: -2px;
-  }
-
   .rich-button:hover {
     background: #fff09a;
   }
@@ -878,6 +901,10 @@ body {
   .rich-button[aria-pressed='true'] {
     background: #fff09a;
     box-shadow: inset 0 -3px 0 var(--ink);
+  }
+
+  .rich-group > .rich-button + .rich-button {
+    margin-left: -2px;
   }
 
   .rich-editor {
@@ -965,15 +992,14 @@ body {
     object-fit: contain;
   }
 
-  .note-text:has(.rich-image) {
-    @apply flex h-full flex-col gap-1;
-    display: flex;
-    overflow: hidden;
-  }
-
   .note-text .rich-image {
     @apply min-h-0 flex-1;
     max-height: 100%;
+  }
+
+  .spotlight-text .rich-image {
+    @apply mb-4;
+    max-height: 45vh;
   }
 
   .note-text:has(.rich-image) p,
@@ -1001,11 +1027,6 @@ body {
     -webkit-line-clamp: unset;
   }
 
-  .spotlight-text .rich-image {
-    @apply mb-4;
-    max-height: 45vh;
-  }
-
   .facilitator {
     @apply absolute top-3 right-3;
   }
@@ -1020,6 +1041,12 @@ body {
 
   .facilitator-button {
     @apply cursor-pointer;
+  }
+
+  .person-button {
+    @apply w-full cursor-pointer px-3 py-1.5 text-left text-lg;
+    background: white;
+    border: 2px solid #cdd6e2;
   }
 
   .facilitator-button:hover,
@@ -1199,19 +1226,14 @@ body {
     background: white;
   }
 
+  .retro-controls .next-button {
+    background: #ffe98f;
+  }
+
   .retro-pending {
     @apply px-2 py-1 text-sm font-semibold;
     background: #ffe98f;
     border: 1px solid var(--ink);
-  }
-
-  .retro-controls .small-button:hover,
-  .retro-controls .next-button:hover {
-    background: #fff09a;
-  }
-
-  .retro-controls .next-button {
-    background: #ffe98f;
   }
 
   .retro-controls [aria-disabled='true'] {
@@ -1234,17 +1256,6 @@ body {
     box-shadow: 6px 6px 0 rgb(39 25 32 / 0.35);
   }
 
-  .small-button {
-    @apply cursor-pointer px-4 py-2 text-sm font-semibold;
-    border: 2px solid var(--ink);
-  }
-
-  .person-button {
-    @apply w-full cursor-pointer px-3 py-1.5 text-left text-lg;
-    background: white;
-    border: 2px solid #cdd6e2;
-  }
-
   .emote-bar {
     @apply absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1 p-1;
     background: var(--paper);
@@ -1260,12 +1271,12 @@ body {
     background: #fff09a;
   }
 
-  .emote-button:active img {
-    translate: 0 -4px;
-  }
-
   .emote-button img {
     image-rendering: pixelated;
+  }
+
+  .emote-button:active img {
+    translate: 0 -4px;
   }
 
   .emote-button kbd {
@@ -1439,6 +1450,11 @@ body {
 
   .vote-actions .small-button {
     background: white;
+  }
+
+  .retro-controls .small-button:hover,
+  .retro-controls .next-button:hover {
+    background: #fff09a;
   }
 
   .vote-actions .small-button:hover {
@@ -1701,6 +1717,11 @@ body {
     box-shadow: none;
   }
 
+  .lock-button {
+    @apply grid size-9 cursor-pointer place-items-center;
+    color: #717d95;
+  }
+
   .dice-button:hover,
   .preview-turn:hover,
   .move-button:hover,
@@ -1800,11 +1821,6 @@ body {
   .no-piece {
     @apply size-18;
     background: linear-gradient(to top right, transparent calc(50% - 1.5px), #9c2a35 calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px));
-  }
-
-  .lock-button {
-    @apply grid size-9 cursor-pointer place-items-center;
-    color: #717d95;
   }
 
   .lock-button[aria-pressed='true'] {

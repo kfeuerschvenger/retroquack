@@ -20,7 +20,7 @@ interface Sent {
 function office(storage = openStorage(':memory:')) {
   const state = new OfficeRoomState();
   state.retro = new RetroState({ id: '', title: '', subtitle: '', titleDoc: '', subtitleDoc: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '', vote: '' });
-  for (const person of PEOPLE) state.people.set(person, new Person({ name: person, look: '', x: 0, y: 0, online: true }));
+  for (const person of PEOPLE) {state.people.set(person, new Person({ name: person, look: '', x: 0, y: 0, online: true }));}
   const director = new RetroDirector(state, storage);
   director.load();
   const sent: Sent[] = [];
@@ -35,9 +35,9 @@ function office(storage = openStorage(':memory:')) {
   const held = (session: string): Map<string, NoteView> => {
     const notes = new Map<string, NoteView>();
     for (const message of sent) {
-      if (message.to !== session || message.type !== 'notes') continue;
+      if (message.to !== session || message.type !== 'notes') {continue;}
       const update = message.payload as ServerMessages['notes'];
-      if (update.replace) notes.clear();
+      if (update.replace) {notes.clear();}
       update.removed.forEach((removed) => notes.delete(removed));
       update.notes.forEach((note) => notes.set(note.id, note));
     }
@@ -404,7 +404,7 @@ describe('the archive', () => {
     expect(list.retros[0]).toMatchObject({ id: retroId, sprint: 1, title: 'Retro' });
     const answer = archive.board(retroId);
     expect(answer.ok).toBe(true);
-    if (!answer.ok) return;
+    if (!answer.ok) {return;}
     const { board } = answer;
     expect(board.notes.map(({ id: noteId, region, x, y, stackId, content, owner, carried, review }) => ({ id: noteId, region, x, y, stackId, content, owner, carried, review }))).toEqual(
       stored.map((note) => ({ id: note.id, region: note.region, x: note.x, y: note.y, stackId: note.stackId, content: note.content, owner: note.responsible, carried: 0, review: note.reviewStatus })),
@@ -422,7 +422,7 @@ describe('the archive', () => {
     const archive = new Archive(env.storage);
     const answer = archive.board(retroId);
     const json = JSON.stringify([answer, archive.list()]);
-    for (const secret of [key(1), key(2), key(3), hashOwnerKey(key(1)), hashOwnerKey(key(2)), 'ownerKey', 'owner_key']) expect(json, secret).not.toContain(secret);
+    for (const secret of [key(1), key(2), key(3), hashOwnerKey(key(1)), hashOwnerKey(key(2)), 'ownerKey', 'owner_key']) {expect(json, secret).not.toContain(secret);}
     expect(Object.keys((answer as { board: { notes: object[] } }).board.notes[0]!).sort()).toEqual(['carried', 'content', 'id', 'owner', 'region', 'review', 'stackId', 'x', 'y']);
   });
 
@@ -430,7 +430,7 @@ describe('the archive', () => {
     const env = closedRetro();
     env.open();
     env.move('closing');
-    for (const { id: noteId } of env.storage.notes.list(env.state.retro.id)) env.board.review('fac', { id: noteId, status: 'drop' });
+    for (const { id: noteId } of env.storage.notes.list(env.state.retro.id)) {env.board.review('fac', { id: noteId, status: 'drop' });}
     expect(env.director.close()).toBeUndefined();
     env.open();
     const archive = new Archive(env.storage);

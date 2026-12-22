@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
+/** The name of each phase. Code that has to name a phase says `PHASE.writing`, and code that has to ask something of one calls a predicate below. */
+export const PHASE = { waiting: 'waiting', writing: 'writing', reveal: 'reveal', discussion: 'discussion', closing: 'closing' } as const;
+
 /** The phases of a retro, in the order that the facilitator walks them. */
-export const PHASES = ['waiting', 'writing', 'reveal', 'discussion', 'closing'] as const;
+export const PHASES = [PHASE.waiting, PHASE.writing, PHASE.reveal, PHASE.discussion, PHASE.closing] as const;
 export type Phase = (typeof PHASES)[number];
 
 export const phaseSchema = z.enum(PHASES);
@@ -15,26 +18,73 @@ export const regionSchema = z.enum(REGIONS);
 /** How a region stands in a phase: it takes new notes, it leads the conversation without taking any, or it is closed. */
 export type RegionAccess = 'open' | 'leading' | 'closed';
 
+/** What a phase allows and shows. Every rule about phases lives in this one shape, and the table below fills it. */
+interface PhaseRule {
+  /** The regions that take new notes. */
+  open: readonly Region[];
+  /** The regions that lead the conversation without taking notes of their own. */
+  leading: readonly Region[];
+  /** Whether the notes are turned over for everybody. Before it, only an author reads their own, and what each person is sent depends on this alone. */
+  revealed: boolean;
+  /** Whether people write privately: the timer runs and the marks of being done count. */
+  privateWriting: boolean;
+  /** Whether the title, the subtitle and the sprint may change, and the retro may be thrown away. */
+  editable: boolean;
+  /** Whether a vote may open. */
+  voting: boolean;
+  /** Whether the actions are kept or dropped in this phase, which is also the phase where the retro can close. */
+  reviewing: boolean;
+  /** Whether arriving here by going back takes the stacks of notes apart, because the phase shows no grouping. */
+  dissolvesStacks: boolean;
+  /** The phase that a move forward reaches, and the one that a move back reaches. */
+  next: Phase | null;
+  back: Phase | null;
+}
+
 /**
- * The regions that take new notes in each phase. Private writing opens the first three, and the actions region opens once the group discusses. The ideas region leads the discussion without taking notes of its own.
+ * The rules of the phases. Private writing opens the first three regions, and the actions region opens once the group discusses. The ideas region leads the discussion without taking notes of its own. A phase that is added or reordered changes this table and nothing else.
  */
-const OPEN_REGIONS: Record<Phase, readonly Region[]> = {
-  waiting: [],
-  writing: ['well', 'badly', 'ideas'],
-  reveal: [],
-  discussion: ['actions'],
-  closing: ['actions'],
-};
+export const PHASE_RULES = {
+  waiting: { open: [], leading: [], revealed: false, privateWriting: false, editable: true, voting: false, reviewing: false, dissolvesStacks: true, next: PHASE.writing, back: null },
+  writing: { open: ['well', 'badly', 'ideas'], leading: [], revealed: false, privateWriting: true, editable: false, voting: false, reviewing: false, dissolvesStacks: true, next: PHASE.reveal, back: PHASE.waiting },
+  reveal: { open: [], leading: [], revealed: true, privateWriting: false, editable: false, voting: true, reviewing: false, dissolvesStacks: false, next: PHASE.discussion, back: PHASE.writing },
+  discussion: { open: ['actions'], leading: ['ideas'], revealed: true, privateWriting: false, editable: false, voting: true, reviewing: false, dissolvesStacks: false, next: PHASE.closing, back: PHASE.reveal },
+  closing: { open: ['actions'], leading: [], revealed: true, privateWriting: false, editable: false, voting: true, reviewing: true, dissolvesStacks: false, next: null, back: PHASE.discussion },
+} as const satisfies Record<Phase, PhaseRule>;
+
+/** A phase that may be missing, because no retro is open. Every predicate answers `false` for it. */
+type MaybePhase = Phase | null | undefined;
 
 /** What a region does in a phase. */
 export function regionAccess(phase: Phase, region: Region): RegionAccess {
-  if (OPEN_REGIONS[phase].includes(region)) return 'open';
-  return phase === 'discussion' && region === 'ideas' ? 'leading' : 'closed';
+  const rule: PhaseRule = PHASE_RULES[phase];
+  if (rule.open.includes(region)) {return 'open';}
+  return rule.leading.includes(region) ? 'leading' : 'closed';
 }
 
 /** Whether the notes of a retro are turned over for everybody in this phase. Before it, only an author reads their own. */
 export function notesRevealed(phase: Phase): boolean {
-  return PHASES.indexOf(phase) >= PHASES.indexOf('reveal');
+  return PHASE_RULES[phase].revealed;
+}
+
+/** Whether people write privately in this phase, which is when the timer and the marks of being done apply. */
+export function isPrivateWriting(phase: MaybePhase): boolean {
+  return !!phase && PHASE_RULES[phase].privateWriting;
+}
+
+/** Whether the retro still waits: its title, subtitle and sprint may change, and it may be thrown away. */
+export function retroEditable(phase: MaybePhase): boolean {
+  return !!phase && PHASE_RULES[phase].editable;
+}
+
+/** Whether the actions are being kept or dropped, and the retro may close. */
+export function reviewingActions(phase: MaybePhase): boolean {
+  return !!phase && PHASE_RULES[phase].reviewing;
+}
+
+/** Whether a retro that reaches this phase has no stacks, so that going back to it takes them apart. */
+export function dissolvesStacks(phase: Phase): boolean {
+  return PHASE_RULES[phase].dissolvesStacks;
 }
 
 export function isRegion(value: string): value is Region {
@@ -51,8 +101,12 @@ export const DEFAULT_TITLE = 'Retro';
 export const TIMER_MIN_MINUTES = 1;
 export const TIMER_MAX_MINUTES = 120;
 export const TIMER_ADD_MAX_MINUTES = 30;
-export const TIMER_PRESETS = [5, 10, 15, 20] as const;
-export const TIMER_ADD_PRESETS = [2, 5] as const;
+/** The lengths that the interface offers, in minutes, for the timer and for the time added to it. */
+const SHORT_TIMER_MINUTES = 5;
+const QUARTER_HOUR_MINUTES = 15;
+const LONG_TIMER_MINUTES = 20;
+export const TIMER_PRESETS = [SHORT_TIMER_MINUTES, 10, QUARTER_HOUR_MINUTES, LONG_TIMER_MINUTES] as const;
+export const TIMER_ADD_PRESETS = [2, SHORT_TIMER_MINUTES] as const;
 
 /** What a person says about their private writing. `none` takes the mark back. */
 export const READY_MARKS = ['ready', 'more'] as const;
@@ -92,13 +146,13 @@ export function hasVisibleText(text: string): boolean {
 export function documentText(document: unknown): string {
   const parts: string[] = [];
   const walk = (node: unknown): void => {
-    if (typeof node !== 'object' || node === null) return;
+    if (typeof node !== 'object' || node === null) {return;}
     const { type, text, content } = node as { type?: unknown; text?: unknown; content?: unknown };
-    if (type === 'text' && typeof text === 'string') parts.push(text);
-    if (type === 'hardBreak') parts.push(' ');
+    if (type === 'text' && typeof text === 'string') {parts.push(text);}
+    if (type === 'hardBreak') {parts.push(' ');}
     if (Array.isArray(content)) {
-      content.forEach(walk);
-      if (type === 'paragraph' || type === 'heading') parts.push(' ');
+      for (const child of content) {walk(child);}
+      if (type === 'paragraph' || type === 'heading') {parts.push(' ');}
     }
   };
   walk(document);
@@ -111,5 +165,5 @@ export function isPhase(value: string): value is Phase {
 
 /** The phase that a move reaches, or undefined past either end. */
 export function neighbourPhase(phase: Phase, direction: 'next' | 'back'): Phase | undefined {
-  return PHASES[PHASES.indexOf(phase) + (direction === 'next' ? 1 : -1)];
+  return PHASE_RULES[phase][direction === 'next' ? 'next' : 'back'] ?? undefined;
 }

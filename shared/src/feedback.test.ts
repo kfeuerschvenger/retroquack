@@ -18,7 +18,7 @@ describe('feedbackSchema', () => {
   });
 
   it('refuses an opinion that has nothing to read', () => {
-    for (const text of ['', '   \n  ', '\u200B\u200B', '\u2800\u3164']) expect(feedbackSchema.safeParse({ text, name: '' }).success).toBe(false);
+    for (const text of ['', '   \n  ', '\u200B\u200B', '\u2800\u3164']) {expect(feedbackSchema.safeParse({ text, name: '' }).success).toBe(false);}
   });
 
   it('refuses a text or a name that is too long, counted after tidying', () => {

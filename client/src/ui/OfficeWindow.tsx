@@ -1,10 +1,12 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Dialog } from 'radix-ui';
-import { useRef, type ReactNode } from 'react';
+import { useCallback, useRef, type ReactNode } from 'react';
 import type { ScreenRect } from '../bridge/officeBridge.ts';
 import { COVER, FADE, FLIGHT, flightOrigin } from './windowMotion.ts';
 
 const MARGIN = 48;
+/** The width of the stand-in opening that a window flies from when its object is not on screen, in CSS pixels. */
+const CENTRE_WIDTH = 60;
 
 interface Props {
   open: boolean;
@@ -25,28 +27,35 @@ interface Props {
 }
 
 /** A window that comes out of an object of the office and goes back into it. */
-export function OfficeWindow({ open, from, maxWidth, topSpace, description, cover, onClose, onFiled, children }: Props) {
+export function OfficeWindow({ open, from, maxWidth, topSpace, description, cover, onClose, onFiled, children }: Readonly<Props>) {
   const still = useReducedMotion();
   const previousFocus = useRef<HTMLElement | null>(null);
-  const viewport = { width: window.innerWidth, height: window.innerHeight + topSpace };
-  const centre = { x: viewport.width / 2, y: viewport.height / 2, width: 60, height: 0 };
+  const viewport = { width: globalThis.innerWidth, height: globalThis.innerHeight + topSpace };
+  const centre = { x: viewport.width / 2, y: viewport.height / 2, width: CENTRE_WIDTH, height: 0 };
   const origin = flightOrigin(from ?? centre, viewport, Math.min(maxWidth, viewport.width - MARGIN));
 
   /** Puts the focus on the window itself, so that a screen reader starts at its title and no button looks selected. */
-  const focusWindow = (event: Event) => {
+  const focusWindow = useCallback((event: Event) => {
     event.preventDefault();
     previousFocus.current = document.activeElement as HTMLElement | null;
     (event.currentTarget as HTMLElement).focus();
-  };
+  }, []);
 
   /** The dialog is not opened by a Radix trigger, which is the only element that Radix gives the focus back to. */
-  const restoreFocus = (event: Event) => {
+  const restoreFocus = useCallback((event: Event) => {
     event.preventDefault();
     previousFocus.current?.focus();
-  };
+  }, []);
+
+  const changeOpen = useCallback(
+    (next: boolean) => {
+      if (!next) {onClose();}
+    },
+    [onClose],
+  );
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
+    <Dialog.Root open={open} onOpenChange={changeOpen}>
       <AnimatePresence custom={origin} onExitComplete={onFiled}>
         {open && (
           <Dialog.Portal forceMount key="window">

@@ -1,4 +1,6 @@
 import type { ArchivedBoard, ArchivedBoardAnswer, ArchiveList } from '@retroquack/shared';
+import { Deadlines } from './request.ts';
+import type { Send } from './send.ts';
 
 /** Why a board is not on screen: the archive no longer has it, or the office did not answer. */
 export type ArchiveFailure = 'absent' | 'unavailable';
@@ -16,10 +18,7 @@ export interface ArchiveState {
   loading: readonly string[];
 }
 
-type Send = (type: string, payload: object) => void;
-
 const NOTHING: ArchiveState = { list: null, listFailed: false, boards: {}, failures: {}, loading: [] };
-const ANSWER_TIMEOUT_MS = 10_000;
 /** A little more than the interval at which the office takes a request of the same kind. */
 const RETRY_MS = 150;
 
@@ -37,7 +36,7 @@ export class ArchiveBook {
   private readonly listeners = new Set<() => void>();
   /** The boards whose request was refused for coming too soon and was made again. */
   private readonly asked = new Set<string>();
-  private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly deadlines = new Deadlines();
 
   constructor(send: Send) {
     this.send = send;
@@ -56,13 +55,13 @@ export class ArchiveBook {
     this.send('requestArchive', {});
     this.watch('list', () => this.set({ listFailed: true }));
     // The office drops a list that is asked for twice in a moment, so a list that has not come is asked for once more.
-    this.timers.set('list-again', setTimeout(() => this.send('requestArchive', {}), RETRY_MS));
+    this.deadlines.start('list-again', () => this.send('requestArchive', {}), RETRY_MS);
   }
 
   /** Asks for the board of a closed retro, unless it is here or on its way. */
   open(id: string): void {
     const { boards, loading } = this.snapshot;
-    if (boards[id] || loading.includes(id)) return;
+    if (boards[id] || loading.includes(id)) {return;}
     this.set({ failures: without(this.snapshot.failures, id), loading: [...loading, id] });
     this.asked.delete(id);
     this.send('requestArchivedBoard', { id });
@@ -86,13 +85,16 @@ export class ArchiveBook {
   applyBoard(answer: ArchivedBoardAnswer): void {
     if (!answer.ok && answer.reason === 'throttled') {
       // A request that came too soon is made once more after a moment. Only a second refusal is a failure.
-      if (this.asked.has(answer.id)) return this.fail(answer.id, 'unavailable');
+      if (this.asked.has(answer.id)) {return this.fail(answer.id, 'unavailable');}
       this.asked.add(answer.id);
-      this.unwatch(answer.id);
-      this.timers.set(answer.id, setTimeout(() => {
-        this.send('requestArchivedBoard', { id: answer.id });
-        this.watch(answer.id, () => this.fail(answer.id, 'unavailable'));
-      }, RETRY_MS));
+      this.deadlines.start(
+        answer.id,
+        () => {
+          this.send('requestArchivedBoard', { id: answer.id });
+          this.deadlines.start(answer.id, () => this.fail(answer.id, 'unavailable'));
+        },
+        RETRY_MS,
+      );
       return;
     }
     if (answer.ok) {
@@ -111,17 +113,17 @@ export class ArchiveBook {
 
   /** Gives up on an answer that does not come, so that a folder never waits for ever. */
   private watch(key: string, onTimeout: () => void): void {
-    this.unwatch(key);
-    this.timers.set(key, setTimeout(onTimeout, ANSWER_TIMEOUT_MS));
+    this.deadlines.start(key, onTimeout);
   }
 
   private unwatch(key: string): void {
-    clearTimeout(this.timers.get(key));
-    this.timers.delete(key);
+    this.deadlines.clear(key);
   }
 
   private set(change: Partial<ArchiveState>): void {
     this.snapshot = { ...this.snapshot, ...change };
-    this.listeners.forEach((listener) => listener());
+    for (const listener of this.listeners) {
+      listener();
+    }
   }
 }

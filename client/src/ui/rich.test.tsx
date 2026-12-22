@@ -13,6 +13,18 @@ const paragraph = (...content: unknown[]) => ({ type: 'paragraph', content });
 const doc = (...content: unknown[]) => ({ type: 'doc', content }) as RichDocument;
 
 describe('the drawing of a stored document', () => {
+  it('draws phrasing content only when it is inline, so that it is valid inside a heading', () => {
+    const { container } = render(
+      <h2>
+        <RichText inline document={doc({ type: 'heading', attrs: { level: 1 }, content: [text('uno', 'bold')] }, paragraph(text('dos')))} />
+      </h2>,
+    );
+    expect(container.querySelector('div, p')).toBeNull();
+    expect(container.querySelectorAll('.rich-block')).toHaveLength(2);
+    expect(container.querySelector('strong')?.textContent).toBe('uno');
+    expect(container.querySelector('h2')?.textContent).toBe('unodos');
+  });
+
   it('draws every format of a note as elements', () => {
     const { container } = render(
       <RichText

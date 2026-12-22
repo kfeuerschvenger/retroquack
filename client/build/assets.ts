@@ -14,10 +14,10 @@ const MIN_BYTES = 256;
 
 /** Every file under a folder, in an order that does not depend on the machine. */
 function filesUnder(folder: string): string[] {
-  if (!existsSync(folder)) return [];
+  if (!existsSync(folder)) {return [];}
   return readdirSync(folder, { withFileTypes: true })
     .flatMap((entry) => (entry.isDirectory() ? filesUnder(join(folder, entry.name)) : [join(folder, entry.name)]))
-    .sort();
+    .sort((a, b) => (a < b ? -1 : Number(a > b)));
 }
 
 /** A short name for the content of a folder: it changes when a file is added, removed, renamed or edited, and only then. */
@@ -45,12 +45,12 @@ export function versionedStyle(css: string, versions: Record<string, string>): s
 export function precompressTree(folder: string): string[] {
   const done: string[] = [];
   for (const file of filesUnder(folder)) {
-    if (!COMPRESSIBLE.test(file) || statSync(file).size < MIN_BYTES) continue;
+    if (!COMPRESSIBLE.test(file) || statSync(file).size < MIN_BYTES) {continue;}
     const bytes = readFileSync(file);
     const brotli = brotliCompressSync(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length } });
     const gzip = gzipSync(bytes, { level: 9 });
-    if (brotli.length < bytes.length) writeFileSync(`${file}.br`, brotli);
-    if (gzip.length < bytes.length) writeFileSync(`${file}.gz`, gzip);
+    if (brotli.length < bytes.length) {writeFileSync(`${file}.br`, brotli);}
+    if (gzip.length < bytes.length) {writeFileSync(`${file}.gz`, gzip);}
     done.push(file);
   }
   return done;
@@ -82,7 +82,7 @@ export function retroquackAssets(): Plugin {
     closeBundle: {
       order: 'post',
       handler() {
-        if (outDir) precompressTree(outDir);
+        if (outDir) {precompressTree(outDir);}
       },
     },
   };

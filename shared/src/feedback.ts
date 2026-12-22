@@ -8,7 +8,7 @@ export const FEEDBACK_NAME_MAX = 40;
 export function tidyOpinion(text: string): string {
   return text
     .replace(/\r\n?/g, '\n')
-    .replace(/(?:(?!\u200D|\n)[\p{C}\p{Zl}\p{Zp}])+/gu, ' ')
+    .replace(/(?:(?![\u200D\n])[\p{C}\p{Zl}\p{Zp}])+/gu, ' ')
     .replace(/[^\S\n]+/g, ' ')
     .replace(/ ?\n ?/g, '\n')
     .replace(/\n{3,}/g, '\n\n')

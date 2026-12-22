@@ -12,7 +12,7 @@ import { openStorage, type Storage } from './storage/Storage.ts';
 
 const folders: string[] = [];
 afterEach(() => {
-  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+  for (const folder of folders.splice(0)) {rmSync(folder, { recursive: true, force: true });}
 });
 
 const id = (n: number) => n.toString(16).padStart(24, '0');
@@ -44,9 +44,9 @@ function setup(initial: Phase = 'writing', storage: Storage = openStorage(':memo
   const held = (session: string): Map<string, NoteView> => {
     const notes = new Map<string, NoteView>();
     for (const message of sent) {
-      if (message.to !== session || message.type !== 'notes') continue;
+      if (message.to !== session || message.type !== 'notes') {continue;}
       const update = message.payload as ServerMessages['notes'];
-      if (update.replace) notes.clear();
+      if (update.replace) {notes.clear();}
       update.removed.forEach((removed) => notes.delete(removed));
       update.notes.forEach((note) => notes.set(note.id, note));
     }
@@ -83,11 +83,11 @@ describe('what each person may read', () => {
     // Everything that anybody but the author received, in every message there is.
     const others = sent.filter(({ to }) => to !== 'ana');
     expect(others.length).toBeGreaterThan(5);
-    for (const { payload } of others) expect(JSON.stringify(payload)).not.toMatch(/plan|secreto|pato|edicion|otra vez/);
+    for (const { payload } of others) {expect(JSON.stringify(payload)).not.toMatch(/plan|secreto|pato|edicion|otra vez/);}
     for (const { payload, type } of others.filter(({ type }) => type === 'notes')) {
-      for (const note of (payload as ServerMessages['notes']).notes) expect(Object.keys(note).sort(), type).toEqual(['hidden', 'id', 'region', 'x', 'y']);
+      for (const note of (payload as ServerMessages['notes']).notes) {expect(Object.keys(note).sort(), type).toEqual(['hidden', 'id', 'region', 'x', 'y']);}
     }
-    for (const person of ['luis', 'eva', 'fac']) expect(held(person).get(id(1))).toMatchObject({ hidden: true, region: 'well' });
+    for (const person of ['luis', 'eva', 'fac']) {expect(held(person).get(id(1))).toMatchObject({ hidden: true, region: 'well' });}
 
     // The author does read their own note, once they prove that it is theirs.
     board.request('ana', [key(1)]);
@@ -118,7 +118,7 @@ describe('what each person may read', () => {
     expect(held('eva').get(id(1))).toMatchObject({ hidden: false, stackId: expect.any(String) });
     setPhase('writing');
     for (const person of ['ana', 'luis', 'eva', 'fac']) {
-      for (const note of held(person).values()) expect(note).toEqual({ id: note.id, region: 'well', x: note.x, y: note.y, hidden: true });
+      for (const note of held(person).values()) {expect(note).toEqual({ id: note.id, region: 'well', x: note.x, y: note.y, hidden: true });}
     }
     board.request('luis', [key(2)]);
     expect(held('luis').get(id(2))).toMatchObject({ hidden: false });
@@ -133,7 +133,7 @@ describe('what each person may read', () => {
     for (const person of ['ana', 'luis', 'eva', 'fac']) {
       const notes = [...held(person).values()];
       expect(notes.map((note) => (note.hidden ? null : documentText(note.content))).sort()).toEqual(['bien uno', 'mal dos']);
-      for (const note of notes) expect(Object.keys(note).sort()).toEqual(['carried', 'content', 'hidden', 'id', 'owner', 'region', 'review', 'stackId', 'x', 'y']);
+      for (const note of notes) {expect(Object.keys(note).sort()).toEqual(['carried', 'content', 'hidden', 'id', 'owner', 'region', 'review', 'stackId', 'x', 'y']);}
     }
     board.request('eva', []);
     expect(held('eva').size).toBe(2);
@@ -171,7 +171,7 @@ describe('who may change a note', () => {
     board.edit('ana', { id: id(1), content: textDocument('mio, corregido'), key: key(1) });
     expect(documentText(stored(1).content)).toBe('mio, corregido');
     expect(answers('ana').at(-1)).toEqual({ action: 'edit', id: id(1), ok: true });
-    for (const person of ['ana', 'luis', 'eva', 'fac']) expect(documentText((held(person).get(id(1)) as { content: unknown }).content)).toBe('mio, corregido');
+    for (const person of ['ana', 'luis', 'eva', 'fac']) {expect(documentText((held(person).get(id(1)) as { content: unknown }).content)).toBe('mio, corregido');}
 
     board.edit('fac', { id: id(1), content: textDocument('moderado') });
     expect(documentText(stored(1).content)).toBe('moderado');
@@ -253,10 +253,10 @@ describe('where a note may go', () => {
     create('ana', 1, 'well', 'uno', 100, 100);
     create('luis', 2, 'well', 'dos', 100, 100);
     create('eva', 3, 'well', 'tres', 110, 105);
-    for (const [a, b] of [[1, 2], [1, 3], [2, 3]] as const) expect(overlapShare(stored(a), stored(b))).toBeLessThanOrEqual(MAX_OVERLAP);
+    for (const [a, b] of [[1, 2], [1, 3], [2, 3]] as const) {expect(overlapShare(stored(a), stored(b))).toBeLessThanOrEqual(MAX_OVERLAP);}
     board.move('luis', { id: id(2), x: 100, y: 100 });
     board.move('ana', { id: id(1), x: stored(3).x, y: stored(3).y, key: key(1) });
-    for (const [a, b] of [[1, 2], [1, 3], [2, 3]] as const) expect(overlapShare(stored(a), stored(b))).toBeLessThanOrEqual(MAX_OVERLAP);
+    for (const [a, b] of [[1, 2], [1, 3], [2, 3]] as const) {expect(overlapShare(stored(a), stored(b))).toBeLessThanOrEqual(MAX_OVERLAP);}
   });
 
   it('only covers notes of its own region, and lets two regions use the same place', () => {
@@ -268,14 +268,14 @@ describe('where a note may go', () => {
 
   it('puts the notes of a region in a grid when the facilitator tidies it up, and leaves other regions alone', () => {
     const { board, create, stored, held } = setup();
-    for (let n = 1; n <= 7; n += 1) create('ana', n, 'well', `nota ${n}`, 300 + n, 300);
+    for (let n = 1; n <= 7; n += 1) {create('ana', n, 'well', `nota ${n}`, 300 + n, 300);}
     create('ana', 20, 'badly', 'otra', 33, 44);
     board.tidy('fac', 'well');
     const cells = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ x: stored(n).x, y: stored(n).y }));
     expect(cells.map((cell) => `${cell.x},${cell.y}`).sort()).toEqual(Array.from({ length: 7 }, (_, index) => `${tidyCell(index).x},${tidyCell(index).y}`).sort());
     expect(stored(20)).toMatchObject({ x: 33, y: 44 });
     // Everybody is told, and the author's own text was not sent to anyone else on the way.
-    for (const person of ['ana', 'luis', 'fac']) expect(held(person).get(id(4))).toMatchObject({ x: stored(4).x, y: stored(4).y });
+    for (const person of ['ana', 'luis', 'fac']) {expect(held(person).get(id(4))).toMatchObject({ x: stored(4).x, y: stored(4).y });}
   });
 });
 
@@ -305,7 +305,7 @@ describe('limits', () => {
   it('holds at most one region of notes, and at most one board of them', () => {
     const { storage, retro, answers, create } = setup();
     const fill = (region: Region, from: number, count: number) => {
-      for (let n = from; n < from + count; n += 1) storage.notes.create({ id: id(n), retroId: retro, region, content: textDocument('x'), ownerKeyHash: hashOwnerKey(key(n)), x: 0, y: 0 });
+      for (let n = from; n < from + count; n += 1) {storage.notes.create({ id: id(n), retroId: retro, region, content: textDocument('x'), ownerKeyHash: hashOwnerKey(key(n)), x: 0, y: 0 });}
     };
     fill('badly', 100, NOTES_PER_REGION);
     expect(create('ana', 1, 'badly', 'una mas')).toBe(false);
@@ -353,7 +353,7 @@ describe('after the reveal', () => {
     board.move('eva', { id: id(3), x: 0, y: 0, onto: id(2) });
     expect(stored(3).stackId).toBe(stack);
     expect(stored(3)).toMatchObject({ x: 100 + stackOffset(2).x });
-    for (const person of ['ana', 'luis', 'eva', 'fac']) expect(held(person).get(id(3))).toMatchObject({ stackId: stack });
+    for (const person of ['ana', 'luis', 'eva', 'fac']) {expect(held(person).get(id(3))).toMatchObject({ stackId: stack });}
 
     // A stack of one is no stack: the last note goes free when the others leave.
     board.unstack('ana', { id: id(3) });
@@ -405,7 +405,7 @@ describe('after the reveal', () => {
     board.remove('ana', { id: id(1), key: key(1) });
     expect(sent.filter(({ to, type }) => to === 'luis' && type === 'spotlight').at(-1)!.payload).toBeNull();
     // A spotlight says which note and nothing about who wrote it.
-    for (const { payload } of sent.filter(({ type }) => type === 'spotlight')) expect(Object.keys((payload as object | null) ?? {}).sort()).toEqual(expect.arrayContaining([]));
+    for (const { payload } of sent.filter(({ type }) => type === 'spotlight')) {expect(Object.keys((payload as object | null) ?? {}).sort()).toEqual(expect.arrayContaining([]));}
   });
 
   it('forgets the spotlight when the phase changes', () => {
@@ -474,13 +474,13 @@ describe('keeping a client in step with the server', () => {
     board.move('ana', { id: id(1), x: 300, y: 300, key: key(1) });
     const before = sent.length;
     board.restore('ana', id(1), key(1));
-    expect(sent.length).toBe(before + 1);
+    expect(sent).toHaveLength(before + 1);
     expect(lastNotes(sent, 'ana')!.notes[0]).toMatchObject({ x: 300, y: 300, hidden: false });
 
     // Somebody else asking gets the place of the note and no text, with a wrong key or none.
     board.restore('luis', id(1), key(2));
     board.restore('luis', id(1), undefined);
-    for (const message of sent.filter((entry) => entry.to === 'luis')) expect(JSON.stringify(message.payload)).not.toContain('uno');
+    for (const message of sent.filter((entry) => entry.to === 'luis')) {expect(JSON.stringify(message.payload)).not.toContain('uno');}
     expect(lastNotes(sent, 'luis')!.notes[0]).toEqual({ id: id(1), region: 'well', x: 300, y: 300, hidden: true });
   });
 
@@ -509,7 +509,7 @@ describe('keeping a client in step with the server', () => {
     expect(overlapShare(stored(1), stored(2))).toBeLessThanOrEqual(MAX_OVERLAP);
     board.request('ana', [key(1)]);
     board.move('ana', { id: id(1), x: 200, y: 200, key: key(1) });
-    for (const person of ['ana', 'luis']) for (const note of held(person).values()) expect(note, person).not.toHaveProperty('stackId', expect.any(String));
+    for (const person of ['ana', 'luis']) {for (const note of held(person).values()) {expect(note, person).not.toHaveProperty('stackId', expect.any(String));}}
     expect(JSON.stringify(sent)).not.toMatch(/"stackId":"/);
   });
 });

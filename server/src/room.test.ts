@@ -4,8 +4,8 @@ import { Client, type Room } from '@colyseus/sdk';
 import { DEFAULT_LOOK, MAX_PEOPLE, OfficeRoomState, REFUSAL, ROOM_NAME, textDocument, type FacilitatorAnswer, type MarksUpdate, type Phase, type RetroAnswer, type ServerMessages } from '@retroquack/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AttemptLimiter } from './AttemptLimiter.ts';
-import { startServer } from './createServer.ts';
-import { OfficeRoom } from './OfficeRoom.ts';
+import { createOfficeDeps, startServer } from './createServer.ts';
+import type { OfficeDeps } from './OfficeDeps.ts';
 import type { RetroDirector } from './RetroDirector.ts';
 import { openStorage, type Storage } from './storage/Storage.ts';
 import { hashKey } from './teamKey.ts';
@@ -17,39 +17,42 @@ type Office = Room<unknown, OfficeRoomState>;
 
 let server: Server;
 let storage: Storage;
+let deps: OfficeDeps;
 const open: Office[] = [];
 
 beforeAll(async () => {
   // The database lives in memory, so no test touches the data folder.
   storage = openStorage(':memory:');
-  server = await startServer(PORT, { team: await hashKey(KEY), facilitator: await hashKey(FACILITATOR_KEY) }, storage);
+  const keys = { team: await hashKey(KEY), facilitator: await hashKey(FACILITATOR_KEY) };
+  deps = createOfficeDeps(keys, storage);
+  server = await startServer(PORT, keys, storage, undefined, deps);
 });
 afterAll(async () => {
   await server.gracefullyShutdown(false);
   storage.close();
 });
 beforeEach(() => {
-  OfficeRoom.limiter = new AttemptLimiter();
-  OfficeRoom.facilitatorLimiter = new AttemptLimiter(5);
+  deps.limiter = new AttemptLimiter();
+  deps.facilitatorLimiter = new AttemptLimiter(5);
 });
 afterEach(async () => {
   const leaving = open.splice(0);
   const roomId = leaving[0]?.roomId;
   await Promise.all(leaving.map((room) => room.leave()));
   // The server finishes with the people that left a moment later, and the next test must start with an empty office.
-  if (roomId) await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));
+  if (roomId) {await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));}
   // Taking the role opens a retro that outlives the person, so the next test would find it open.
   const director = roomId ? (matchMaker.getLocalRoomById(roomId) as unknown as { director?: RetroDirector } | undefined)?.director : undefined;
   while (director?.isOpen) {
-    if (director.phase === 'closing') director.close();
-    else director.move(director.phase!, 'next');
+    if (director.phase === 'closing') {director.close();}
+    else {director.move(director.phase!, 'next');}
   }
 });
 
 async function enter(name = 'Ana', key = KEY, look: object = DEFAULT_LOOK): Promise<Office> {
   const client = new Client(`http://localhost:${PORT}`);
   const room = (await client.join(ROOM_NAME, { key, character: { name, look } }, OfficeRoomState)) as unknown as Office;
-  for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'clock']) room.onMessage(type, () => {});
+  for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'clock']) {room.onMessage(type, () => {});}
   listenToMarks(room);
   open.push(room);
   await vi.waitFor(() => expect(room.state.people?.get(room.sessionId)).toBeDefined());
@@ -83,7 +86,7 @@ describe('entering', () => {
   });
 
   it('stops listening to an address that keeps failing, even with the right key', async () => {
-    OfficeRoom.limiter = new AttemptLimiter(2);
+    deps.limiter = new AttemptLimiter(2);
     await expect(enter('Ana', 'a')).rejects.toMatchObject({ code: REFUSAL.wrongKey });
     await expect(enter('Ana', 'b')).rejects.toMatchObject({ code: REFUSAL.wrongKey });
     await expect(enter()).rejects.toMatchObject({ code: REFUSAL.tooManyAttempts });
@@ -102,18 +105,18 @@ describe('entering', () => {
       const answer = await fetch(`http://localhost:${PORT}/matchmake/join/${ROOM_NAME}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body });
       return answer.status;
     };
-    OfficeRoom.limiter = new AttemptLimiter(1);
+    deps.limiter = new AttemptLimiter(1);
     expect(await guess({ 'x-real-ip': '1.1.1.1' })).toBe(REFUSAL.wrongKey);
     expect(await guess({ 'x-real-ip': '2.2.2.2' })).toBe(REFUSAL.tooManyAttempts);
-    OfficeRoom.addressHeader = 'x-forwarded-for';
+    deps.addressHeader = 'x-forwarded-for';
     expect(await guess({ 'x-forwarded-for': '3.3.3.3, 9.9.9.9' })).toBe(REFUSAL.wrongKey);
     expect(await guess({ 'x-forwarded-for': '4.4.4.4, 9.9.9.9' })).toBe(REFUSAL.tooManyAttempts);
     expect(await guess({ 'x-forwarded-for': '8.8.8.8' })).toBe(REFUSAL.wrongKey);
-    OfficeRoom.addressHeader = undefined;
+    deps.addressHeader = undefined;
   });
 
   it('refuses one person too many, and never opens a second office', async () => {
-    for (let person = 0; person < MAX_PEOPLE; person += 1) await enter(`P${person}`);
+    for (let person = 0; person < MAX_PEOPLE; person += 1) {await enter(`P${person}`);}
     await expect(enter('Late')).rejects.toBeDefined();
     const client = new Client(`http://localhost:${PORT}`);
     await expect(client.create(ROOM_NAME, { key: KEY, character: { name: 'Eva', look: DEFAULT_LOOK } })).rejects.toBeDefined();
@@ -141,7 +144,7 @@ describe('in the office', () => {
     luis.onMessage('emote', (payload: unknown) => heard.push(payload));
     const quacks = vi.fn();
     luis.onMessage('duck', quacks);
-    for (let time = 0; time < 5; time += 1) ana.send('emote', { emote: 'heart' });
+    for (let time = 0; time < 5; time += 1) {ana.send('emote', { emote: 'heart' });}
     ana.send('pokeDuck', {});
     await vi.waitFor(() => expect(quacks).toHaveBeenCalledWith({ action: 'quack' }));
     expect(heard).toEqual([{ id: ana.sessionId, emote: 'heart' }]);
@@ -196,8 +199,12 @@ function ask(room: Office, type: 'claimFacilitator' | 'handOverFacilitator' | 'd
 
 const claim = (room: Office, key = FACILITATOR_KEY) => ask(room, 'claimFacilitator', { key });
 const holder = (room: Office) => room.state.facilitator;
-/** The office is shared by every test, so one test waits for the role that the last one left behind. */
-const vacant = (room: Office) => vi.waitFor(() => expect(holder(room)).toBe(''));
+/** The office is shared by every test, so one test waits for the role and the retro that the last one left behind. The state of a new connection can be up to one patch behind the room, so it may still show a retro that the last test closed. */
+const vacant = (room: Office) =>
+  vi.waitFor(() => {
+    expect(holder(room)).toBe('');
+    expect(room.state.retro.id).toBe('');
+  });
 
 describe('the facilitator role', () => {
   it('is vacant when somebody enters, and a wrong key does not give it', async () => {
@@ -214,7 +221,7 @@ describe('the facilitator role', () => {
   });
 
   it('stops listening to an address that keeps failing, even with the right key', async () => {
-    OfficeRoom.facilitatorLimiter = new AttemptLimiter(2);
+    deps.facilitatorLimiter = new AttemptLimiter(2);
     const ana = await enter();
     await vacant(ana);
     expect(await claim(ana, 'a')).toMatchObject({ code: REFUSAL.wrongKey });
@@ -226,25 +233,25 @@ describe('the facilitator role', () => {
   it('counts failed keys apart from the ones of the team', async () => {
     const ana = await enter();
     await vacant(ana);
-    OfficeRoom.limiter = new AttemptLimiter(1);
+    deps.limiter = new AttemptLimiter(1);
     await expect(enter('Eva', 'ganso')).rejects.toMatchObject({ code: REFUSAL.wrongKey });
     await expect(enter('Eva')).rejects.toMatchObject({ code: REFUSAL.tooManyAttempts });
     expect(await claim(ana)).toEqual({ action: 'claim', ok: true });
   });
 
   it('counts failures by the address that the proxy wrote when the person entered', async () => {
-    OfficeRoom.addressHeader = 'x-real-ip';
+    deps.addressHeader = 'x-real-ip';
     try {
       const reserve = async (address: string) => {
         const body = JSON.stringify({ key: KEY, character: { name: 'Eva', look: DEFAULT_LOOK } });
         const answer = await fetch(`http://localhost:${PORT}/matchmake/join/${ROOM_NAME}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-real-ip': address }, body });
         const room = (await new Client(`http://localhost:${PORT}`).consumeSeatReservation((await answer.json()) as Parameters<Client['consumeSeatReservation']>[0], OfficeRoomState)) as unknown as Office;
-        for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'clock']) room.onMessage(type, () => {});
+        for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'clock']) {room.onMessage(type, () => {});}
         listenToMarks(room);
         open.push(room);
         return room;
       };
-      OfficeRoom.facilitatorLimiter = new AttemptLimiter(1);
+      deps.facilitatorLimiter = new AttemptLimiter(1);
       const first = await reserve('1.1.1.1');
       await vacant(first);
       expect(await claim(first, 'ganso')).toMatchObject({ code: REFUSAL.wrongKey });
@@ -252,7 +259,7 @@ describe('the facilitator role', () => {
       expect(await claim(second, 'ganso')).toMatchObject({ code: REFUSAL.wrongKey });
       expect(await claim(first)).toMatchObject({ code: REFUSAL.tooManyAttempts });
     } finally {
-      OfficeRoom.addressHeader = undefined;
+      deps.addressHeader = undefined;
     }
   });
 
@@ -393,7 +400,7 @@ const move = (room: Office, from: Phase, direction: 'next' | 'back' = 'next') =>
 /** Closes the open retro from the phase it is in, so that the next test starts without one. */
 async function finish(facilitator: Office): Promise<void> {
   const phases: Phase[] = ['waiting', 'writing', 'reveal', 'discussion', 'closing'];
-  for (const from of phases.slice(phases.indexOf(retro(facilitator).phase as Phase))) await move(facilitator, from);
+  for (const from of phases.slice(phases.indexOf(retro(facilitator).phase as Phase))) {await move(facilitator, from);}
   await retroAsk(facilitator, 'closeRetro');
   await vi.waitFor(() => expect(retro(facilitator).id).toBe(''));
 }
@@ -460,7 +467,7 @@ describe('the retro', () => {
     expect(await retroAsk(ana, 'createRetro', { title: textDocument('Siguiente') })).toEqual({ action: 'create', ok: true });
     await vi.waitFor(() => expect(retro(luis).sprint).toBe(13));
     expect(retro(luis).phase).toBe('waiting');
-    for (const from of ['waiting', 'writing', 'reveal', 'discussion'] as const) await move(ana, from);
+    for (const from of ['waiting', 'writing', 'reveal', 'discussion'] as const) {await move(ana, from);}
     await retroAsk(ana, 'closeRetro');
     await vi.waitFor(() => expect(retro(luis).id).toBe(''));
   });
@@ -559,8 +566,8 @@ describe('the retro', () => {
     // The state that everybody shares holds no name behind a mark, and a person is only told their own.
     expect(JSON.stringify(luis.state.toJSON())).not.toContain('"ready"');
     for (const other of [luis, eva]) {
-      for (const update of received.get(other)!) expect(update).not.toHaveProperty('ready');
-      for (const update of received.get(other)!) expect(update).not.toHaveProperty('more');
+      for (const update of received.get(other)!) {expect(update).not.toHaveProperty('ready');}
+      for (const update of received.get(other)!) {expect(update).not.toHaveProperty('more');}
     }
     expect(lastMarks(luis)).toEqual({ mine: 'more' });
     expect(lastMarks(eva)).toEqual({ mine: 'ready' });
@@ -581,7 +588,7 @@ describe('the retro', () => {
     await move(ana, 'waiting');
     const times: number[] = [];
     ana.onMessage('clock', ({ now }: ServerMessages['clock']) => times.push(now));
-    for (let count = 0; count < 5; count += 1) ana.send('clock', {});
+    for (let count = 0; count < 5; count += 1) {ana.send('clock', {});}
     luis.send('markReady', { mark: 'ready' });
     luis.send('markReady', { mark: 'more' });
     await vi.waitFor(() => expect(retro(ana).readyCount).toBe(1));

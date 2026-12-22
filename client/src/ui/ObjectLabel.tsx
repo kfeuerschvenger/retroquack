@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import type { ObjectId, OfficeBridge } from '../bridge/officeBridge.ts';
+import type { OfficeBridge } from '../bridge/officeBridge.ts';
+import { declarationOf, triggerObject, type ObjectId } from '../objects/registry.ts';
 import { es } from './es.ts';
 
 /** Room the label needs to stay inside the window, in CSS pixels. */
@@ -15,7 +16,7 @@ const clamp = (value: number, low: number, high: number) => Math.max(low, Math.m
  *
  * The object moves on screen with the camera, which is every frame while a person walks. The button follows it through its own style, outside React, and only while it can be seen: an invisible label cannot be pointed at, and it is put in place before it shows or takes the focus.
  */
-export function ObjectLabel({ bridge, id }: { bridge: OfficeBridge; id: ObjectId }) {
+export function ObjectLabel({ bridge, id }: Readonly<{ bridge: OfficeBridge; id: ObjectId }>) {
   const present = useSyncExternalStore(bridge.subscribe, () => bridge.getState().objects[id] !== undefined);
   const mode = useSyncExternalStore(bridge.subscribe, () => {
     const { highlight } = bridge.getState();
@@ -27,7 +28,7 @@ export function ObjectLabel({ bridge, id }: { bridge: OfficeBridge; id: ObjectId
   const follow = useCallback(() => {
     const place = bridge.getState().objects[id];
     const element = button.current;
-    if (!place || !element) return;
+    if (!place || !element) {return;}
     const left = clamp(place.x + place.width / 2, HALF_WIDTH, window.innerWidth - HALF_WIDTH);
     const top = clamp(place.y - GAP, HEIGHT, window.innerHeight);
     element.style.transform = `translate(${left}px, ${top}px)`;
@@ -38,13 +39,13 @@ export function ObjectLabel({ bridge, id }: { bridge: OfficeBridge; id: ObjectId
     return shown ? bridge.subscribeLayout(follow) : undefined;
   }, [bridge, follow, shown, present]);
 
-  if (!present) return null;
-  const { name, action } = es.objects[id];
+  if (!present) {return null;}
+  const { name, action } = declarationOf(id).label;
   return (
     <button
       ref={button}
       type="button"
-      onClick={() => bridge.emit('open', id)}
+      onClick={() => triggerObject(bridge, id)}
       onFocus={() => {
         follow();
         bridge.emit('focusObject', id);

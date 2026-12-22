@@ -29,7 +29,7 @@ export class ImageService {
   }
 
   async ingest<Input>(source: ImageSource<Input>, input: Input): Promise<ImageStored> {
-    if (this.busy) throw new ImageFailure('busy', 'too many images in flight');
+    if (this.busy) {throw new ImageFailure('busy', 'too many images in flight');}
     this.pending += 1;
     try {
       const original = await source.read(input);

@@ -70,7 +70,7 @@ export class SqliteVoteStore implements VoteStore {
     const { changes } = this.db
       .prepare('INSERT INTO vote (id, retro_id, question, mode, options, note_ids, totals, answered, eligible, created_at) SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ? FROM retro WHERE id = ? AND closed_at IS NULL')
       .run(id, question, mode, JSON.stringify(options), JSON.stringify(noteIds), totals === null ? null : JSON.stringify(totals), answered, eligible, createdAt, retroId);
-    if (Number(changes) === 0) throw new Error(`The retro ${retroId} is closed or does not exist`);
+    if (Number(changes) === 0) {throw new Error(`The retro ${retroId} is closed or does not exist`);}
     return toRecord(this.db.prepare('SELECT * FROM vote WHERE id = ?').get(id) as unknown as VoteRow);
   }
 

@@ -20,7 +20,7 @@ interface Props {
 const formatDate = (date: string) => new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(date));
 
 /** The changelog, on a sheet that comes out of the news board. */
-export function NewsBoard({ open, news, entries, since, onClose, onFiled }: Props) {
+export function NewsBoard({ open, news, entries, since, onClose, onFiled }: Readonly<Props>) {
   return (
     <OfficeWindow open={open} from={news} maxWidth={MAX_WIDTH} topSpace={36} description={es.news.description} onClose={onClose} onFiled={onFiled}>
       <div className="news-card">

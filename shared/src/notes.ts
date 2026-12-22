@@ -27,7 +27,9 @@ export const NUDGE_FAR = 64;
 export const noteIdSchema = z.string().regex(/^[a-f0-9]{24}$/);
 export const ownerKeySchema = z.string().regex(/^[a-f0-9]{48}$/);
 
-const coordinate = z.number().min(-100_000).max(100_000);
+/** The furthest that a coordinate may be from the origin, in either direction. */
+const COORDINATE_LIMIT = 100_000;
+const coordinate = z.number().min(-COORDINATE_LIMIT).max(COORDINATE_LIMIT);
 
 /** The longest name that an action may have as its owner, in characters. An owner is free text, so it may be a person, a pair or a team. */
 export const OWNER_MAX = 40;
@@ -143,7 +145,7 @@ const SEARCH_STEP = 12;
  */
 export function findClearSpot(wanted: Placement, others: readonly Placement[]): Placement | null {
   const first = clampToField(wanted);
-  if (isClear(first, others)) return first;
+  if (isClear(first, others)) {return first;}
   let best: Placement | null = null;
   let bestDistance = Infinity;
   for (let x = 0; x <= FIELD.width - NOTE_SIZE.width; x += SEARCH_STEP) {

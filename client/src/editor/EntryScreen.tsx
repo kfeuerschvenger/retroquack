@@ -1,5 +1,5 @@
 import { nameSchema, type Character } from '@retroquack/shared';
-import { useState, type FormEvent } from 'react';
+import { useCallback, useState, type SyntheticEvent } from 'react';
 import type { Entry } from '../net/remembered.ts';
 import { EntryError, type Problem } from '../net/session.ts';
 import { es } from '../ui/es.ts';
@@ -17,18 +17,27 @@ interface Props {
 type Message = keyof typeof es.entry.problems;
 
 /** The first screen: who you are, what you look like and the key of the team. */
-export function EntryScreen({ initial, problem, onEnter }: Props) {
+export function EntryScreen({ initial, problem, onEnter }: Readonly<Props>) {
   const [character, setCharacter] = useState<Character>(initial.character);
   const [key, setKey] = useState(initial.key);
   const [message, setMessage] = useState<Message | null>(problem);
   const [entering, setEntering] = useState(false);
 
-  const submit = async (event: FormEvent) => {
+  const changeLook = useCallback((look: Character['look']) => setCharacter((current) => ({ ...current, look })), []);
+  const changeName = useCallback((name: string) => setCharacter((current) => ({ ...current, name })), []);
+
+  const submit = async (event: SyntheticEvent) => {
     event.preventDefault();
-    if (entering) return;
+    if (entering) {return;}
     const name = nameSchema.safeParse(character.name);
-    if (!name.success) return setMessage('noName');
-    if (!key.trim()) return setMessage('noKey');
+    if (!name.success) {
+      setMessage('noName');
+      return;
+    }
+    if (!key.trim()) {
+      setMessage('noKey');
+      return;
+    }
     setMessage(null);
     setEntering(true);
     try {
@@ -49,9 +58,9 @@ export function EntryScreen({ initial, problem, onEnter }: Props) {
           </h1>
           <p className="text-lg text-[#4b556b]">{es.entry.subtitle}</p>
         </header>
-        <CharacterEditor look={character.look} onChange={(look) => setCharacter((current) => ({ ...current, look }))}>
+        <CharacterEditor look={character.look} onChange={changeLook}>
           <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-            <NameField value={character.name} onChange={(name) => setCharacter((current) => ({ ...current, name }))} />
+            <NameField value={character.name} onChange={changeName} />
             <label className="field">
               <span>{es.entry.key}</span>
               <input type="password" value={key} autoComplete="off" aria-describedby="key-help" onChange={(event) => setKey(event.target.value)} />

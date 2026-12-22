@@ -293,7 +293,7 @@ describe('the form that opens a vote', () => {
     const many = Array.from({ length: 6 }, (_, index) => ({ id: `n${index}`, text: `post-it ${index}` }));
     form({ notes: many });
     await userEvent.click(screen.getByRole('radio', { name: es.vote.dialog.aboutNotes }));
-    for (const note of many.slice(0, 4)) await userEvent.click(screen.getByRole('checkbox', { name: note.text }));
+    for (const note of many.slice(0, 4)) {await userEvent.click(screen.getByRole('checkbox', { name: note.text }));}
     expect((screen.getByRole('checkbox', { name: 'post-it 4' }) as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByText(es.vote.dialog.notesLimit)).toBeTruthy();
   });

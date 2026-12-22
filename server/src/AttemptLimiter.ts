@@ -1,5 +1,9 @@
 import { MAX_PEOPLE } from '@retroquack/shared';
 
+const MS_PER_MINUTE = 60_000;
+/** How long the failures of an address are counted before they start again from zero. */
+const DEFAULT_WINDOW_MS = 10 * MS_PER_MINUTE;
+
 interface Attempts {
   failures: number;
   /** Keys of this address that are being checked right now. */
@@ -17,7 +21,7 @@ export class AttemptLimiter {
   private readonly windowMs: number;
   private readonly now: () => number;
 
-  constructor(limit = 10, windowMs = 10 * 60_000, now: () => number = Date.now) {
+  constructor(limit = 10, windowMs = DEFAULT_WINDOW_MS, now: () => number = Date.now) {
     this.limit = limit;
     this.windowMs = windowMs;
     this.now = now;
@@ -26,9 +30,9 @@ export class AttemptLimiter {
   /** Asks to check a key. When the answer is yes, `finish` must follow. */
   start(address: string): boolean {
     const now = this.now();
-    for (const [key, { until, checking }] of this.attempts) if (until <= now && checking === 0) this.attempts.delete(key);
+    for (const [key, { until, checking }] of this.attempts) {if (until <= now && checking === 0) {this.attempts.delete(key);}}
     const entry = this.attempts.get(address) ?? { failures: 0, checking: 0, until: now + this.windowMs };
-    if (entry.failures >= this.limit || entry.checking >= MAX_PEOPLE) return false;
+    if (entry.failures >= this.limit || entry.checking >= MAX_PEOPLE) {return false;}
     entry.checking += 1;
     this.attempts.set(address, entry);
     return true;
@@ -36,9 +40,9 @@ export class AttemptLimiter {
 
   finish(address: string, success: boolean): void {
     const entry = this.attempts.get(address);
-    if (!entry) return;
+    if (!entry) {return;}
     entry.checking -= 1;
-    if (!success) entry.failures += 1;
-    else if (entry.failures === 0 && entry.checking === 0) this.attempts.delete(address);
+    if (!success) {entry.failures += 1;}
+    else if (entry.failures === 0 && entry.checking === 0) {this.attempts.delete(address);}
   }
 }

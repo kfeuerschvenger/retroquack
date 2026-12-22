@@ -36,5 +36,6 @@ def test_drawing_twice_gives_the_same_result():
 
 
 def test_canvas_rejects_a_colour_outside_the_palette():
+    canvas = Canvas(1, 1)
     with pytest.raises(ValueError, match="palette"):
-        Canvas(1, 1).px(0, 0, "123456")
+        canvas.px(0, 0, "123456")

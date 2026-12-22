@@ -1,6 +1,6 @@
 """Draws the duck sheet and the incognito duck icon.
 
-The sheet has 32x32 frames: eight columns (two idle, four walk, two quack) and four rows (up, left, down, right), the direction order of the LPC sheets.
+The sheet has 32x32 frames: eight columns (two idle, four walk, two quack) and four rows in the LPC order.
 """
 
 from __future__ import annotations
@@ -11,7 +11,16 @@ from canvas import BLACK, INK, METAL, ORANGE, RED, WHITE, YELLOW, Canvas
 
 FRAME = 32
 # Per frame: body rise in pixels, left foot lift, right foot lift, beak open.
-FRAMES = [(0, 0, 0, False), (-1, 0, 0, False), (1, 2, 0, False), (0, 0, 0, False), (1, 0, 2, False), (0, 0, 0, False), (0, 0, 0, True), (1, 0, 0, True)]
+FRAMES = [
+    (0, 0, 0, False),
+    (-1, 0, 0, False),
+    (1, 2, 0, False),
+    (0, 0, 0, False),
+    (1, 0, 2, False),
+    (0, 0, 0, False),
+    (0, 0, 0, True),
+    (1, 0, 0, True),
+]
 BODY = YELLOW[1:]
 
 

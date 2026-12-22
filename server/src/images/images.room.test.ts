@@ -57,14 +57,14 @@ afterEach(async () => {
   const leaving = open.splice(0);
   const roomId = leaving[0]?.roomId;
   await Promise.all(leaving.map((room) => room.leave()));
-  if (roomId) await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));
+  if (roomId) {await vi.waitFor(() => expect(matchMaker.getLocalRoomById(roomId)?.clients.length).toBe(0));}
 });
 
 async function enter(name: string): Promise<Office> {
   const room = (await new Client(BASE).join(ROOM_NAME, { key: KEY, character: { name, look: DEFAULT_LOOK } }, OfficeRoomState)) as unknown as Office;
   const received: { type: string; payload: unknown }[] = [];
   log.set(room, received);
-  for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'clock', 'marks', 'notes', 'spotlight', 'noteAnswer', 'imageTicket']) room.onMessage(type, (payload: unknown) => void received.push({ type, payload }));
+  for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'clock', 'marks', 'notes', 'spotlight', 'noteAnswer', 'imageTicket']) {room.onMessage(type, (payload: unknown) => void received.push({ type, payload }));}
   open.push(room);
   await vi.waitFor(() => expect(room.state.people?.get(room.sessionId)).toBeDefined());
   return room;
@@ -127,7 +127,7 @@ describe('sending images', () => {
     const before = files().length;
     const big = await upload(Buffer.alloc(LIMITS.maxInputBytes + 1024), ticket).catch(() => null);
     // The server may close the connection as soon as it has said no, and the client may see that instead of the answer.
-    if (big) expect(big.status).toBe(413);
+    if (big) {expect(big.status).toBe(413);}
     const bomb = await upload(pixelBombGif(), ticket);
     expect([bomb.status, ((await bomb.json()) as { error: string }).error]).toEqual([413, 'tooLarge']);
     const text = await upload(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), ticket);
@@ -138,7 +138,7 @@ describe('sending images', () => {
   it('limits how many images one ticket sends in a minute', async () => {
     const ticket = await ticketOf(await enter('Ana'));
     const statuses: number[] = [];
-    for (let n = 0; n < LIMITS.perTicketPerMinute + 2; n += 1) statuses.push((await upload(await png(8 + n, 8), ticket)).status);
+    for (let n = 0; n < LIMITS.perTicketPerMinute + 2; n += 1) {statuses.push((await upload(await png(8 + n, 8), ticket)).status);}
     expect(statuses.filter((status) => status === 429).length).toBeGreaterThanOrEqual(2);
     // Another connection has its own ticket and its own allowance.
     expect((await upload(await png(9, 9), await ticketOf(await enter('Luis')))).status).toBe(200);
@@ -196,7 +196,7 @@ describe('what an upload does to the connection of the room', () => {
     expect([wide.status, ((await wide.json()) as { error: string }).error]).toEqual([413, 'tooLarge']);
     await answered(ana);
     const heavy = await upload(Buffer.alloc(LIMITS.maxInputBytes + 1024), ticket).catch(() => null);
-    if (heavy) expect(heavy.status).toBe(413);
+    if (heavy) {expect(heavy.status).toBe(413);}
     await answered(ana);
 
     // After all that the room still serves images, and the person never left.
@@ -262,7 +262,7 @@ describe('images in notes', () => {
 
     await move(boss, 'writing');
     await vi.waitFor(() => expect(phaseOf(luis)).toBe('reveal'));
-    for (const room of [ana, luis, boss, late]) await vi.waitFor(() => expect(everything(room)).toContain(hash));
+    for (const room of [ana, luis, boss, late]) {await vi.waitFor(() => expect(everything(room)).toContain(hash));}
   }, 20_000);
 
   it('refuses a note whose image is not in the store', async () => {

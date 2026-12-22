@@ -33,7 +33,7 @@ async function refusal(work: Promise<unknown> | (() => unknown)): Promise<string
   try {
     await (typeof work === 'function' ? work() : work);
   } catch (error) {
-    if (error instanceof ImageFailure) return error.code;
+    if (error instanceof ImageFailure) {return error.code;}
     throw error;
   }
   return 'accepted';
@@ -157,8 +157,8 @@ describe('the store', () => {
     const store = new ImageStore(folder(), 30, 0);
     const [a, b, shown, d, e, f] = ['1', '2', '3', '4', '5', '6'].map((digit) => digit.repeat(64)) as [string, string, string, string, string, string];
     const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);
-    for (const hash of [a, b, shown]) await store.save(hash, Buffer.alloc(10, 1));
-    for (const [hash, hours] of [[a, 5], [b, 3], [shown, 9]] as const) utimesSync(store.path(hash)!, ago(hours), ago(hours));
+    for (const hash of [a, b, shown]) {await store.save(hash, Buffer.alloc(10, 1));}
+    for (const [hash, hours] of [[a, 5], [b, 3], [shown, 9]] as const) {utimesSync(store.path(hash)!, ago(hours), ago(hours));}
     store.useReferences(() => new Set([shown]));
     // Full: the oldest image that nothing shows goes, and the one that a note shows is older still and stays.
     await store.save(d, Buffer.alloc(10, 2));
@@ -175,9 +175,9 @@ describe('the store', () => {
     const used = 'a'.repeat(64);
     const orphan = 'b'.repeat(64);
     const fresh = 'c'.repeat(64);
-    for (const hash of [used, orphan, fresh]) await store.save(hash, Buffer.from(hash));
+    for (const hash of [used, orphan, fresh]) {await store.save(hash, Buffer.from(hash));}
     const old = new Date(Date.now() - 2 * LIMITS.orphanGraceMs);
-    for (const hash of [used, orphan]) utimesSync(store.path(hash)!, old, old);
+    for (const hash of [used, orphan]) {utimesSync(store.path(hash)!, old, old);}
     expect(sweepImages(store, { imageHashes: () => new Set([used]) })).toBe(1);
     expect(store.has(used)).toBe(true);
     expect(store.has(orphan)).toBe(false);
@@ -195,7 +195,7 @@ describe('the addresses that a link may reach', () => {
   });
 
   it('accepts public ones', () => {
-    for (const address of ['8.8.8.8', '151.101.1.1', '172.32.0.1', '2606:4700:4700::1111', '2a00:1450:4001::200e']) expect(isPublicAddress(address), address).toBe(true);
+    for (const address of ['8.8.8.8', '151.101.1.1', '172.32.0.1', '2606:4700:4700::1111', '2a00:1450:4001::200e']) {expect(isPublicAddress(address), address).toBe(true);}
   });
 });
 
@@ -205,7 +205,7 @@ function fakeHost(answers: Record<string, { status?: number; headers?: Record<st
   const open = (url: URL, address: string): Promise<RemoteResponse> => {
     opened.push({ url: url.href, address });
     const answer = answers[url.href];
-    if (!answer) return Promise.reject(new Error('unexpected'));
+    if (!answer) {return Promise.reject(new Error('unexpected'));}
     const body = answer.body ?? new Uint8Array();
     return Promise.resolve({
       status: answer.status ?? 200,

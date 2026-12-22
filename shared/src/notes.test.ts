@@ -26,7 +26,7 @@ describe('note geometry', () => {
 
   it('finds no place in a field that is covered', () => {
     const others: Placement[] = [];
-    for (let x = 0; x <= FIELD.width; x += 40) for (let y = 0; y <= FIELD.height; y += 40) others.push({ x, y });
+    for (let x = 0; x <= FIELD.width; x += 40) {for (let y = 0; y <= FIELD.height; y += 40) {others.push({ x, y });}}
     expect(findClearSpot({ x: 300, y: 300 }, others)).toBeNull();
     expect(MAX_OVERLAP).toBeLessThan(1);
   });

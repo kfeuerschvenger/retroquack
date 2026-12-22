@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { imageHashes, tidyCell, type Region, type ReviewStatus } from '@retroquack/shared';
 import type { Json } from './Storage.ts';
+import type { Transactions } from './Transactions.ts';
 
 /** The hash of a note that nobody holds the key of: no key has this hash, so nobody proves that they wrote it. */
 export const NO_OWNER_KEY_HASH = '';
@@ -51,6 +52,8 @@ export interface NoteStore {
   /** Keeps a note. It throws when the id is taken, or the retro does not exist or is closed. */
   create(note: NewNote): NoteRecord;
   find(id: string): NoteRecord | undefined;
+  /** Whether a note with this id exists, in any retro. */
+  has(id: string): boolean;
   /** The notes of a retro, the oldest first. */
   list(retroId: string): NoteRecord[];
   /** How many notes a retro has, in all its regions or in one. */
@@ -109,28 +112,43 @@ function toRecord(row: NoteRow): NoteRecord {
   };
 }
 
+/** The random bytes of the id of a note that is carried into the next retro. */
+const NOTE_ID_BYTES = 12;
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 /** Restricts a statement to the notes of a retro that is still open. */
 const IN_OPEN_RETRO = 'retro_id IN (SELECT id FROM retro WHERE closed_at IS NULL)';
 
 export class SqliteNoteStore implements NoteStore {
   private readonly db: DatabaseSync;
+  private readonly transactions: Transactions;
 
-  constructor(db: DatabaseSync) {
+  constructor(db: DatabaseSync, transactions: Transactions) {
     this.db = db;
+    this.transactions = transactions;
   }
 
   create({ id, retroId, region, content, ownerKeyHash, x, y }: NewNote): NoteRecord {
     const { changes } = this.db
       .prepare('INSERT INTO note (id, retro_id, region, content, owner_key_hash, x, y) SELECT ?, id, ?, ?, ?, ?, ? FROM retro WHERE id = ? AND closed_at IS NULL')
       .run(id, region, JSON.stringify(content), ownerKeyHash, x, y, retroId);
-    if (Number(changes) === 0) throw new Error(`The retro ${retroId} is closed or does not exist`);
-    return this.find(id)!;
+    if (Number(changes) === 0) {throw new Error(`The retro ${retroId} is closed or does not exist`);}
+    return this.mustFind(id);
   }
 
   find(id: string): NoteRecord | undefined {
     const row = this.db.prepare('SELECT * FROM note WHERE id = ?').get(id) as NoteRow | undefined;
     return row && toRecord(row);
+  }
+
+  has(id: string): boolean {
+    return this.db.prepare('SELECT 1 FROM note WHERE id = ?').get(id) !== undefined;
+  }
+
+  /** A note that is known to exist, because this code has just written it. */
+  private mustFind(id: string): NoteRecord {
+    const note = this.find(id);
+    if (!note) {throw new Error(`The note ${id} is not in the database`);}
+    return note;
   }
 
   list(retroId: string): NoteRecord[] {
@@ -165,16 +183,12 @@ export class SqliteNoteStore implements NoteStore {
   }
 
   carryActions(retroId: string): number {
-    // A savepoint, so that the copy is one step both on its own and inside the transaction that opens the retro.
-    this.db.exec('SAVEPOINT carry');
-    try {
+    // One step both on its own and inside the transaction that opens the retro.
+    return this.transactions.run(() => {
       const target = this.db.prepare('SELECT COUNT(*) AS total FROM note WHERE retro_id = ?').get(retroId) as { total: number };
       // The most recent retro that was closed, which is the one whose review the next retro follows. A retro that was discarded left nothing behind, so it is never the source.
       const source = this.db.prepare('SELECT id FROM retro WHERE closed_at IS NOT NULL ORDER BY closed_at DESC, rowid DESC LIMIT 1').get() as { id: string } | undefined;
-      if (target.total > 0 || !source) {
-        this.db.exec('RELEASE carry');
-        return 0;
-      }
+      if (target.total > 0 || !source) {return 0;}
       const kept = this.db
         .prepare("SELECT * FROM note WHERE retro_id = ? AND region = 'actions' AND review_status = 'keep' ORDER BY y, x, created_at, rowid")
         .all(source.id) as unknown as NoteRow[];
@@ -182,17 +196,12 @@ export class SqliteNoteStore implements NoteStore {
         `INSERT INTO note (id, retro_id, region, content, owner_key_hash, stack_id, x, y, responsible, review_status, times_carried)
          SELECT ?, id, 'actions', ?, ?, NULL, ?, ?, ?, NULL, ? FROM retro WHERE id = ? AND closed_at IS NULL`,
       );
-      kept.forEach((note, index) => {
+      for (const [index, note] of kept.entries()) {
         const at = tidyCell(index);
-        insert.run(randomBytes(12).toString('hex'), note.content, NO_OWNER_KEY_HASH, at.x, at.y, note.responsible, note.times_carried + 1, retroId);
-      });
-      this.db.exec('RELEASE carry');
+        insert.run(randomBytes(NOTE_ID_BYTES).toString('hex'), note.content, NO_OWNER_KEY_HASH, at.x, at.y, note.responsible, note.times_carried + 1, retroId);
+      }
       return kept.length;
-    } catch (error) {
-      this.db.exec('ROLLBACK TO carry');
-      this.db.exec('RELEASE carry');
-      throw error;
-    }
+    });
   }
 
   imageHashes(): Set<string> {
@@ -203,14 +212,9 @@ export class SqliteNoteStore implements NoteStore {
 
   place(placements: readonly NotePlacement[]): void {
     const update = this.db.prepare(`UPDATE note SET x = ?, y = ?, stack_id = ?, updated_at = ${NOW} WHERE id = ? AND ${IN_OPEN_RETRO}`);
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
-      for (const { id, x, y, stackId } of placements) this.requireOne(update.run(x, y, stackId, id).changes, id);
-      this.db.exec('COMMIT');
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
-    }
+    this.transactions.run(() => {
+      for (const { id, x, y, stackId } of placements) {this.requireOne(update.run(x, y, stackId, id).changes, id);}
+    });
   }
 
   remove(id: string): void {
@@ -218,6 +222,6 @@ export class SqliteNoteStore implements NoteStore {
   }
 
   private requireOne(changes: number | bigint, id: string): void {
-    if (Number(changes) === 0) throw new Error(`The note ${id} does not exist`);
+    if (Number(changes) === 0) {throw new Error(`The note ${id} does not exist`);}
   }
 }

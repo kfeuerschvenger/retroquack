@@ -6,6 +6,7 @@ import { PHASES } from '@retroquack/shared';
 import { SqliteFeedbackStore, type FeedbackStore } from './FeedbackStore.ts';
 import { migrate } from './migrate.ts';
 import { SqliteNoteStore, type NoteStore } from './NoteStore.ts';
+import { Transactions } from './Transactions.ts';
 import { SqliteVoteStore, type VoteStore } from './VoteStore.ts';
 
 const FIRST_PHASE = PHASES[0];
@@ -63,9 +64,17 @@ export interface Storage {
   readonly notes: NoteStore;
   readonly votes: VoteStore;
   readonly feedback: FeedbackStore;
-  /** Runs `change` as one step: when it throws, nothing that it wrote is kept. */
+  /** Runs `change` as one step: when it throws, nothing that it wrote is kept. Calls nest, and a failure undoes only the step that it happened in. */
   transaction<T>(change: () => T): T;
   close(): void;
+}
+
+/** Where a service gets its storage: the storage itself, nothing, or a function that answers with the one in use now, so that a replacement of the storage reaches the service at once. */
+export type StorageSource = Storage | undefined | (() => Storage | undefined);
+
+/** The storage in use now. */
+export function currentStorage(source: StorageSource): Storage | undefined {
+  return typeof source === 'function' ? source() : source;
 }
 
 interface RetroRow {
@@ -94,16 +103,18 @@ function toRecord(row: RetroRow): RetroRecord {
 
 class SqliteRetroStore implements RetroStore {
   private readonly db: DatabaseSync;
+  private readonly transactions: Transactions;
 
-  constructor(db: DatabaseSync) {
+  constructor(db: DatabaseSync, transactions: Transactions) {
     this.db = db;
+    this.transactions = transactions;
   }
 
   create({ title, subtitle = null, sprint = null }: NewRetro): RetroRecord {
     const id = randomUUID();
     // The phase is written out because the default of the column is a phase that no longer exists.
     this.db.prepare('INSERT INTO retro (id, title, subtitle, sprint, phase) VALUES (?, ?, ?, ?, ?)').run(id, JSON.stringify(title), subtitle === null ? null : JSON.stringify(subtitle), sprint, FIRST_PHASE);
-    return this.find(id)!;
+    return this.mustFind(id);
   }
 
   update(id: string, { title, subtitle = null, sprint = null }: NewRetro): RetroRecord {
@@ -111,7 +122,7 @@ class SqliteRetroStore implements RetroStore {
       this.db.prepare('UPDATE retro SET title = ?, subtitle = ?, sprint = ? WHERE id = ? AND closed_at IS NULL').run(JSON.stringify(title), subtitle === null ? null : JSON.stringify(subtitle), sprint, id).changes,
       id,
     );
-    return this.find(id)!;
+    return this.mustFind(id);
   }
 
   open(): RetroRecord | undefined {
@@ -134,30 +145,32 @@ class SqliteRetroStore implements RetroStore {
 
   close(id: string): RetroRecord {
     this.requireOpen(this.db.prepare("UPDATE retro SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), timer_ends_at = NULL WHERE id = ? AND closed_at IS NULL").run(id).changes, id);
-    return this.find(id)!;
+    return this.mustFind(id);
   }
 
   discard(id: string): void {
     // The foreign key of a note refuses the delete, so a retro that holds a note of its own stays. The votes of a retro without notes are questions that were asked in a phase that the retro then left, and they go with it.
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
+    this.transactions.run(() => {
       this.db.prepare('DELETE FROM note WHERE times_carried > 0 AND retro_id IN (SELECT id FROM retro WHERE id = ? AND closed_at IS NULL)').run(id);
       this.db.prepare('DELETE FROM vote WHERE retro_id IN (SELECT id FROM retro WHERE id = ? AND closed_at IS NULL)').run(id);
       this.requireOpen(this.db.prepare('DELETE FROM retro WHERE id = ? AND closed_at IS NULL').run(id).changes, id);
-      this.db.exec('COMMIT');
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
-    }
+    });
   }
 
   private requireOpen(changes: number | bigint, id: string): void {
-    if (Number(changes) === 0) throw new Error(`The retro ${id} is closed or does not exist`);
+    if (Number(changes) === 0) {throw new Error(`The retro ${id} is closed or does not exist`);}
   }
 
   find(id: string): RetroRecord | undefined {
     const row = this.db.prepare('SELECT * FROM retro WHERE id = ?').get(id) as RetroRow | undefined;
     return row && toRecord(row);
+  }
+
+  /** A retro that is known to exist, because this code has just written it. */
+  private mustFind(id: string): RetroRecord {
+    const retro = this.find(id);
+    if (!retro) {throw new Error(`The retro ${id} is not in the database`);}
+    return retro;
   }
 
   list(): RetroRecord[] {
@@ -178,25 +191,19 @@ export class SqliteStorage implements Storage {
   readonly votes: VoteStore;
   readonly feedback: FeedbackStore;
   private readonly db: DatabaseSync;
+  private readonly transactions: Transactions;
 
   constructor(db: DatabaseSync) {
     this.db = db;
+    this.transactions = new Transactions(db);
     this.feedback = new SqliteFeedbackStore(db);
-    this.retros = new SqliteRetroStore(db);
-    this.notes = new SqliteNoteStore(db);
+    this.retros = new SqliteRetroStore(db, this.transactions);
+    this.notes = new SqliteNoteStore(db, this.transactions);
     this.votes = new SqliteVoteStore(db);
   }
 
   transaction<T>(change: () => T): T {
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
-      const result = change();
-      this.db.exec('COMMIT');
-      return result;
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
-    }
+    return this.transactions.run(change);
   }
 
   close(): void {
@@ -220,7 +227,7 @@ export function configure(db: DatabaseSync, onDisk: boolean): void {
  * Opens the database at `path`, or in memory for ':memory:', and brings its schema up to date. A file keeps its folder created.
  */
 export function openStorage(path: string): Storage {
-  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+  if (path !== ':memory:') {mkdirSync(dirname(path), { recursive: true });}
   const db = new DatabaseSync(path);
   try {
     configure(db, path !== ':memory:');

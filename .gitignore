@@ -11,6 +11,9 @@ data/
 tools/pixelart/.cache/
 .pytest_cache/
 coverage/
+coverage.xml
+.coverage
+.scannerwork/
 *.tsbuildinfo
 .atl/
 docs/private/
