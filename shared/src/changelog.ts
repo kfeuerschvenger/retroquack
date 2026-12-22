@@ -58,6 +58,14 @@ const released = { dec17: '2026-12-17', dec18: '2026-12-18', dec21: '2026-12-21'
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.14.1',
+    date: '2026-12-22',
+    items: [
+      'Los post-its y los títulos del tablero se leen mejor con lectores de pantalla.',
+      'Corregimos varios errores internos y la app es más confiable.',
+    ],
+  },
+  {
     version: '0.14.0',
     date: released.dec21,
     items: [
