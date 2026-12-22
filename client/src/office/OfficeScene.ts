@@ -6,11 +6,12 @@ import Phaser from 'phaser';
 import { assetUrl } from '../assetUrl.ts';
 import type { Highlight, OfficeBridge, ScreenRect } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
-import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, runAction, triggerObject, type ObjectId } from '../objects/registry.ts';
+import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, runAction, triggerObject, usableBy, type ObjectId } from '../objects/registry.ts';
 import { Avatar } from './Avatar.ts';
 import { cameraZoom, standingOffset } from './camera.ts';
 import { Duck } from './Duck.ts';
 import { Furniture } from './Furniture.ts';
+import { nearestInReach } from './reach.ts';
 import { daylightTexture, shadowTexture } from './textures.ts';
 import { Track } from './Track.ts';
 
@@ -260,7 +261,7 @@ export class OfficeScene extends Phaser.Scene {
       }),
       // An object without a window does its own thing where it stands. It counts as used, so that it stops asking for attention.
       this.bridge.on('act', (id) => {
-        find(id).open();
+        if (usableBy(id, this.facilitating())) {find(id).open();}
         runAction(id, { session: this.session, bridge: this.bridge });
       }),
       this.bridge.on('filed', (id) => find(id).close()),
@@ -277,6 +278,8 @@ export class OfficeScene extends Phaser.Scene {
       }),
       this.session.on('emote', ({ id, emote }) => (id === this.session.id ? this.me : this.colleagues.get(id)?.avatar)?.emote(emote)),
       this.session.on('duck', (event) => this.duck.act(event)),
+      // With reduced motion the banner of focus mode is the only sign of a strike.
+      this.session.on('gong', () => find('gong').strike(this.reducedMotion)),
     ];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.release, this);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.release, this);
@@ -388,7 +391,11 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private nearFurniture(): Furniture | undefined {
-    return this.furniture.find((item) => item.isNear(this.me));
+    return nearestInReach(this.furniture, this.me);
+  }
+
+  private facilitating(): boolean {
+    return this.session.facilitator === this.session.id;
   }
 
   private updateFurniture(): void {
@@ -411,7 +418,13 @@ export class OfficeScene extends Phaser.Scene {
           return false;
       }
     };
-    for (const item of this.furniture) {item.update(highlight?.id === item.id, wave, pending(item));}
+    const facilitating = this.facilitating();
+    for (const item of this.furniture) {
+      // The highlight also shows the label, which tells a person why they may not use an object. The glow and the arrow are only for who may.
+      const usable = usableBy(item.id, facilitating);
+      item.offer(usable);
+      item.update(usable && highlight?.id === item.id, wave, usable && pending(item));
+    }
     this.bridge.update({ highlight });
   }
 

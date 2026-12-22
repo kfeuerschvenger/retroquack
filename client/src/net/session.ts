@@ -72,7 +72,7 @@ export class OfficeSession {
     // The library reconnects only after a few seconds of good connection, which would expel someone who loses the network right after entering.
     room.reconnection.minUptime = 0;
     // Messages can arrive while the office is still loading, and they mean nothing until it is there.
-    for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'feedbackAnswer', 'feedbackList'] satisfies (keyof ServerMessages)[]) {room.onMessage(type, () => {});}
+    for (const type of ['correct', 'emote', 'duck', 'gong', 'facilitatorAnswer', 'retroAnswer', 'feedbackAnswer', 'feedbackList'] satisfies (keyof ServerMessages)[]) {room.onMessage(type, () => {});}
     room.onMessage('voteAnswer', (answer: ServerMessages['voteAnswer']) => {
       // An answer that counted, and one that was refused because this connection had already answered, both mean that the vote has this person's answer.
       if (answer.id !== undefined && (answer.ok || answer.reason === 'already')) {this.markVoted(answer.id);}

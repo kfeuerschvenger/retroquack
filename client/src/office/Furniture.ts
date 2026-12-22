@@ -1,10 +1,9 @@
 import type { Point } from '@retroquack/shared';
 import Phaser from 'phaser';
 import type { ObjectId, ScreenRect } from '../bridge/officeBridge.ts';
+import { STRIKE_FRAME_MS, strikeSequence } from './strike.ts';
 import { createGlow, shadowTexture } from './textures.ts';
 
-/** How close a character must be to use an object. */
-const REACH = 58;
 /** The width of the shadow under an object, and the depth that keeps an arrow over everything else. */
 const SHADOW_WIDTH = 46;
 const ARROW_DEPTH = 940;
@@ -22,7 +21,7 @@ interface Options {
   /** Where a character stands to use it. */
   spot: Point;
   /** The names of its pictures. Without an open one, using it does not change how it looks. */
-  sprites: { closed: string; open?: string };
+  sprites: { closed: string; open?: string; strike?: readonly string[] };
   onUse: () => void;
   /** How far in front of the things at its height it is drawn, for an object that lies on a piece of furniture. Those have no shadow of their own. */
   lift?: number;
@@ -50,8 +49,10 @@ export class Furniture {
   private readonly image: Phaser.GameObjects.Image;
   private readonly glow: Phaser.GameObjects.Image;
   private readonly arrow: Phaser.GameObjects.Image;
+  private readonly scene: Phaser.Scene;
 
   constructor(scene: Phaser.Scene, { id, at, spot, sprites, onUse, lift, arrow }: Options) {
+    this.scene = scene;
     this.id = id;
     this.at = at;
     this.sprites = sprites;
@@ -71,10 +72,6 @@ export class Furniture {
     });
   }
 
-  isNear(point: Point): boolean {
-    return Phaser.Math.Distance.BetweenPoints(point, this.spot) < REACH;
-  }
-
   open(): void {
     this.used = true;
     if (this.sprites.open) {this.image.setTexture(this.sprites.open);}
@@ -82,6 +79,18 @@ export class Furniture {
 
   close(): void {
     this.image.setTexture(this.sprites.closed);
+  }
+
+  /** Plays the pictures of a strike and returns to the still one. */
+  strike(reducedMotion: boolean): void {
+    for (const [index, key] of strikeSequence(this.sprites, reducedMotion).entries()) {
+      this.scene.time.delayedCall(index * STRIKE_FRAME_MS, () => this.image.setTexture(key));
+    }
+  }
+
+  /** Shows the hand cursor only to a person who may use it. */
+  offer(usable: boolean): void {
+    if (this.image.input) {this.image.input.cursor = usable ? 'pointer' : 'default';}
   }
 
   /** Whether it has been used yet. */

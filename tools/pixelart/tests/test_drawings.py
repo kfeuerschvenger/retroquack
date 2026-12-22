@@ -30,6 +30,11 @@ def test_open_and_closed_furniture_share_a_size(name):
     assert SPRITES[f"{name}-open"].size == SPRITES[f"{name}-closed"].size
 
 
+@pytest.mark.parametrize("name", ["gong-strike-1", "gong-strike-2"])
+def test_strike_frames_share_the_size_of_the_still_gong(name):
+    assert SPRITES[name].size == SPRITES["gong-closed"].size
+
+
 def test_drawing_twice_gives_the_same_result():
     again = drawings()
     assert all(again[name].tobytes() == image.tobytes() for name, image in SPRITES.items())

@@ -8,8 +8,11 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import './index.css';
 import { watchStaleChunks } from './net/staleChunks.ts';
+import { gongSound, unlockOnGesture } from './sound/gongSound.ts';
 
 watchStaleChunks();
+// The listeners are there before the entry screen, whose first click or key lets the browser play sound.
+unlockOnGesture(gongSound, document);
 
 const container = document.getElementById('root');
 if (!container) {

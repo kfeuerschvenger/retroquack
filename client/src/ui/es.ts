@@ -32,9 +32,11 @@ export const es = {
     wardrobe: { name: 'Ropero', action: 'Cambiar de personaje' },
     news: { name: 'Novedades', action: 'Ver qué hay de nuevo' },
     feedback: { name: 'Buzón de sugerencias', action: 'Dejar una opinión' },
+    gong: { name: 'Gong', action: 'Activar o quitar el modo foco', restricted: 'Solo quien facilita puede tocarlo' },
     key: 'Enter',
     pointer: 'Clic',
   },
+  sound: { mute: 'Silenciar' },
   emotes: {
     label: 'Reacciones',
     wave: 'Saludar',
@@ -65,7 +67,7 @@ export const es = {
   },
   newVersion: { message: 'Hay una versión nueva de RetroQuack.', reload: 'Recargar', dismiss: 'Ahora no' },
   connection: { reconnecting: 'Se cortó la conexión. Reconectando...' },
-  focus: { banner: 'Modo foco', toggle: 'Modo foco', over: 'Modo foco desactivado' },
+  focus: { banner: 'Modo foco', toggle: 'Modo foco', on: 'Activado', off: 'Desactivado', over: 'Modo foco desactivado' },
   wardrobe: {
     title: 'Ropero',
     description: 'Editor de tu personaje. Los cambios se ven en la oficina cuando los guardas.',
