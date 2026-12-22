@@ -5,6 +5,7 @@ import { OfficeBridge } from './bridge/officeBridge.ts';
 import { useAppVersion } from './net/appVersion.ts';
 import type { OfficeSession } from './net/session.ts';
 import { loadOffice } from './officeLoader.ts';
+import { useFocus } from './net/useFocus.ts';
 import { useRetro } from './net/useRetro.ts';
 import { useRoster } from './net/useRoster.ts';
 import { useVoted, useZoneStanding } from './net/useVote.ts';
@@ -12,6 +13,7 @@ import { OBJECT_IDS } from './objects/registry.ts';
 import { BoardButton } from './ui/BoardButton.tsx';
 import { EmoteBar } from './ui/EmoteBar.tsx';
 import { es } from './ui/es.ts';
+import { FocusBanner } from './ui/FocusBanner.tsx';
 import { HintCard } from './ui/HintCard.tsx';
 import { NewVersionNotice } from './ui/NewVersionNotice.tsx';
 import { ObjectLabel } from './ui/ObjectLabel.tsx';
@@ -72,11 +74,12 @@ function VoteAnnouncement({ vote }: Readonly<{ vote: VoteView | null }>) {
 }
 
 /** One column for the notices at the top, so that a long one that wraps pushes the next down and never covers it. */
-function TopNotices({ online, ended, boardOpen, version }: Readonly<{ online: boolean; ended: boolean; boardOpen: boolean; version: string | null }>) {
+function TopNotices({ online, ended, boardOpen, focus, version }: Readonly<{ online: boolean; ended: boolean; boardOpen: boolean; focus: boolean; version: string | null }>) {
   const reconnecting = !online && !ended;
   return (
     <div className="top-notices">
       <output className="connection empty:hidden">{reconnecting && es.connection.reconnecting}</output>
+      <FocusBanner active={focus} />
       <SpotlightSlot boardOpen={boardOpen} />
       <NewVersionNotice server={version} />
     </div>
@@ -98,6 +101,7 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
   const [openFailed, setOpenFailed] = useState(false);
   const roster = useRoster(session);
   const retro = useRetro(session);
+  const focus = useFocus(session);
   const facilitating = roster.facilitator === session.id;
   const version = useAppVersion(online);
   const news = useNews();
@@ -132,7 +136,7 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
     () => ({ session, bridge, windows, character, onCharacter, news: { unseen, since, markSeen }, hints: { current, dismiss, skipAll } }),
     [session, bridge, windows, character, onCharacter, unseen, since, markSeen, current, dismiss, skipAll],
   );
-  const room = useMemo<RoomContextValue>(() => ({ retro, roster, facilitating, present, standing, voted }), [retro, roster, facilitating, present, standing, voted]);
+  const room = useMemo<RoomContextValue>(() => ({ retro, roster, facilitating, focus, present, standing, voted }), [retro, roster, facilitating, focus, present, standing, voted]);
 
   return (
     <OfficeContext.Provider value={office}>
@@ -158,7 +162,7 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
           {ready && <EmoteBar bridge={bridge} onEmote={emote} />}
           <BoardButton bridge={bridge} />
           <AnimatePresence>{officeHint && <HintCard key={officeHint} id={officeHint} placement="office" onSkip={dismiss} onSkipAll={skipAll} />}</AnimatePresence>
-          <TopNotices online={online} ended={ended} boardOpen={open === 'board'} version={version} />
+          <TopNotices online={online} ended={ended} boardOpen={open === 'board'} focus={focus} version={version} />
           <ObjectWindows />
         </Stage>
       </RoomContext.Provider>

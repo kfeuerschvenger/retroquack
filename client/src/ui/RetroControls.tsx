@@ -35,12 +35,15 @@ interface Props extends RetroActions {
   openFailed?: boolean;
   /** How many actions the closing review has not decided about. The retro closes when it is none. */
   unreviewed?: number;
+  /** Whether focus mode is on. */
+  focus: boolean;
+  onSetFocus: (focus: boolean) => void;
 }
 
 type Dialogue = 'edit' | 'timer' | 'close' | 'discard' | 'vote' | null;
 
-/** The controls of the facilitator: open the next retro, edit it while it waits, move between phases, run the timer and close. */
-export function RetroControls({ retro, voteNotes = [], onBusy, openFailed = false, unreviewed = 0, onCreate, onEdit, onDiscard, onMove, onClose, onStartTimer, onAddTime, onStopTimer, onStartVote }: Readonly<Props>) {
+/** The controls of the facilitator: open the next retro, edit it while it waits, move between phases, run the timer and close, and focus mode. */
+export function RetroControls({ retro, voteNotes = [], onBusy, openFailed = false, unreviewed = 0, focus, onSetFocus, onCreate, onEdit, onDiscard, onMove, onClose, onStartTimer, onAddTime, onStopTimer, onStartVote }: Readonly<Props>) {
   const [dialog, setDialog] = useState<Dialogue>(null);
   const { run, pending, message } = useRequest(es.retro.problems);
   const titleEditorRef = useRef<Editor | null>(null);
@@ -51,6 +54,7 @@ export function RetroControls({ retro, voteNotes = [], onBusy, openFailed = fals
 
   const next = phase && neighbourPhase(phase, 'next');
   const closeDialog = useCallback(() => setDialog(null), []);
+  const toggleFocus = useCallback(() => onSetFocus(!focus), [onSetFocus, focus]);
   const create = useCallback(() => void run(onCreate), [run, onCreate]);
   const discard = useCallback(() => {
     setDialog(null);
@@ -81,6 +85,9 @@ export function RetroControls({ retro, voteNotes = [], onBusy, openFailed = fals
       <p role="alert" className="problem empty:hidden">
         {dialog === null && message}
       </p>
+      <button type="button" className="small-button self-start" aria-pressed={focus} onClick={toggleFocus}>
+        {es.focus.toggle}
+      </button>
 
       <ControlsDialog open={dialog === 'edit'} onClose={closeDialog} className="small-card create-card" describedBy="edit-retro-description" onOpenAutoFocus={focusTitle}>
         <EditForm retro={retro} titleEditorRef={titleEditorRef} onEdit={onEdit} onDone={closeDialog} />

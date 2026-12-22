@@ -1236,6 +1236,11 @@ body {
     border: 1px solid var(--ink);
   }
 
+  /* Pressed reads as sunk, with a heavier edge, so it does not rest on colour alone and hovering keeps it. */
+  .retro-controls [aria-pressed='true'] {
+    box-shadow: inset 0 0 0 2px var(--ink), inset 0 4px 0 #9aa6bb;
+  }
+
   .retro-controls [aria-disabled='true'] {
     @apply cursor-wait opacity-60;
   }
@@ -1311,6 +1316,13 @@ body {
   .spotlight-notice .small-button {
     background: var(--paper);
     border: 2px solid var(--ink);
+  }
+
+  .focus-banner {
+    @apply px-4 py-2 text-center font-semibold;
+    background: var(--ink);
+    border: 2px solid var(--ink);
+    color: var(--paper);
   }
 
   .connection {
