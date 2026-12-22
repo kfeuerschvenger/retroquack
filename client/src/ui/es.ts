@@ -65,6 +65,7 @@ export const es = {
   },
   newVersion: { message: 'Hay una versión nueva de RetroQuack.', reload: 'Recargar', dismiss: 'Ahora no' },
   connection: { reconnecting: 'Se cortó la conexión. Reconectando...' },
+  focus: { banner: 'Modo foco', toggle: 'Modo foco', over: 'Modo foco desactivado' },
   wardrobe: {
     title: 'Ropero',
     description: 'Editor de tu personaje. Los cambios se ven en la oficina cuando los guardas.',

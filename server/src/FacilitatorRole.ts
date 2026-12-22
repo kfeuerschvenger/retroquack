@@ -11,6 +11,8 @@ export interface RoleLink {
   peers(): Iterable<Peer>;
   /** Where a connection came from, which counts its failed facilitator keys, or nothing for a connection that is not in the room. */
   addressOf(session: string): string | undefined;
+  /** Runs when the role falls vacant. */
+  vacated(): void;
 }
 
 /**
@@ -126,12 +128,15 @@ export class FacilitatorRole {
   }
 
   /**
-   * Changes who holds the role. An expanded region is a view that only the facilitator can undo, so it ends with the role of whoever expanded it. A vote belongs to the room and not to the person who started it, so a handover leaves it running for the next facilitator, and a role that falls vacant ends it, because nobody would be left to end it.
+   * Changes who holds the role. An expanded region is a view that only the facilitator can undo, so it ends with the role of whoever expanded it. A vote belongs to the room and not to the person who started it, so a handover leaves it running for the next facilitator, and a role that falls vacant ends it, because nobody would be left to end it. Focus mode follows the same rule as a vote.
    */
   private set(id: string): void {
     this.state.facilitator = id;
     this.director.collapse();
-    if (id === '') {this.votes.end();}
+    if (id === '') {
+      this.votes.end();
+      this.link.vacated();
+    }
   }
 
   private answer(client: Peer, action: FacilitatorAction, code?: number, retroFailed = false): void {

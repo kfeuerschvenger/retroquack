@@ -739,6 +739,8 @@ describe('RetroControls', () => {
   const ok = { action: 'move', ok: true } as const;
   const handlers = () => ({
     onBusy: vi.fn(),
+    focus: false,
+    onSetFocus: vi.fn(),
     onCreate: vi.fn(async () => ({ action: 'create', ok: true }) as const),
     onEdit: vi.fn(async () => ({ action: 'edit', ok: true }) as const),
     onDiscard: vi.fn(async () => ({ action: 'discard', ok: true }) as const),

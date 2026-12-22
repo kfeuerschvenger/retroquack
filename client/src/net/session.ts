@@ -164,6 +164,11 @@ export class OfficeSession {
     this.send('pokeDuck', {});
   }
 
+  /** The facilitator turns focus mode on or off. The shared state is the answer. */
+  setFocus(focus: boolean): void {
+    this.send('setFocus', { focus });
+  }
+
   /** The session id of whoever holds the role of facilitator, or an empty text while it is vacant. */
   get facilitator(): string {
     return this.state.facilitator ?? '';

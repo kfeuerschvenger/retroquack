@@ -59,6 +59,8 @@ export const clientMessages = {
   handOverFacilitator: z.strictObject({ to: z.string().min(1).max(64) }),
   /** The facilitator leaves the role vacant. */
   dropFacilitator: z.strictObject({}),
+  /** The facilitator turns focus mode on or off, which stops all the office chaos. */
+  setFocus: z.strictObject({ focus: z.boolean() }),
   /** The facilitator opens the next retro, which waits. What is left out is the default title and the sprint that follows the last one. Taking the role does the same when no retro is open. */
   createRetro: z.strictObject({ title: titleDocumentSchema.optional(), subtitle: subtitleDocumentSchema.optional(), sprint: sprintSchema.optional() }),
   /** The facilitator changes the title, the subtitle and the sprint of a retro that is waiting. A `null` subtitle takes it away. */

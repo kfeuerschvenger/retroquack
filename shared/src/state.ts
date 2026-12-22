@@ -47,7 +47,13 @@ export const RetroState = schema(
 export type RetroState = SchemaType<typeof RetroState>;
 
 /**
+ * The office chaos that lasts, so that somebody who enters sees it at once. `focus` is focus mode, which stops all of it. `event` is the name of the running event, or an empty text without one, and `eventEndsAt` and `restEndsAt` are when it ends and when the next may start, in milliseconds since the epoch of the server, or 0.
+ */
+export const ChaosState = schema({ focus: t.boolean(), event: t.string(), eventEndsAt: t.float64(), restEndsAt: t.float64() }, 'ChaosState');
+export type ChaosState = SchemaType<typeof ChaosState>;
+
+/**
  * Everything that all the browsers share. `facilitator` is the session id of the person who holds the role, or an empty text while it is vacant. It names a connection, never an identity, and it is cleared when that connection ends.
  */
-export const OfficeRoomState = schema({ people: t.map(Person), duck: t.ref(DuckState), facilitator: t.string(), retro: t.ref(RetroState) }, 'OfficeRoomState');
+export const OfficeRoomState = schema({ people: t.map(Person), duck: t.ref(DuckState), facilitator: t.string(), retro: t.ref(RetroState), chaos: t.ref(ChaosState) }, 'OfficeRoomState');
 export type OfficeRoomState = SchemaType<typeof OfficeRoomState>;

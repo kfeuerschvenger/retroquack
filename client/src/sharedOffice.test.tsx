@@ -116,3 +116,23 @@ describe('the office with its interface', () => {
     expect(screen.getByRole('dialog', { name: 'Retro 4' })).toBeTruthy();
   });
 });
+
+describe('focus mode in the office', () => {
+  it('shows the banner from the state of the room, and sends the toggle of the facilitator', async () => {
+    const user = await mount();
+    expect(document.querySelector('.focus-banner')).toBeNull();
+    act(() => {
+      room.state.facilitator = 'me';
+      room.changeState();
+    });
+    await user.click(screen.getByRole('button', { name: es.focus.toggle, pressed: false }));
+    expect(room.sentOf('setFocus')).toEqual([{ focus: true }]);
+    act(() => {
+      room.state.chaos.focus = true;
+      room.changeState();
+    });
+    expect(document.querySelector('.focus-banner')?.textContent).toBe(es.focus.banner);
+    await user.click(screen.getByRole('button', { name: es.focus.toggle, pressed: true }));
+    expect(room.sentOf('setFocus')).toEqual([{ focus: true }, { focus: false }]);
+  });
+});

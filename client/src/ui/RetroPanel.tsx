@@ -35,8 +35,10 @@ export function RetroPanel({ openFailed }: Readonly<Props>) {
 /** The controls of the facilitator. They read the notes themselves, so only the facilitator pays for a change in them. */
 function FacilitatorTools({ retro, openFailed }: Readonly<{ retro: RetroView; openFailed: boolean }>) {
   const { session } = useOffice();
+  const { focus } = useRoom();
   const [busy, setBusy] = useState(false);
   useInputLock(busy);
+  const setFocus = useCallback((on: boolean) => session.setFocus(on), [session]);
   const actions = useMemo<RetroActions>(
     () => ({
       onStartVote: (request) => session.startVote(request),
@@ -57,7 +59,7 @@ function FacilitatorTools({ retro, openFailed }: Readonly<{ retro: RetroView; op
   /** The closing review decides about every action before the retro closes. */
   const unreviewed = useNotes(session.notes, (state) => (closing ? state.notes.filter((note) => note.region === 'actions' && note.review === null).length : 0));
   return (
-    <RetroControls retro={retro} voteNotes={voteNotes} onBusy={setBusy} openFailed={openFailed} unreviewed={unreviewed} {...actions} />
+    <RetroControls retro={retro} voteNotes={voteNotes} onBusy={setBusy} openFailed={openFailed} unreviewed={unreviewed} focus={focus} onSetFocus={setFocus} {...actions} />
   );
 }
 
