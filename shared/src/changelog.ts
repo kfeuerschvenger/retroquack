@@ -58,6 +58,16 @@ const released = { dec17: '2026-12-17', dec18: '2026-12-18', dec21: '2026-12-21'
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.15.0',
+    date: '2026-12-23',
+    items: [
+      'El facilitador puede activar el modo foco tocando el gong, que suena para todos.',
+      'Hay un botón rojo que no hay que presionar: dispara una fiesta disco, un apagón con cascos mineros o gravedad baja.',
+      'El panel del facilitador agrupa la fase y el temporizador, y el tiempo agregado aparece flotando sobre el reloj.',
+      'Podés elegir cuánto se anima la oficina desde el botón "Animaciones".',
+    ],
+  },
+  {
     version: '0.14.1',
     date: '2026-12-22',
     items: [
