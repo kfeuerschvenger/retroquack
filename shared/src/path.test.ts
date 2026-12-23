@@ -78,7 +78,7 @@ describe('the office layout', () => {
     expect([...OBSTACLES].sort((a, b) => a.x - b.x || a.y - b.y)).toEqual(
       [
         { x: 14, y: 116, width: 32, height: 18 }, { x: 78, y: 110, width: 112, height: 44 }, { x: 118, y: 168, width: 24, height: 20 }, { x: 202, y: 104, width: 44, height: 24 },
-        { x: 260, y: 100, width: 64, height: 26 }, { x: 502, y: 112, width: 36, height: 16 }, { x: 558, y: 100, width: 44, height: 28 }, { x: 676, y: 100, width: 28, height: 26 }, { x: 752, y: 100, width: 96, height: 38 },
+        { x: 260, y: 100, width: 64, height: 26 }, { x: 267, y: 371, width: 30, height: 16 }, { x: 502, y: 112, width: 36, height: 16 }, { x: 558, y: 100, width: 44, height: 28 }, { x: 676, y: 100, width: 28, height: 26 }, { x: 752, y: 100, width: 96, height: 38 },
         { x: 910, y: 116, width: 32, height: 18 }, { x: 394, y: 338, width: 112, height: 34 }, { x: 414, y: 406, width: 72, height: 18 }, { x: 94, y: 322, width: 112, height: 28 },
         { x: 94, y: 492, width: 112, height: 28 }, { x: 676, y: 344, width: 168, height: 36 }, { x: 890, y: 284, width: 20, height: 16 }, { x: 14, y: 606, width: 32, height: 16 },
         { x: 910, y: 606, width: 32, height: 16 }, { x: 232, y: 502, width: 30, height: 14 },

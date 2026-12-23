@@ -33,6 +33,7 @@ export const es = {
     news: { name: 'Novedades', action: 'Ver qué hay de nuevo' },
     feedback: { name: 'Buzón de sugerencias', action: 'Dejar una opinión' },
     gong: { name: 'Gong', action: 'Activar o quitar el modo foco', restricted: 'Solo quien facilita puede tocarlo' },
+    redButton: { name: 'Botón rojo', action: 'Pulsarlo para desatar el caos' },
     key: 'Enter',
     pointer: 'Clic',
   },
@@ -69,6 +70,12 @@ export const es = {
   newVersion: { message: 'Hay una versión nueva de RetroQuack.', reload: 'Recargar', dismiss: 'Ahora no' },
   connection: { reconnecting: 'Se cortó la conexión. Reconectando...' },
   focus: { banner: 'Modo foco', toggle: 'Modo foco', on: 'Activado', off: 'Desactivado', over: 'Modo foco desactivado' },
+  chaos: {
+    names: { disco: 'Modo disco', blackout: 'Apagón', lowGravity: 'Gravedad baja' },
+    started: (name: string) => `Empieza: ${name}`,
+    over: (name: string) => `Terminó: ${name}`,
+    refused: { focus: 'No disponible en modo foco', writing: 'No disponible durante la escritura privada', running: 'Hay un evento en marcha', resting: (clock: string) => `Descansa: vuelve en ${clock}` },
+  },
   wardrobe: {
     title: 'Ropero',
     description: 'Editor de tu personaje. Los cambios se ven en la oficina cuando los guardas.',

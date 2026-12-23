@@ -1,6 +1,6 @@
 import { PLAYER_START, WALL_HEIGHT, WORLD } from '@retroquack/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { applyMotion, cameraZoom, standingOffset } from './camera.ts';
+import { applyMotion, cameraZoom, screenTop, standingOffset } from './camera.ts';
 import { animationArea, frameArea, frameIndex, recolour, SHEET } from './paint.ts';
 import { Track } from './Track.ts';
 
@@ -105,5 +105,15 @@ describe('a change of the setting of the animations', () => {
 
   it('can arrive before the office is built', () => {
     expect(() => applyMotion(true, [])).not.toThrow();
+  });
+});
+
+describe('what hangs from the top of the screen', () => {
+  it.each([[1280, 720, 2], [1920, 1080, 2], [3840, 2160, 4], [960, 640, 1]])('stays at the top middle of a %d by %d screen at zoom %d', (width, height, zoom) => {
+    const at = { x: 0, y: 0 };
+    screenTop({ width, height, zoom }, at);
+    // The camera draws what does not scroll zoomed around the middle of the view.
+    const drawn = (value: number, size: number) => size / 2 + (value - size / 2) * zoom;
+    expect([drawn(at.x, width), drawn(at.y, height)]).toEqual([width / 2, 0]);
   });
 });

@@ -13,6 +13,23 @@ describe('the object that is offered', () => {
     expect(offered(570, 146)).toBe('cabinet');
   });
 
+  it('is the board wherever it is within reach left of its middle', () => {
+    const { spot } = PLACES.board;
+    for (let x = spot.x - REACH; x <= spot.x; x += 1) {
+      for (let y = 106; y <= spot.y + REACH; y += 2) {
+        if (Math.hypot(x - spot.x, y - spot.y) < REACH) {expect(offered(x, y), `at ${x},${y}`).toBe('board');}
+      }
+    }
+  });
+
+  it('is the red button at its place, where no other object is ever in reach with it', () => {
+    const { spot } = PLACES.redButton;
+    expect(offered(spot.x, spot.y)).toBe('redButton');
+    for (const other of objects.filter(({ id }) => id !== 'redButton')) {
+      expect(Math.hypot(other.spot.x - spot.x, other.spot.y - spot.y), other.id).toBeGreaterThanOrEqual(REACH * 2);
+    }
+  });
+
   it('is none out of reach', () => {
     expect(offered(PLACES.gong.spot.x, PLACES.gong.spot.y + REACH)).toBeUndefined();
   });
