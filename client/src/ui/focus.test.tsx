@@ -63,9 +63,11 @@ describe('focus mode in the client', () => {
     const props = { retro, onBusy: vi.fn(), onSetFocus, onCreate: vi.fn(), onEdit: vi.fn(), onDiscard: vi.fn(), onMove: vi.fn(), onClose: vi.fn(), onStartTimer: vi.fn(), onAddTime: vi.fn(), onStopTimer: vi.fn(), onStartVote: vi.fn() };
     const { rerender } = render(<RetroControls {...props} focus={false} />);
     const toggle = screen.getByRole('button', { name: es.focus.toggle, pressed: false });
+    expect(toggle.textContent).toContain(es.focus.off);
     await userEvent.click(toggle);
     expect(onSetFocus).toHaveBeenLastCalledWith(true);
     rerender(<RetroControls {...props} focus />);
+    expect(toggle.textContent).toContain(es.focus.on);
     await userEvent.click(screen.getByRole('button', { name: es.focus.toggle, pressed: true }));
     expect(onSetFocus).toHaveBeenLastCalledWith(false);
   });

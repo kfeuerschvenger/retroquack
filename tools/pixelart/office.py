@@ -634,6 +634,33 @@ EMOTES = {
 }
 
 
+def gong(swing: int) -> Image.Image:
+    """The gong, 36x52: a brass disc that hangs in a wooden frame, with its mallet.
+
+    A swing of 1 or -1 is a picture of a strike, with the disc pushed to one side and ripples around it.
+    """
+    c = Canvas(36, 52)
+    c.rect(2, 48, 9, 3, WOOD[0])
+    c.rect(25, 48, 9, 3, WOOD[0])
+    for x in (4, 29):
+        c.panel(x, 4, 4, 45, [WOOD[0], WOOD[1], WOOD[3]])
+    c.panel(1, 2, 34, 5, [WOOD[0], WOOD[2], WOOD[4]])
+    centre = 17.5 + swing * 2
+    for x in (int(centre) - 5, int(centre) + 5):
+        c.rect(x, 7, 1, 9, METAL[1])
+    c.ball(centre, 25, 10, 10, [YELLOW[0], YELLOW[1], YELLOW[2], YELLOW[3]])
+    c.ball(centre, 25, 4, 4, [YELLOW[1], YELLOW[2], YELLOW[3], YELLOW[4]])
+    if swing:
+        for x, y in ((10, 17), (9, 19), (9, 31), (10, 33), (25, 17), (26, 19), (26, 31), (25, 33)):
+            c.px(x, y, WHITE)
+    # The mallet leans on the right post, and touches the disc while it is struck.
+    head_x, head_y = (25, 27) if swing else (26, 37)
+    c.rect(head_x + 2, head_y + 3, 2, 8, WOOD[3])
+    c.ball(head_x + 2, head_y + 2, 3, 3, [RED[0], RED[1], RED[2]])
+    c.outline()
+    return c.image()
+
+
 def emote(name: str) -> Image.Image:
     """A speech bubble with a small icon, 20x21."""
     c = Canvas(20, 21)
@@ -691,5 +718,8 @@ SPRITES = {
     "news-open": lambda: news_board(True),
     "feedback-closed": lambda: feedback_box(False),
     "feedback-open": lambda: feedback_box(True),
+    "gong-closed": lambda: gong(0),
+    "gong-strike-1": lambda: gong(1),
+    "gong-strike-2": lambda: gong(-1),
     **{f"emote-{name}": lambda name=name: emote(name) for name in EMOTES},
 }

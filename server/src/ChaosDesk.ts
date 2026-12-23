@@ -36,11 +36,12 @@ export class ChaosDesk {
     this.quietHooks.push(quiet);
   }
 
-  /** A request to turn focus mode on or off, which the room-wide gap may refuse. Asking for what is already so changes nothing. */
-  setFocus(focus: boolean): void {
-    if (this.state.chaos.focus === focus || this.now() < this.openAt) {return;}
+  /** A request to turn focus mode on or off, which the room-wide gap may refuse. Asking for what is already so changes nothing. It answers whether focus mode changed. */
+  setFocus(focus: boolean): boolean {
+    if (this.state.chaos.focus === focus || this.now() < this.openAt) {return false;}
     this.openAt = this.now() + ROOM_FOCUS_GAP_MS;
     this.apply(focus);
+    return true;
   }
 
   /** Ends focus mode at once, whatever the gap, for when nobody is left who could end it. */

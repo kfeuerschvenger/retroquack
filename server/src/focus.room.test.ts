@@ -118,6 +118,43 @@ describe('focus mode', () => {
     expect(quiet).toHaveBeenCalledTimes(1);
   });
 
+  /** How many strikes of the gong this connection has heard. */
+  function strikes(room: Office): { count: number } {
+    const heard = { count: 0 };
+    room.onMessage('gong', () => (heard.count += 1));
+    return heard;
+  }
+
+  it('strikes the gong for everybody when it begins, not when it ends and not for who joins late', async () => {
+    const ana = await facilitator();
+    const luis = await enter('Luis');
+    const [mine, theirs] = [strikes(ana), strikes(luis)];
+    ana.send('setFocus', { focus: true });
+    await vi.waitFor(() => expect([mine.count, theirs.count]).toEqual([1, 1]));
+    const late = await enter('Eva');
+    const missed = strikes(late);
+    time += PAST_THROTTLE_MS;
+    ana.send('setFocus', { focus: false });
+    await vi.waitFor(() => expect(focus(late)).toBe(false));
+    await answeredClock(late);
+    await answeredClock(luis);
+    expect([theirs.count, missed.count]).toEqual([1, 0]);
+  });
+
+  it('keeps the gong silent for anybody else and for a refused strike', async () => {
+    const ana = await facilitator();
+    const luis = await enter('Luis');
+    const heard = strikes(luis);
+    luis.send('setFocus', { focus: true });
+    await settled(luis);
+    expect(heard.count).toBe(0);
+    ana.send('setFocus', { focus: true });
+    ana.send('setFocus', { focus: true });
+    await answeredClock(ana);
+    await settled(luis);
+    expect(heard.count).toBe(1);
+  });
+
   it('refuses a burst', async () => {
     const ana = await facilitator();
     ana.send('setFocus', { focus: true });

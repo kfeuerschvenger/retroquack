@@ -1,6 +1,7 @@
 import type { PlaceId } from '@retroquack/shared';
 import type { OfficeBridge } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
+import { readFocus } from '../net/useFocus.ts';
 import { es } from '../ui/es.ts';
 
 /** What an object that does something other than open a window can reach. */
@@ -18,15 +19,22 @@ export type Attention = 'untilUsed' | 'newsUnseen' | 'never';
 /** Everything the office knows about an object that people use, apart from where it stands, which `PLACES` of the shared layout says because the server needs it too. */
 export interface ObjectDeclaration {
   /** The names of its pictures. An object that opens a window shows `open` while the window is out. */
-  sprites: { closed: string; open?: string };
-  /** What the label over it says. The words are in `es.objects`. */
-  label: { name: string; action: string };
+  sprites: { closed: string; open?: string; strike?: readonly string[] };
+  /** What the label over it says. The words are in `es.objects`. `restricted` is what it says to a person who may not use it. */
+  label: { name: string; action: string; restricted?: string };
+  /** Only the facilitator may use it. For everybody else it neither glows nor asks for attention. */
+  facilitatorOnly?: boolean;
   use: ObjectUse;
   attention: Attention;
   /** How far in front of the things at its height it is drawn, for an object that lies on a piece of furniture. Those have no shadow of their own. */
   lift?: number;
   /** Which side of the object the arrow of a pending object sits on. An object at the top of the wall has no room above it. */
   arrow?: 'above' | 'below';
+}
+
+/** Striking the gong turns focus mode on, or off when it is on. The server says who hears it. */
+function strikeGong({ session }: ObjectContext): void {
+  if (session.facilitator === session.id) {session.setFocus(!readFocus(session.state));}
 }
 
 /**
@@ -38,6 +46,13 @@ export const OFFICE_OBJECTS = {
   wardrobe: { sprites: { closed: 'wardrobe-closed', open: 'wardrobe-open' }, label: es.objects.wardrobe, use: { kind: 'window' }, attention: 'untilUsed' },
   news: { sprites: { closed: 'news-closed', open: 'news-open' }, label: es.objects.news, use: { kind: 'window' }, attention: 'newsUnseen', lift: 50 },
   feedback: { sprites: { closed: 'feedback-closed', open: 'feedback-open' }, label: es.objects.feedback, use: { kind: 'window' }, attention: 'untilUsed' },
+  gong: {
+    sprites: { closed: 'gong-closed', strike: ['gong-strike-1', 'gong-strike-2'] },
+    label: es.objects.gong,
+    use: { kind: 'action', run: strikeGong },
+    attention: 'untilUsed',
+    facilitatorOnly: true,
+  },
 } as const satisfies Record<PlaceId, ObjectDeclaration>;
 
 export type ObjectId = PlaceId;
@@ -60,9 +75,12 @@ export const declarationOf = (id: ObjectId): ObjectDeclaration => OFFICE_OBJECTS
 
 /** Every picture that the objects need, so that the scene loads what the declarations name and nothing is listed twice. */
 export const OBJECT_SPRITES: readonly string[] = OBJECT_IDS.flatMap((id) => {
-  const { closed, open } = declarationOf(id).sprites;
-  return open ? [closed, open] : [closed];
+  const { closed, open, strike = [] } = declarationOf(id).sprites;
+  return [closed, ...(open ? [open] : []), ...strike];
 });
+
+/** Whether a person may use an object, which depends on whether they facilitate. */
+export const usableBy = (id: ObjectId, facilitating: boolean): boolean => facilitating || !declarationOf(id).facilitatorOnly;
 
 /** The declarations that the functions below read, which a test may replace with its own. */
 type Declarations = Readonly<Record<string, Pick<ObjectDeclaration, 'use'>>>;

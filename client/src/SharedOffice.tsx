@@ -9,7 +9,8 @@ import { useFocus } from './net/useFocus.ts';
 import { useRetro } from './net/useRetro.ts';
 import { useRoster } from './net/useRoster.ts';
 import { useVoted, useZoneStanding } from './net/useVote.ts';
-import { OBJECT_IDS } from './objects/registry.ts';
+import { OBJECT_IDS, usableBy } from './objects/registry.ts';
+import { gongSound } from './sound/gongSound.ts';
 import { BoardButton } from './ui/BoardButton.tsx';
 import { EmoteBar } from './ui/EmoteBar.tsx';
 import { es } from './ui/es.ts';
@@ -21,6 +22,7 @@ import { OfficeBoundary } from './ui/OfficeBoundary.tsx';
 import { OfficeContext, RoomContext, type OfficeContextValue, type RoomContextValue } from './ui/OfficeContext.tsx';
 import { ObjectWindows } from './ui/ObjectWindows.tsx';
 import { FacilitatorPanel, RetroPanel } from './ui/RetroPanel.tsx';
+import { SoundToggle } from './ui/SoundToggle.tsx';
 import { SpotlightSlot } from './ui/SpotlightSlot.tsx';
 import { useHints, type Hints } from './ui/useHints.ts';
 import { useNews } from './ui/useNews.ts';
@@ -127,6 +129,8 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
     if (ended) {onLost();}
   }, [ended, onLost]);
 
+  useEffect(() => session.on('gong', () => gongSound.strike()), [session]);
+
   const emote = useCallback((name: Emote) => session.emote(name), [session]);
 
   const { since, markSeen } = news;
@@ -148,8 +152,9 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
             </Suspense>
           </OfficeBoundary>
           {OBJECT_IDS.map((id) => (
-            <ObjectLabel key={id} bridge={bridge} id={id} />
+            <ObjectLabel key={id} bridge={bridge} id={id} locked={!usableBy(id, facilitating)} />
           ))}
+          <SoundToggle sound={gongSound} />
           <ZoneLabels bridge={bridge} vote={vote} standing={standing} />
           <VoteAnnouncement vote={vote} />
           {open !== 'board' && <VoteSlot placement="office" />}

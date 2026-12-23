@@ -85,8 +85,13 @@ export function RetroControls({ retro, voteNotes = [], onBusy, openFailed = fals
       <p role="alert" className="problem empty:hidden">
         {dialog === null && message}
       </p>
-      <button type="button" className="small-button self-start" aria-pressed={focus} onClick={toggleFocus}>
-        {es.focus.toggle}
+      {/* The name stays the same and aria-pressed carries the state, so the word for it is only for the eyes. */}
+      <button type="button" className="small-button focus-toggle" aria-pressed={focus} onClick={toggleFocus}>
+        <span>{es.focus.toggle}</span>
+        <span className="focus-state" aria-hidden>
+          <span className="focus-lamp" />
+          {focus ? es.focus.on : es.focus.off}
+        </span>
       </button>
 
       <ControlsDialog open={dialog === 'edit'} onClose={closeDialog} className="small-card create-card" describedBy="edit-retro-description" onOpenAutoFocus={focusTitle}>

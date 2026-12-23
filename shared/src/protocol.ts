@@ -114,6 +114,8 @@ export interface ServerMessages {
   correct: { x: number; y: number };
   emote: { id: string; emote: Emote };
   duck: DuckEvent;
+  /** The facilitator struck the gong and focus mode turned on. It happens once, so it is not replayed to whoever joins later. */
+  gong: Record<string, never>;
   facilitatorAnswer: FacilitatorAnswer;
   retroAnswer: RetroAnswer;
   /** The time of the server, in milliseconds since the epoch. */

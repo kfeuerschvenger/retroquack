@@ -3,9 +3,11 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App.tsx';
-import { OBJECT_IDS, type ObjectId, type OfficeBridge, type ScreenRect } from './bridge/officeBridge.ts';
+import { OBJECT_IDS, type OfficeBridge, type ScreenRect, type WindowId } from './bridge/officeBridge.ts';
+import { WINDOW_IDS } from './objects/registry.ts';
 import { FakeRoom } from './net/fakeRoom.ts';
 import { OfficeSession } from './net/session.ts';
+import { gongSound } from './sound/gongSound.ts';
 import { es } from './ui/es.ts';
 
 const mocks = vi.hoisted(() => ({ enter: vi.fn(), bridge: null as unknown as OfficeBridge }));
@@ -56,16 +58,25 @@ async function mount() {
   return user;
 }
 
-const TITLES: Record<ObjectId, string> = { board: es.board.title, cabinet: es.folder.archive, wardrobe: es.wardrobe.title, news: es.news.title, feedback: es.feedback.title };
+const TITLES: Record<WindowId, string> = { board: es.board.title, cabinet: es.folder.archive, wardrobe: es.wardrobe.title, news: es.news.title, feedback: es.feedback.title };
 
 describe('the office with its interface', () => {
-  it.each(OBJECT_IDS)('opens the window of the %s when the office asks, and closes it with Escape', async (id) => {
+  it.each(WINDOW_IDS)('opens the window of the %s when the office asks, and closes it with Escape', async (id) => {
     const user = await mount();
     expect(screen.queryByRole('dialog')).toBeNull();
     act(() => mocks.bridge.emit('open', id));
     expect(await screen.findByRole('dialog', { name: TITLES[id] })).toBeTruthy();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('sounds the gong when the server says that it was struck', async () => {
+    const strike = vi.spyOn(gongSound, 'strike');
+    await mount();
+    expect(strike).not.toHaveBeenCalled();
+    act(() => room.emit('gong', {}));
+    expect(strike).toHaveBeenCalledOnce();
+    strike.mockRestore();
   });
 
   it('locks the office input while a window is open and frees it after', async () => {
