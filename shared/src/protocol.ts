@@ -61,6 +61,8 @@ export const clientMessages = {
   dropFacilitator: z.strictObject({}),
   /** The facilitator turns focus mode on or off, which stops all the office chaos. */
   setFocus: z.strictObject({ focus: z.boolean() }),
+  /** Anyone presses the red button, which starts an event when the server allows it. */
+  pressRedButton: z.strictObject({}),
   /** The facilitator opens the next retro, which waits. What is left out is the default title and the sprint that follows the last one. Taking the role does the same when no retro is open. */
   createRetro: z.strictObject({ title: titleDocumentSchema.optional(), subtitle: subtitleDocumentSchema.optional(), sprint: sprintSchema.optional() }),
   /** The facilitator changes the title, the subtitle and the sprint of a retro that is waiting. A `null` subtitle takes it away. */

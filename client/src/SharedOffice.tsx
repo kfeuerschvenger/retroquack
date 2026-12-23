@@ -3,6 +3,7 @@ import { AnimatePresence } from 'motion/react';
 import { lazy, Suspense, type ComponentProps, type MouseEvent, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { OfficeBridge } from './bridge/officeBridge.ts';
 import { useAppVersion } from './net/appVersion.ts';
+import { useChaosEvent } from './net/useChaos.ts';
 import type { OfficeSession } from './net/session.ts';
 import { loadOffice } from './officeLoader.ts';
 import { useFocus } from './net/useFocus.ts';
@@ -14,6 +15,7 @@ import { gongSound } from './sound/gongSound.ts';
 import { BoardButton } from './ui/BoardButton.tsx';
 import { EmoteBar } from './ui/EmoteBar.tsx';
 import { es } from './ui/es.ts';
+import { EventNotice } from './ui/EventNotice.tsx';
 import { FocusBanner } from './ui/FocusBanner.tsx';
 import { HintCard } from './ui/HintCard.tsx';
 import { MotionToggle } from './ui/MotionToggle.tsx';
@@ -22,6 +24,7 @@ import { ObjectLabel } from './ui/ObjectLabel.tsx';
 import { OfficeBoundary } from './ui/OfficeBoundary.tsx';
 import { OfficeContext, RoomContext, type OfficeContextValue, type RoomContextValue } from './ui/OfficeContext.tsx';
 import { ObjectWindows } from './ui/ObjectWindows.tsx';
+import { RedButtonLabel } from './ui/RedButtonLabel.tsx';
 import { FacilitatorPanel, RetroPanel } from './ui/RetroPanel.tsx';
 import { SoundToggle } from './ui/SoundToggle.tsx';
 import { SpotlightSlot } from './ui/SpotlightSlot.tsx';
@@ -105,6 +108,7 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
   const roster = useRoster(session);
   const retro = useRetro(session);
   const focus = useFocus(session);
+  const chaosEvent = useChaosEvent(session);
   const facilitating = roster.facilitator === session.id;
   const version = useAppVersion(online);
   const news = useNews();
@@ -152,9 +156,10 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
               <Office bridge={bridge} session={session} label={es.office.label} />
             </Suspense>
           </OfficeBoundary>
-          {OBJECT_IDS.map((id) => (
-            <ObjectLabel key={id} bridge={bridge} id={id} locked={!usableBy(id, facilitating)} />
-          ))}
+          {OBJECT_IDS.map((id) =>
+            id === 'redButton' ? <RedButtonLabel key={id} bridge={bridge} /> : <ObjectLabel key={id} bridge={bridge} id={id} locked={!usableBy(id, facilitating)} />,
+          )}
+          <EventNotice event={chaosEvent} />
           <div className="office-prefs">
             <SoundToggle sound={gongSound} />
             <MotionToggle />

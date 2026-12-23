@@ -1,5 +1,6 @@
 export * from './archive.ts';
 export * from './catalogue.ts';
+export * from './chaos.ts';
 export * from './changelog.ts';
 export * from './directions.ts';
 export * from './feedback.ts';

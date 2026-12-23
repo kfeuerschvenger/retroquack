@@ -27,6 +27,8 @@ const MIN_WALK_SCALE = 0.6;
 const MAX_WALK_SCALE = 3;
 /** How high the duck rises in a hop, in pixels. */
 const HOP_HEIGHT = 12;
+/** How high the middle of the duck is over its feet. */
+const MIDDLE_HEIGHT = 12;
 /** Where the line of a quack sits over the duck, and the depth that keeps it over everything else. */
 const QUACK_LIFT = 30;
 const QUACK_DEPTH = 950;
@@ -48,6 +50,7 @@ export class Duck {
   /** Seconds left of a quack or a spin, which the idle animation must not interrupt. */
   private busy = 0;
   private hovered = false;
+  private readonly centre: Point = { x: 0, y: 0 };
 
   constructor(scene: Phaser.Scene, at: Point, onPoke: () => void) {
     this.scene = scene;
@@ -84,7 +87,15 @@ export class Duck {
     else {this.spin();}
   }
 
-  update(time: number, seconds: number): void {
+  /** The point of the body that a light is centred on. */
+  get middle(): Point {
+    this.centre.x = this.sprite.x;
+    this.centre.y = this.sprite.y - MIDDLE_HEIGHT;
+    return this.centre;
+  }
+
+  /** `float` is how far over the floor it is drawn, while the shadow stays on it. */
+  update(time: number, seconds: number, float = 0): void {
     const { sprite } = this;
     const next = this.track.at(time);
     const dx = next.x - this.position.x;
@@ -101,7 +112,7 @@ export class Duck {
     this.hop = Math.max(0, this.hop - seconds);
     const { x, y } = this.position;
     const height = Math.round(Math.abs(Math.sin((this.hop / HOP_SECONDS) * Math.PI * 2)) * HOP_HEIGHT);
-    sprite.setPosition(x, y - height).setDepth(y);
+    sprite.setPosition(x, y - height - float).setDepth(y);
     this.shadow.setPosition(x, y - 1);
     this.glow
       .setFrame(sprite.frame.name)

@@ -3,6 +3,7 @@ import type { OfficeBridge } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { readFocus } from '../net/useFocus.ts';
 import { es } from '../ui/es.ts';
+import { buttonState, redButtonRefusal } from './redButton.ts';
 
 /** What an object that does something other than open a window can reach. */
 export interface ObjectContext {
@@ -25,6 +26,8 @@ export interface ObjectDeclaration {
   /** Only the facilitator may use it. For everybody else it neither glows nor asks for attention. */
   facilitatorOnly?: boolean;
   use: ObjectUse;
+  /** Whether using it would do something now. An object that would not neither glows nor asks for attention. Without this it always would. */
+  ready?: (session: OfficeSession) => boolean;
   attention: Attention;
   /** How far in front of the things at its height it is drawn, for an object that lies on a piece of furniture. Those have no shadow of their own. */
   lift?: number;
@@ -35,6 +38,11 @@ export interface ObjectDeclaration {
 /** Striking the gong turns focus mode on, or off when it is on. The server says who hears it. */
 function strikeGong({ session }: ObjectContext): void {
   if (session.facilitator === session.id) {session.setFocus(!readFocus(session.state));}
+}
+
+/** The server picks the event, and refuses the press when the label already says why. */
+function pressRedButton({ session }: ObjectContext): void {
+  session.pressRedButton();
 }
 
 /**
@@ -52,6 +60,13 @@ export const OFFICE_OBJECTS = {
     use: { kind: 'action', run: strikeGong },
     attention: 'untilUsed',
     facilitatorOnly: true,
+  },
+  redButton: {
+    sprites: { closed: 'red-button' },
+    label: es.objects.redButton,
+    use: { kind: 'action', run: pressRedButton },
+    ready: (session: OfficeSession) => redButtonRefusal(buttonState(session.state), session.serverNow()) === null,
+    attention: 'untilUsed',
   },
 } as const satisfies Record<PlaceId, ObjectDeclaration>;
 
@@ -81,6 +96,9 @@ export const OBJECT_SPRITES: readonly string[] = OBJECT_IDS.flatMap((id) => {
 
 /** Whether a person may use an object, which depends on whether they facilitate. */
 export const usableBy = (id: ObjectId, facilitating: boolean): boolean => facilitating || !declarationOf(id).facilitatorOnly;
+
+/** Whether this person may use an object and using it would do something now. Only then does it glow, and only then does a use count as the first one, which takes the arrow away. */
+export const usableNow = (id: ObjectId, session: OfficeSession): boolean => usableBy(id, session.facilitator === session.id) && (declarationOf(id).ready?.(session) ?? true);
 
 /** The declarations that the functions below read, which a test may replace with its own. */
 type Declarations = Readonly<Record<string, Pick<ObjectDeclaration, 'use'>>>;

@@ -170,6 +170,10 @@ export class OfficeSession {
     this.send('setFocus', { focus });
   }
 
+  pressRedButton(): void {
+    this.send('pressRedButton', {});
+  }
+
   /** The session id of whoever holds the role of facilitator, or an empty text while it is vacant. */
   get facilitator(): string {
     return this.state.facilitator ?? '';

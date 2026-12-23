@@ -661,6 +661,104 @@ def gong(swing: int) -> Image.Image:
     return c.image()
 
 
+# The capitals of the sign by the red button, 3 pixels wide and 5 high, except the N, which needs 4.
+LETTERS = {
+    "A": [".x.", "x.x", "xxx", "x.x", "x.x"],
+    "E": ["xxx", "x..", "xx.", "x..", "xxx"],
+    "I": ["xxx", ".x.", ".x.", ".x.", "xxx"],
+    "N": ["x..x", "xx.x", "x.xx", "x..x", "x..x"],
+    "O": [".x.", "x.x", "x.x", "x.x", ".x."],
+    "P": ["xx.", "x.x", "xx.", "x..", "x.."],
+    "R": ["xx.", "x.x", "xx.", "x.x", "x.x"],
+    "S": [".xx", "x..", ".x.", "..x", "xx."],
+}
+
+
+def word(c: Canvas, text: str, top: int, colour: str) -> None:
+    """Writes a word centred across the canvas."""
+    width = sum(len(LETTERS[letter][0]) + 1 for letter in text) - 1
+    x = (c.width - width) // 2
+    for letter in text:
+        c.pattern(x, top, LETTERS[letter], {"x": colour})
+        x += len(LETTERS[letter][0]) + 1
+
+
+def red_button() -> Image.Image:
+    """The big red button, 43x46: a red dome on a metal post, with the "NO PRESIONAR" sign on a plate in front."""
+    c = Canvas(43, 46)
+    c.rect(11, 42, 21, 3, METAL[0])
+    c.rect(12, 41, 19, 1, METAL[2])
+    c.rect(18, 13, 7, 28, METAL[2])
+    c.rect(18, 13, 1, 28, METAL[4])
+    c.rect(24, 13, 1, 28, METAL[1])
+    c.rect(13, 11, 17, 4, METAL[1])
+    c.ball(21, 8, 8.5, 6.5, [RED[0], RED[1], RED[2], RED[3]])
+    c.rect(14, 11, 15, 1, RED[1])
+    c.rect(17, 4, 3, 2, WHITE)
+    c.panel(1, 19, 41, 17, [YELLOW[1], YELLOW[2], YELLOW[3]])
+    c.rect(3, 21, 37, 13, WHITE)
+    word(c, "NO", 22, RED[1])
+    word(c, "PRESIONAR", 28, INK)
+    c.outline()
+    return c.image()
+
+
+def beacon(turn: int) -> Image.Image:
+    """The emergency beacon that comes down from the ceiling, 28x22. The two turns show its reflector on either side."""
+    c = Canvas(28, 22)
+    c.ball(13.5, 11, 10, 9, [RED[0], RED[1], RED[2], RED[3]])
+    c.rect(2, 1, 24, 6, None)
+    c.panel(4, 1, 20, 7, [METAL[0], METAL[1], METAL[3]])
+    c.panel(2, 16, 24, 5, [METAL[1], METAL[2], METAL[4]])
+    x = 7 if turn == 0 else 17
+    c.rect(x, 9, 4, 6, YELLOW[4])
+    c.rect(x + 1, 10, 2, 3, WHITE)
+    c.outline()
+    return c.image()
+
+
+def helmet(facing: str) -> Image.Image:
+    """The hard hat with a headlamp that people wear in a blackout, 28x15, as it looks on a head that faces one way.
+
+    Facing away, the lamp is on the far side and is not seen.
+    """
+    c = Canvas(28, 15)
+    c.ball(13.5, 10, 11.5, 9.5, [YELLOW[0], YELLOW[1], YELLOW[2], YELLOW[3]])
+    c.rect(0, 11, 28, 4, None)
+    c.rect(12, 1, 4, 9, YELLOW[3])
+    c.rect(2, 10, 24, 2, YELLOW[1])
+    if facing == "up":
+        c.rect(3, 9, 22, 1, METAL[1])
+    elif facing == "down":
+        c.rect(1, 11, 26, 2, YELLOW[2])
+        c.panel(10, 6, 8, 7, [METAL[0], METAL[2], METAL[4]])
+        c.rect(12, 8, 4, 3, BLUE[4])
+        c.rect(13, 9, 2, 1, WHITE)
+    else:
+        c.rect(0, 11, 24, 2, YELLOW[2])
+        c.panel(1, 6, 5, 7, [METAL[0], METAL[2], METAL[4]])
+        c.rect(1, 8, 2, 3, BLUE[4])
+        c.px(1, 9, WHITE)
+    c.outline()
+    image = c.image()
+    return image.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if facing == "right" else image
+
+
+def mirror_ball(turn: int) -> Image.Image:
+    """The mirror ball, 28x48, on its cord. The two turns differ in which of its tiles shine."""
+    c = Canvas(28, 48)
+    c.rect(13, 1, 2, 22, METAL[1])
+    c.ball(13.5, 34, 12, 12, [METAL[1], METAL[2], METAL[3], METAL[4]])
+    for y in range(24, 46, 4):
+        for x in range(3, 26, 4):
+            if (x - 13.5) ** 2 + (y - 34) ** 2 > 90:
+                continue
+            shine = (x // 4 + y // 4 + turn) % 3 == 0
+            c.rect(x, y, 2, 2, WHITE if shine else BLUE[2])
+    c.outline()
+    return c.image()
+
+
 def emote(name: str) -> Image.Image:
     """A speech bubble with a small icon, 20x21."""
     c = Canvas(20, 21)
@@ -721,5 +819,11 @@ SPRITES = {
     "gong-closed": lambda: gong(0),
     "gong-strike-1": lambda: gong(1),
     "gong-strike-2": lambda: gong(-1),
+    "red-button": red_button,
+    "beacon-1": lambda: beacon(0),
+    "beacon-2": lambda: beacon(1),
+    **{f"helmet-{facing}": lambda facing=facing: helmet(facing) for facing in ("down", "up", "left", "right")},
+    "mirror-ball-1": lambda: mirror_ball(0),
+    "mirror-ball-2": lambda: mirror_ball(1),
     **{f"emote-{name}": lambda name=name: emote(name) for name in EMOTES},
 }

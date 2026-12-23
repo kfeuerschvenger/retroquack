@@ -173,6 +173,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   }
 
   private tick(seconds: number): void {
+    this.chaos.tick();
     this.duck.update(seconds);
     const { x, y } = this.duck.position;
     this.state.duck.x = Math.round(x);

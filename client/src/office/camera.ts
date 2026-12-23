@@ -1,4 +1,4 @@
-import { WORLD } from '@retroquack/shared';
+import { WORLD, type Point } from '@retroquack/shared';
 
 /** The smallest whole zoom that leaves no empty border around the office. A whole number keeps every sprite pixel the same size on screen. */
 export function cameraZoom(width: number, height: number): number {
@@ -28,4 +28,10 @@ export function cameraFollow(reduced: boolean): number {
 export function applyMotion(reduced: boolean, dust: readonly { setVisible: (visible: boolean) => unknown }[], camera?: { setLerp: (x: number, y: number) => unknown }): void {
   for (const emitter of dust) {emitter.setVisible(!reduced);}
   camera?.setLerp(cameraFollow(reduced), cameraFollow(reduced));
+}
+
+/** Writes into `into` where the middle of the top edge of the screen is for something that does not scroll with the camera. The camera still zooms such a thing around the middle of the view, so this undoes the zoom. It does not depend on where the camera looks, so what hangs there stays still during a walk. */
+export function screenTop({ width, height, zoom }: Readonly<{ width: number; height: number; zoom: number }>, into: Point): void {
+  into.x = width / 2;
+  into.y = (height - height / zoom) / 2;
 }
