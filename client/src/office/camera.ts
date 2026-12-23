@@ -15,3 +15,17 @@ export function standingOffset(height: number, zoom: number, y: number): number 
   const visible = height / zoom;
   return Math.round(Math.min(Math.max(y - visible / 2, 0), Math.max(visible / 2 - FLOOR_MARGIN, 0)));
 }
+
+/** The share of the way that the camera takes to a person each frame. */
+const CAMERA_FOLLOW = 0.12;
+
+/** How the camera follows: smoothly, or at once when movement is reduced. */
+export function cameraFollow(reduced: boolean): number {
+  return reduced ? 1 : CAMERA_FOLLOW;
+}
+
+/** Puts the parts of the office that move on their own in line with the setting of the animations. The camera is missing until the office is built. */
+export function applyMotion(reduced: boolean, dust: readonly { setVisible: (visible: boolean) => unknown }[], camera?: { setLerp: (x: number, y: number) => unknown }): void {
+  for (const emitter of dust) {emitter.setVisible(!reduced);}
+  camera?.setLerp(cameraFollow(reduced), cameraFollow(reduced));
+}

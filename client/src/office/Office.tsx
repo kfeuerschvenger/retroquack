@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { useEffect, useRef } from 'react';
 import type { OfficeBridge } from '../bridge/officeBridge.ts';
+import { reducedMotion, subscribeMotion } from '../net/motionSetting.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { OfficeScene } from './OfficeScene.ts';
 
@@ -17,6 +18,8 @@ export function Office({ bridge, session, label }: Readonly<{ bridge: OfficeBrid
     }
     const ratio = () => globalThis.devicePixelRatio || 1;
     const size = () => ({ width: Math.round(parent.clientWidth * ratio()), height: Math.round(parent.clientHeight * ratio()) });
+    const scene = new OfficeScene(bridge, session, reducedMotion());
+    const unfollow = subscribeMotion(() => scene.setReducedMotion(reducedMotion()));
     const game = new Phaser.Game({
       type: Phaser.AUTO,
       parent,
@@ -25,7 +28,7 @@ export function Office({ bridge, session, label }: Readonly<{ bridge: OfficeBrid
       banner: false,
       audio: { noAudio: true },
       scale: { mode: Phaser.Scale.NONE, ...size(), zoom: 1 / ratio() },
-      scene: new OfficeScene(bridge, session, globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches),
+      scene,
     });
     const observer = new ResizeObserver(() => {
       const { width, height } = size();
@@ -35,6 +38,7 @@ export function Office({ bridge, session, label }: Readonly<{ bridge: OfficeBrid
     });
     observer.observe(parent);
     return () => {
+      unfollow();
       observer.disconnect();
       game.destroy(true);
     };

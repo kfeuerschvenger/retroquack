@@ -5,6 +5,8 @@
   --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
   --font-hand: 'Patrick Hand', cursive;
   --font-pixel: 'Pixelify Sans Variable', monospace;
+  /* The digits of the clock, whose 5 cannot be taken for an S. */
+  --font-digits: 'VT323', monospace;
 }
 
 :root {
@@ -115,14 +117,20 @@ body {
   }
 
   /* Top left is the one corner that stays free: the retro bar grows up from the bottom left to 60px short of the top, and the vote panel takes the right side. */
-  .sound-toggle {
-    @apply absolute top-3 left-3 cursor-pointer px-2 py-0.5 text-[13px] leading-5;
+  .office-prefs {
+    @apply absolute top-3 left-3 flex items-center gap-2;
+  }
+
+  .sound-toggle,
+  .motion-toggle {
+    @apply cursor-pointer px-2 py-0.5 text-[13px] leading-5;
     color: var(--ink);
     background: var(--paper);
     border: 2px solid var(--ink);
   }
 
-  .sound-toggle:hover {
+  .sound-toggle:hover,
+  .motion-toggle:hover {
     background: #fff09a;
   }
 
@@ -752,19 +760,17 @@ body {
   }
 
   /* Without motion the duck stays out, and the text comes up in a short fade. */
-  @media (prefers-reduced-motion: reduce) {
-    .note-card[data-turning] {
-      animation: none;
-    }
+  :root[data-motion='reduce'] .note-card[data-turning] {
+    animation: none;
+  }
 
-    .note-turn-duck {
-      display: none;
-    }
+  :root[data-motion='reduce'] .note-turn-duck {
+    display: none;
+  }
 
-    .note-card[data-turning] .note-text,
-    .note-card[data-turning] .note-stack {
-      animation: note-fade 150ms linear both;
-    }
+  :root[data-motion='reduce'] .note-card[data-turning] .note-text,
+  :root[data-motion='reduce'] .note-card[data-turning] .note-stack {
+    animation: note-fade 150ms linear both;
   }
 
   @keyframes note-fade {
@@ -1129,8 +1135,9 @@ body {
   }
 
   .retro-pill-time {
-    @apply shrink-0 px-2;
-    font-family: var(--font-pixel);
+    @apply shrink-0 px-2 text-xl;
+    font-family: var(--font-digits);
+    font-variant-numeric: tabular-nums;
     background: #e8f1e4;
     border: 2px solid #2c5e3a;
   }
@@ -1146,10 +1153,8 @@ body {
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .retro-pill[data-changed] {
-      animation: none;
-    }
+  :root[data-motion='reduce'] .retro-pill[data-changed] {
+    animation: none;
   }
 
   .retro-toggle {
@@ -1198,8 +1203,36 @@ body {
   }
 
   .retro-timer {
-    @apply text-3xl;
-    font-family: var(--font-pixel);
+    @apply text-4xl leading-none;
+    font-family: var(--font-digits);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The minutes added to the timer. Fixed to the screen, so that the scrolling card does not cut it. The outline of paper keeps the green readable over the floor. */
+  .time-added {
+    @apply pointer-events-none fixed z-40 px-1.5 text-lg font-bold whitespace-nowrap;
+    color: #1f6b34;
+    background: var(--paper);
+    border: 2px solid #1f6b34;
+    animation: time-added 900ms ease-out both;
+  }
+
+  @keyframes time-added {
+    from {
+      opacity: 1;
+      translate: 0 0;
+    }
+    60% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      translate: 0 -48px;
+    }
+  }
+
+  :root[data-motion='reduce'] .time-added {
+    animation: none;
   }
 
   /* Time is up: a warm colour and one gentle pulse, with a sentence that says it too. Nothing locks. */
@@ -1219,10 +1252,8 @@ body {
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .retro-timer-box[data-over] {
-      animation: none;
-    }
+  :root[data-motion='reduce'] .retro-timer-box[data-over] {
+    animation: none;
   }
 
   .retro-marks {
@@ -1263,6 +1294,19 @@ body {
 
   .retro-controls .small-button {
     background: white;
+  }
+
+  .control-group legend {
+    @apply mb-1 text-xs font-semibold tracking-wide uppercase;
+    color: #4b556b;
+  }
+
+  .control-row {
+    @apply flex gap-2;
+  }
+
+  .control-row > button {
+    @apply flex-1 px-2;
   }
 
   .retro-controls .next-button {

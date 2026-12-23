@@ -16,6 +16,7 @@ import { EmoteBar } from './ui/EmoteBar.tsx';
 import { es } from './ui/es.ts';
 import { FocusBanner } from './ui/FocusBanner.tsx';
 import { HintCard } from './ui/HintCard.tsx';
+import { MotionToggle } from './ui/MotionToggle.tsx';
 import { NewVersionNotice } from './ui/NewVersionNotice.tsx';
 import { ObjectLabel } from './ui/ObjectLabel.tsx';
 import { OfficeBoundary } from './ui/OfficeBoundary.tsx';
@@ -140,7 +141,7 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
     () => ({ session, bridge, windows, character, onCharacter, news: { unseen, since, markSeen }, hints: { current, dismiss, skipAll } }),
     [session, bridge, windows, character, onCharacter, unseen, since, markSeen, current, dismiss, skipAll],
   );
-  const room = useMemo<RoomContextValue>(() => ({ retro, roster, facilitating, focus, present, standing, voted }), [retro, roster, facilitating, focus, present, standing, voted]);
+  const room = useMemo<RoomContextValue>(() => ({ retro, roster, facilitating, focus, online, present, standing, voted }), [retro, roster, facilitating, focus, online, present, standing, voted]);
 
   return (
     <OfficeContext.Provider value={office}>
@@ -154,7 +155,10 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
           {OBJECT_IDS.map((id) => (
             <ObjectLabel key={id} bridge={bridge} id={id} locked={!usableBy(id, facilitating)} />
           ))}
-          <SoundToggle sound={gongSound} />
+          <div className="office-prefs">
+            <SoundToggle sound={gongSound} />
+            <MotionToggle />
+          </div>
           <ZoneLabels bridge={bridge} vote={vote} standing={standing} />
           <VoteAnnouncement vote={vote} />
           {open !== 'board' && <VoteSlot placement="office" />}

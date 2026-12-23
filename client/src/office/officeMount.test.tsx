@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OfficeBridge } from '../bridge/officeBridge.ts';
+import { setMotionSetting } from '../net/motionSetting.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { Office } from './Office.tsx';
 
@@ -16,7 +17,7 @@ interface FakeGame {
   destroy: ReturnType<typeof vi.fn>;
 }
 
-const created = vi.hoisted(() => ({ games: [] as unknown[], scenes: [] as unknown[][] }));
+const created = vi.hoisted(() => ({ games: [] as unknown[], scenes: [] as unknown[][], setReducedMotion: vi.fn() }));
 
 vi.mock('phaser', () => {
   class Game {
@@ -36,6 +37,7 @@ vi.mock('./OfficeScene.ts', () => ({
     constructor(...args: unknown[]) {
       created.scenes.push(args);
     }
+    setReducedMotion = created.setReducedMotion;
   },
 }));
 
@@ -80,6 +82,17 @@ afterEach(() => {
 });
 
 describe('the office canvas', () => {
+  it('tells the scene when the setting of the animations changes, until it is gone', () => {
+    const { view } = mount();
+    act(() => setMotionSetting('reduced'));
+    expect(created.setReducedMotion).toHaveBeenLastCalledWith(true);
+    view.unmount();
+    created.setReducedMotion.mockClear();
+    act(() => setMotionSetting('system'));
+    expect(created.setReducedMotion).not.toHaveBeenCalled();
+    localStorage.clear();
+  });
+
   it('is a labelled image that fills its container and holds the game', () => {
     const { host, game, observer } = mount();
     expect(host.getAttribute('role')).toBe('img');

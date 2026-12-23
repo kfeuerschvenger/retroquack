@@ -2,15 +2,18 @@ import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/instrument-sans';
 import '@fontsource-variable/pixelify-sans';
 import '@fontsource/patrick-hand';
-import { MotionConfig } from 'motion/react';
+import '@fontsource/vt323';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import './index.css';
+import { watchMotion } from './net/motionSetting.ts';
 import { watchStaleChunks } from './net/staleChunks.ts';
 import { gongSound, unlockOnGesture } from './sound/gongSound.ts';
+import { MotionRoot } from './ui/MotionRoot.tsx';
 
 watchStaleChunks();
+watchMotion(document.documentElement);
 // The listeners are there before the entry screen, whose first click or key lets the browser play sound.
 unlockOnGesture(gongSound, document);
 
@@ -21,8 +24,8 @@ if (!container) {
 
 createRoot(container).render(
   <StrictMode>
-    <MotionConfig reducedMotion="user">
+    <MotionRoot>
       <App />
-    </MotionConfig>
+    </MotionRoot>
   </StrictMode>,
 );

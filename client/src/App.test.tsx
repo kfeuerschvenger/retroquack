@@ -120,6 +120,7 @@ describe('from the entry screen to the office', () => {
     act(() => room.trigger('drop'));
     expect(await screen.findByText(es.connection.reconnecting)).toBeTruthy();
     act(() => room.trigger('reconnect'));
+    act(() => room.changeState());
     await waitFor(() => expect(screen.queryByText(es.connection.reconnecting)).toBeNull());
   });
 });

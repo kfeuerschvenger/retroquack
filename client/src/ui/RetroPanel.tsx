@@ -23,10 +23,10 @@ interface Props {
 /** The bar of the retro and, for the facilitator, its controls. */
 export function RetroPanel({ openFailed }: Readonly<Props>) {
   const { session } = useOffice();
-  const { retro, facilitating } = useRoom();
+  const { retro, facilitating, online } = useRoom();
   const mark = useCallback((ready: ReadyMark | 'none') => session.markReady(ready), [session]);
   return (
-    <RetroBar retro={retro} now={session.serverNow} onMark={mark} facilitating={facilitating}>
+    <RetroBar retro={retro} now={session.serverNow} onMark={mark} facilitating={facilitating} online={online}>
       {facilitating && <FacilitatorTools retro={retro} openFailed={openFailed} />}
     </RetroBar>
   );
