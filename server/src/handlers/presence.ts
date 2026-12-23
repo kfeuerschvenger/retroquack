@@ -52,7 +52,7 @@ export function presenceHandlers(ctx: RoomContext): HandlersFor<PresenceMessages
       const person = ctx.state.people.get(client.sessionId);
       if (person && character.take(client.sessionId)) {dress(person, request);}
     },
-    pokeDuck: () => ctx.duck.poke(),
+    pokeDuck: (_client, { id }) => ctx.ducks.poke(id),
     clock: (client) => {
       if (clock.take(client.sessionId)) {client.send('clock', { now: ctx.deps.now() } satisfies ServerMessages['clock']);}
     },

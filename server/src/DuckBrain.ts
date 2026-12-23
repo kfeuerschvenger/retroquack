@@ -1,5 +1,8 @@
 import { FLOOR_BOUNDS, type DuckEvent, type Floor, type Point } from '@retroquack/shared';
 
+/** What a duck does, without saying which one: whoever holds the brain knows that. */
+export type DuckAct = Pick<DuckEvent, 'action'>;
+
 const STROLL_SPEED = 62;
 const DASH_SPEED = 170;
 /** How far a dash and a stroll go, from the nearest to the furthest. */
@@ -14,18 +17,18 @@ const SPIN_SECONDS = 1;
 /** Time frozen in surprise after a poke, before it runs away. */
 const STARTLED_SECONDS = 0.7;
 
-/** Decides what the duck does, so that every browser shows the same duck. It strolls, dashes, quacks and spins, and it runs away when poked. */
+/** Decides what one duck does, so that every browser shows the same duck. It strolls, dashes, quacks and spins, and it runs away when poked. */
 export class DuckBrain {
   position: Point;
   private readonly floor: Floor;
-  private readonly emit: (event: DuckEvent) => void;
+  private readonly emit: (event: DuckAct) => void;
   private readonly random: () => number;
   private path: Point[] = [];
   private rest = 0.5;
   private speed = STROLL_SPEED;
   private startled = false;
 
-  constructor(floor: Floor, at: Point, emit: (event: DuckEvent) => void, random: () => number = Math.random) {
+  constructor(floor: Floor, at: Point, emit: (event: DuckAct) => void, random: () => number = Math.random) {
     this.floor = floor;
     this.position = at;
     this.emit = emit;
@@ -46,6 +49,21 @@ export class DuckBrain {
     this.emit({ action: 'quack' });
   }
 
+  /** Stops where it is. It decides again after a short pause. */
+  halt(): void {
+    this.path = [];
+    this.startled = false;
+    this.rest = PAUSE_AFTER_WALK.base;
+  }
+
+  /** Quacks and dashes away from whatever is at a point. */
+  flee(from: Point): void {
+    this.startled = false;
+    const away = Math.atan2(this.position.y - from.y, this.position.x - from.x);
+    this.go(DASH_SPEED, DASH_REACH.nearest, DASH_REACH.furthest, away);
+    this.emit({ action: 'quack' });
+  }
+
   private decide(): void {
     const mood = this.random();
     if (this.startled || mood < MOOD_LIMITS.dash) {this.go(DASH_SPEED, DASH_REACH.nearest, DASH_REACH.furthest);}
@@ -55,14 +73,13 @@ export class DuckBrain {
     this.startled = false;
   }
 
-  private perform(action: DuckEvent['action'], seconds: number): void {
+  private perform(action: DuckAct['action'], seconds: number): void {
     this.rest = seconds;
     this.emit({ action });
   }
 
-  private go(speed: number, nearest: number, furthest: number): void {
+  private go(speed: number, nearest: number, furthest: number, angle = this.random() * Math.PI * 2): void {
     const { left, top, right, bottom } = FLOOR_BOUNDS;
-    const angle = this.random() * Math.PI * 2;
     const distance = nearest + this.random() * (furthest - nearest);
     this.speed = speed;
     this.rest = 0.2;

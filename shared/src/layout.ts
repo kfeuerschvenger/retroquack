@@ -39,6 +39,8 @@ export const PLACES = {
   gong: { at: { x: 520, y: 128 }, spot: { x: 520, y: 146 }, obstacle: { x: 502, y: 112, width: 36, height: 16 } },
   /** The red button stands in the open floor left of the middle, halfway between the bookshelf and the lower wall. */
   redButton: { at: { x: 282, y: 387 }, spot: { x: 282, y: 405 }, obstacle: { x: 267, y: 371, width: 30, height: 16 } },
+  /** The duck crate stands on the open floor at the lower right, below the meeting table and clear of the vote zones. */
+  duckCrate: { at: { x: 860, y: 500 }, spot: { x: 860, y: 518 }, obstacle: { x: 842, y: 484, width: 36, height: 16 } },
 } as const satisfies Record<string, Place>;
 
 export type PlaceId = keyof typeof PLACES;
@@ -113,3 +115,5 @@ export const FLOOR_BOUNDS: Bounds = { left: 14, top: 106, right: WORLD.width - 1
 /** Around here people appear when they enter. */
 export const PLAYER_START: Point = { x: 450, y: 235 };
 export const DUCK_START: Point = { x: 380, y: 250 };
+/** Where the goose comes in and goes out, at the middle of the lower edge of the floor. */
+export const GOOSE_DOOR: Point = { x: 480, y: 632 };

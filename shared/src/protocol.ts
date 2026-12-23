@@ -52,7 +52,10 @@ export const clientMessages = {
   move: z.strictObject({ x: z.number(), y: z.number() }),
   emote: z.strictObject({ emote: z.enum(EMOTES) }),
   character: characterSchema,
-  pokeDuck: z.strictObject({}),
+  /** Scares one duck, by its id. */
+  pokeDuck: z.strictObject({ id: z.string().min(1).max(16) }),
+  /** Anyone lets one more duck out of the crate. Nothing that the room sends says who did. */
+  releaseDuck: z.strictObject({}),
   /** Asks for the role of facilitator, with its key. */
   claimFacilitator: z.strictObject({ key: z.string().max(KEY_INPUT_MAX) }),
   /** The facilitator gives the role to another person in the room, by their session id. */
@@ -116,6 +119,8 @@ export interface ServerMessages {
   correct: { x: number; y: number };
   emote: { id: string; emote: Emote };
   duck: DuckEvent;
+  /** Only to the person whose release was accepted, whose wait for the next one starts then. */
+  duckReleased: Record<string, never>;
   /** The facilitator struck the gong and focus mode turned on. It happens once, so it is not replayed to whoever joins later. */
   gong: Record<string, never>;
   facilitatorAnswer: FacilitatorAnswer;
@@ -152,5 +157,7 @@ export interface MarksUpdate {
 }
 
 export interface DuckEvent {
+  /** Which duck does it. */
+  id: string;
   action: 'quack' | 'spin';
 }

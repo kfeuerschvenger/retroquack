@@ -63,6 +63,23 @@ def test_the_lamp_of_the_helmet_is_seen_from_every_side_but_behind():
     assert helmets["right"].tobytes() == helmets["left"].transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes()
 
 
+def test_the_goose_sheet_has_six_frames_in_four_directions_and_stands_taller_than_the_duck():
+    goose, duck = SPRITES["goose"], SPRITES["duck"]
+    assert goose.size == (6 * 48, 4 * 48)
+
+    def height(sheet, frame):
+        top, bottom = sheet.crop((0, 2 * frame, frame, 3 * frame)).getbbox()[1::2]
+        return bottom - top
+
+    assert height(goose, 48) > height(duck, 32)
+
+
+def test_the_charge_of_the_goose_differs_from_its_honk():
+    goose = SPRITES["goose"]
+    charge, honk = goose.crop((0, 144, 48, 192)), goose.crop((192, 144, 240, 192))
+    assert charge.tobytes() != honk.tobytes()
+
+
 def test_drawing_twice_gives_the_same_result():
     again = drawings()
     assert all(again[name].tobytes() == image.tobytes() for name, image in SPRITES.items())

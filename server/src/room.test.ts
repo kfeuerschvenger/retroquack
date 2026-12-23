@@ -145,8 +145,8 @@ describe('in the office', () => {
     const quacks = vi.fn();
     luis.onMessage('duck', quacks);
     for (let time = 0; time < 5; time += 1) {ana.send('emote', { emote: 'heart' });}
-    ana.send('pokeDuck', {});
-    await vi.waitFor(() => expect(quacks).toHaveBeenCalledWith({ action: 'quack' }));
+    ana.send('pokeDuck', { id: 'resident' });
+    await vi.waitFor(() => expect(quacks).toHaveBeenCalledWith({ id: 'resident', action: 'quack' }));
     expect(heard).toEqual([{ id: ana.sessionId, emote: 'heart' }]);
   });
 

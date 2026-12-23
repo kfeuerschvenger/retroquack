@@ -1,7 +1,7 @@
 import { CHAOS_BEACON_MS, CHAOS_EVENT_MS, CHAOS_EVENTS, CHAOS_REST_MS, isPrivateWriting, type ChaosEvent, type OfficeRoomState, type Phase } from '@retroquack/shared';
 
 /** What an element asks to do. A new element adds its kind here. */
-export type ChaosKind = 'redButton' | 'throwable' | 'duckRelease' | 'coffee' | 'chair' | 'show';
+export type ChaosKind = 'redButton' | 'throwable' | 'duckRelease' | 'duckPoke' | 'coffee' | 'chair' | 'show';
 
 /** The kinds that are refused while people write privately, so that nothing distracts from it. */
 const QUIET_WHILE_WRITING: ReadonlySet<ChaosKind> = new Set(['redButton', 'throwable', 'duckRelease']);
