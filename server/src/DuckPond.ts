@@ -1,4 +1,4 @@
-import { DUCK_CAP, DUCK_LIFETIME_MS, DUCK_START, DuckState, GOOSE_VISIT_MS, GooseState, PLACES, RESIDENT_DUCK_ID, type DuckEvent, type Floor, type OfficeRoomState, type Point } from '@retroquack/shared';
+import { CHAOS_EVENT_MS, DUCK_CAP, DUCK_LIFETIME_MS, DUCK_RAIN_COUNT, DUCK_RAIN_SETTLE_MS, DUCK_START, DuckState, FLOOR_BOUNDS, GOOSE_VISIT_MS, GooseState, PLACES, RESIDENT_DUCK_ID, type DuckEvent, type Floor, type OfficeRoomState, type Point } from '@retroquack/shared';
 import type { ChaosDesk } from './ChaosDesk.ts';
 import { DuckBrain } from './DuckBrain.ts';
 import { GooseBrain } from './GooseBrain.ts';
@@ -6,14 +6,19 @@ import { GooseBrain } from './GooseBrain.ts';
 /** How close the goose has to get to chase a duck off the floor. */
 const CATCH_REACH = 24;
 
-/** Only a released duck counts toward the cap, is chased by the goose and leaves. */
-type DuckKind = 'resident' | 'released';
+/** How many places are tried for a rain duck before it lands where the resident one started. */
+const SPOT_ATTEMPTS = 20;
+
+/** Only a released duck counts toward the cap, is chased by the goose and leaves after its lifetime. A rain duck lasts as long as its event, and ignores pokes, so that a click among them still walks. */
+type DuckKind = 'resident' | 'released' | 'rain';
 
 interface Member {
   brain: DuckBrain;
   kind: DuckKind;
   /** When it leaves, in milliseconds of the clock of the server. */
   leavesAt: number;
+  /** When it starts to wander, which a rain duck does only after its fall. */
+  wakesAt: number;
 }
 
 interface Visit {
@@ -39,6 +44,7 @@ export class DuckPond {
   private visit: Visit | null = null;
   /** How many ducks ever left the crate, which names the next one. */
   private hatched = 0;
+  private raining = false;
 
   constructor(options: PondOptions) {
     this.options = options;
@@ -66,16 +72,19 @@ export class DuckPond {
 
   /** Scares a duck. An id that is no longer on the floor scares nothing. */
   poke(id: string): void {
-    if (this.options.chaos.allowed('duckPoke')) {this.members.get(id)?.brain.poke();}
+    const member = this.members.get(id);
+    if (member && member.kind !== 'rain' && this.options.chaos.allowed('duckPoke')) {member.brain.poke();}
   }
 
   /** Moves everything by one tick. In focus mode the only duck left sits still. */
   tick(seconds: number): void {
     if (!this.options.chaos.allowed('duckPoke')) {return;}
+    this.weather();
     this.expire();
     this.hunt(seconds);
-    for (const [id, { brain }] of this.members) {
-      brain.update(seconds);
+    const now = this.options.now();
+    for (const [id, { brain, wakesAt }] of this.members) {
+      if (now >= wakesAt) {brain.update(seconds);}
       const duck = this.options.state.ducks.get(id);
       if (duck) {
         duck.x = Math.round(brain.position.x);
@@ -90,10 +99,52 @@ export class DuckPond {
   }
 
   private add(id: string, kind: DuckKind, at: Point, leavesAt: number): void {
-    const { floor, emit, random, state } = this.options;
-    const brain = new DuckBrain(floor, at, (act) => emit({ id, ...act }), random);
-    this.members.set(id, { brain, kind, leavesAt });
-    state.ducks.set(id, new DuckState({ x: at.x, y: at.y }));
+    const { floor, emit, now, random, state } = this.options;
+    const rain = kind === 'rain';
+    // Rain ducks only walk in straight lines, so that ten more of them never search for a path.
+    const ground = rain ? { findPath: (from: Point, to: Point) => (floor.isClear(from, to) ? [to] : []) } : floor;
+    const brain = new DuckBrain(ground, at, (act) => emit({ id, ...act }), random);
+    this.members.set(id, { brain, kind, leavesAt, wakesAt: rain ? now() + DUCK_RAIN_SETTLE_MS : 0 });
+    state.ducks.set(id, new DuckState({ x: at.x, y: at.y, rain }));
+  }
+
+  /** Lets the rain ducks fall once the beacon of their event is over, and takes them away when the event ends. */
+  private weather(): void {
+    const { event, eventEndsAt } = this.options.state.chaos;
+    const pouring = event === 'duckRain' && this.options.now() >= eventEndsAt - CHAOS_EVENT_MS;
+    if (pouring === this.raining) {return;}
+    if (!pouring) {
+      this.dry();
+      return;
+    }
+    this.raining = true;
+    for (let drop = 0; drop < DUCK_RAIN_COUNT; drop += 1) {
+      this.hatched += 1;
+      this.add(`rain-${this.hatched}`, 'rain', this.freeSpot(), Infinity);
+    }
+  }
+
+  private dry(): void {
+    this.raining = false;
+    this.removeAll('rain');
+  }
+
+  /** A place of the floor clear of all furniture, picked at random. */
+  private freeSpot(): Point {
+    const { floor, random = Math.random } = this.options;
+    const { left, top, right, bottom } = FLOOR_BOUNDS;
+    for (let attempt = 0; attempt < SPOT_ATTEMPTS; attempt += 1) {
+      const x = Math.round(left + random() * (right - left));
+      const y = Math.round(top + random() * (bottom - top));
+      if (floor.isFree(x, y)) {return { x, y };}
+    }
+    return DUCK_START;
+  }
+
+  private removeAll(leaving: DuckKind): void {
+    for (const [id, { kind }] of this.members) {
+      if (kind === leaving) {this.remove(id);}
+    }
   }
 
   private remove(id: string): void {
@@ -149,15 +200,14 @@ export class DuckPond {
 
   /** Every released duck leaves, and the goose with them. */
   private sendAway(): void {
-    for (const [id, { kind }] of this.members) {
-      if (kind === 'released') {this.remove(id);}
-    }
+    this.removeAll('released');
     this.visit = null;
     this.options.state.goose.present = false;
   }
 
   private quiet(): void {
     this.sendAway();
+    this.dry();
     for (const { brain } of this.members.values()) {brain.halt();}
   }
 }

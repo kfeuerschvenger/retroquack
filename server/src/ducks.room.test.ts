@@ -1,6 +1,6 @@
-import type { Server } from '@colyseus/core';
+import { matchMaker, type Server } from '@colyseus/core';
 import { Client, type Room as ClientRoom } from '@colyseus/sdk';
-import { DEFAULT_LOOK, DUCK_CAP, DUCK_RELEASE_INTERVAL_MS, GOOSE_VISIT_MS, OfficeRoomState, RESIDENT_DUCK_ID, ROOM_NAME, type DuckEvent } from '@retroquack/shared';
+import { CHAOS_EVENT_MS, DEFAULT_LOOK, DUCK_CAP, DUCK_RAIN_COUNT, DUCK_RELEASE_INTERVAL_MS, GOOSE_VISIT_MS, OfficeRoomState, RESIDENT_DUCK_ID, ROOM_NAME, type DuckEvent } from '@retroquack/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createOfficeDeps, startServer } from './createServer.ts';
 import { openStorage, type Storage } from './storage/Storage.ts';
@@ -76,5 +76,20 @@ describe('the ducks of the office', () => {
     time += GOOSE_VISIT_MS;
     await vi.waitFor(() => expect([ana.state.goose.present, countOf(ana), countOf(late)]).toEqual([false, 1, 1]));
     await Promise.all([...people, late].map((room) => room.leave()));
+  });
+
+  it('shows the same duck rain to everybody, late joiners included, and leaves none behind', async () => {
+    const ana = await enter('Ana');
+    const luis = await enter('Luis');
+    const held = (matchMaker.getLocalRoomById(ana.roomId) as unknown as { state: OfficeRoomState }).state.chaos;
+    // The red button picks at random, so the rain is set as a press would leave it once its beacon is over.
+    held.event = 'duckRain';
+    held.eventEndsAt = time + CHAOS_EVENT_MS;
+    await vi.waitFor(() => expect([countOf(ana), countOf(luis)]).toEqual([DUCK_RAIN_COUNT + 1, DUCK_RAIN_COUNT + 1]));
+    const late = await enter('Eva');
+    expect([...late.state.ducks.values()].filter((duck) => duck.rain)).toHaveLength(DUCK_RAIN_COUNT);
+    time += CHAOS_EVENT_MS;
+    await vi.waitFor(() => expect([countOf(ana), countOf(luis), countOf(late)]).toEqual([1, 1, 1]));
+    await Promise.all([ana, luis, late].map((room) => room.leave()));
   });
 });

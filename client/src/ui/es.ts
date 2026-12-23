@@ -72,7 +72,7 @@ export const es = {
   connection: { reconnecting: 'Se cortó la conexión. Reconectando...' },
   focus: { banner: 'Modo foco', toggle: 'Modo foco', on: 'Activado', off: 'Desactivado', over: 'Modo foco desactivado' },
   chaos: {
-    names: { disco: 'Modo disco', blackout: 'Apagón', lowGravity: 'Gravedad baja' },
+    names: { disco: 'Modo disco', blackout: 'Apagón', lowGravity: 'Gravedad baja', duckRain: 'Lluvia de patos' },
     started: (name: string) => `Empieza: ${name}`,
     over: (name: string) => `Terminó: ${name}`,
     refused: { focus: 'No disponible en modo foco', writing: 'No disponible durante la escritura privada', running: 'Hay un evento en marcha', resting: (clock: string) => `Descansa: vuelve en ${clock}`, goose: 'El ganso anda suelto', waiting: (clock: string) => `Espera ${clock} para soltar otro` },

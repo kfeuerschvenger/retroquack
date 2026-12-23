@@ -14,7 +14,7 @@ export const Person = schema(
 );
 export type Person = SchemaType<typeof Person>;
 
-export const DuckState = schema({ x: t.uint16(), y: t.uint16() }, 'DuckState');
+export const DuckState = schema({ x: t.uint16(), y: t.uint16(), rain: t.boolean() }, 'DuckState');
 export type DuckState = SchemaType<typeof DuckState>;
 
 /** The goose that chases the released ducks out. Its position means something only while it is present. */

@@ -1,6 +1,7 @@
 import { DIRECTIONS, facing, type Direction, type DuckEvent, type Point } from '@retroquack/shared';
 import type Phaser from 'phaser';
 import { es } from '../ui/es.ts';
+import { arrivalPose, dropHeight, LEAVE_MS, leaveAlpha, type Arrival } from './duckRain.ts';
 import { createGlow, shadowTexture } from './textures.ts';
 import { Track } from './Track.ts';
 
@@ -36,6 +37,9 @@ const QUACK_DEPTH = 950;
 const SPIN_STEP_MS = 110;
 const RATES = { idle: 4, walk: 8, quack: 8 };
 
+/** Over the furniture while it falls. */
+const FALL_DEPTH = 940;
+
 /** Draws one duck. The server decides where it goes and what it does. */
 export class Duck {
   private readonly scene: Phaser.Scene;
@@ -52,6 +56,12 @@ export class Duck {
   private hovered = false;
   private takesPokes = true;
   private readonly centre: Point = { x: 0, y: 0 };
+  /** Whether it fell with a duck rain, and so fades out when it leaves. */
+  rain = false;
+  private arrival: Arrival | null = null;
+  /** How far over its landing spot the fall starts. */
+  private drop = 0;
+  private leftAt: number | null = null;
 
   constructor(scene: Phaser.Scene, at: Point, onPoke: () => void) {
     this.scene = scene;
@@ -107,6 +117,23 @@ export class Duck {
     else {this.spin();}
   }
 
+  /** Makes it show up with a fall from over the view, or a fade, from a time of the browser on. */
+  arrive(arrival: Arrival): void {
+    this.arrival = arrival;
+    this.drop = dropHeight(this.position.y, this.scene.cameras.main.worldView.y);
+    this.sprite.setAlpha(0);
+    this.shadow.setAlpha(0);
+  }
+
+  /** Starts to fade it out. It stays drawn until it is `gone`. */
+  leave(time: number): void {
+    this.leftAt = time;
+  }
+
+  gone(time: number): boolean {
+    return this.leftAt !== null && time - this.leftAt >= LEAVE_MS;
+  }
+
   /** The point of the body that a light is centred on. */
   get middle(): Point {
     this.centre.x = this.sprite.x;
@@ -132,7 +159,8 @@ export class Duck {
     this.hop = Math.max(0, this.hop - seconds);
     const { x, y } = this.position;
     const height = Math.round(Math.abs(Math.sin((this.hop / HOP_SECONDS) * Math.PI * 2)) * HOP_HEIGHT);
-    sprite.setPosition(x, y - height - float).setDepth(y);
+    const lift = this.enter(time);
+    sprite.setPosition(x, y - height - float - lift).setDepth(lift > 0 ? FALL_DEPTH : y);
     this.shadow.setPosition(x, y - 1);
     this.glow
       .setFrame(sprite.frame.name)
@@ -146,6 +174,16 @@ export class Duck {
     this.sprite.destroy();
     this.glow.destroy();
     this.shadow.destroy();
+  }
+
+  /** Applies the arrival and the leaving of a rain duck, and answers how far over the floor the arrival holds it. */
+  private enter(time: number): number {
+    if (!this.arrival && this.leftAt === null) {return 0;}
+    const { lift, alpha } = arrivalPose(this.arrival, time, this.drop);
+    const shown = alpha * leaveAlpha(this.leftAt, time);
+    this.sprite.setAlpha(shown);
+    this.shadow.setAlpha(shown);
+    return lift;
   }
 
   /** Hops twice, opens the beak and says its line. */
