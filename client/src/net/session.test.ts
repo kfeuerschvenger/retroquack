@@ -197,6 +197,8 @@ describe('the connection', () => {
     expect(session.getConnection()).toEqual({ online: false, ended: false });
     expect(room.sentOf('requestNotes')).toEqual([]);
     room.trigger('reconnect');
+    expect(session.getConnection()).toEqual({ online: false, ended: false });
+    room.changeState();
     expect(session.getConnection()).toEqual({ online: true, ended: false });
     // What changed in the notes while the connection was down is lost, so they are asked for again with the keys that this browser holds.
     expect(room.sentOf('requestNotes')).toEqual([{ keys: [] }]);

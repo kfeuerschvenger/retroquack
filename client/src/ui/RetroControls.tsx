@@ -1,5 +1,5 @@
 import {
-  documentText, hasVisibleText, isPrivateWriting, neighbourPhase, retroEditable, SPRINT_MAX, SUBTITLE_MAX_LENGTH, TIMER_ADD_PRESETS, TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, TIMER_PRESETS, TITLE_MAX_LENGTH, votingAllowed,
+  documentText, hasVisibleText, isPrivateWriting, neighbourPhase, retroEditable, SPRINT_MAX, SUBTITLE_MAX_LENGTH, TIMER_ADD_PRESETS, TITLE_MAX_LENGTH, votingAllowed,
   type Phase, type RetroAnswer, type RichDocument, type VoteStart,
 } from '@retroquack/shared';
 import type { Editor } from '@tiptap/react';
@@ -9,6 +9,7 @@ import type { RetroView } from '../net/useRetro.ts';
 import { ConfirmDialog } from './ConfirmDialog.tsx';
 import { es } from './es.ts';
 import { LazyRichEditor } from './LazyRichEditor.tsx';
+import { TimerDialog } from './TimerDialog.tsx';
 import { useRequest, type Answer } from './useRequest.ts';
 import { VoteForm, type VoteNote } from './VoteDialog.tsx';
 
@@ -98,9 +99,7 @@ export function RetroControls({ retro, voteNotes = [], onBusy, openFailed = fals
         <EditForm retro={retro} titleEditorRef={titleEditorRef} onEdit={onEdit} onDone={closeDialog} />
       </ControlsDialog>
 
-      <ControlsDialog open={dialog === 'timer'} onClose={closeDialog} className="small-card" describedBy="timer-description">
-        <TimerForm onStart={onStartTimer} onDone={closeDialog} />
-      </ControlsDialog>
+      <TimerDialog open={dialog === 'timer'} running={retro.timerEndsAt > 0} onStart={onStartTimer} onClose={closeDialog} />
 
       <ControlsDialog open={dialog === 'vote'} onClose={closeDialog} className="small-card create-card" describedBy="vote-description">
         <VoteForm notes={voteNotes} onStart={onStartVote} onDone={closeDialog} />
@@ -141,25 +140,45 @@ function PhaseButtons({ retro, phase, pending, unreviewed, run, onDialog, onMove
   const editable = retroEditable(phase);
   const canStartVote = votingAllowed(phase) && retro.vote?.status !== 'open';
   return (
-    <div className="flex flex-wrap gap-2">
-      {editable && (
-        <button type="button" className="small-button" aria-haspopup="dialog" onClick={() => onDialog('edit')}>
-          {es.retro.controls.edit}
-        </button>
+    <>
+      <ControlGroup legend={es.retro.controls.phaseGroup}>
+        <MoveButtons phase={phase} pending={pending} unreviewed={unreviewed} run={run} onDialog={onDialog} onMove={onMove} />
+      </ControlGroup>
+      {isPrivateWriting(phase) && (
+        <ControlGroup legend={es.retro.controls.timerGroup}>
+          <TimerButtons running={retro.timerEndsAt > 0} pending={pending} run={run} onDialog={onDialog} onAddTime={onAddTime} onStopTimer={onStopTimer} />
+        </ControlGroup>
       )}
-      {editable && (
-        <button type="button" className="small-button" aria-haspopup="dialog" onClick={() => onDialog('discard')}>
-          {es.retro.controls.discard}
-        </button>
+      {(editable || canStartVote) && (
+        <div className="flex flex-wrap gap-2">
+          {editable && (
+            <button type="button" className="small-button" aria-haspopup="dialog" onClick={() => onDialog('edit')}>
+              {es.retro.controls.edit}
+            </button>
+          )}
+          {editable && (
+            <button type="button" className="small-button" aria-haspopup="dialog" onClick={() => onDialog('discard')}>
+              {es.retro.controls.discard}
+            </button>
+          )}
+          {canStartVote && (
+            <button type="button" className="small-button" aria-haspopup="dialog" onClick={() => onDialog('vote')}>
+              {es.vote.start}
+            </button>
+          )}
+        </div>
       )}
-      <MoveButtons phase={phase} pending={pending} unreviewed={unreviewed} run={run} onDialog={onDialog} onMove={onMove} />
-      {canStartVote && (
-        <button type="button" className="small-button" aria-haspopup="dialog" onClick={() => onDialog('vote')}>
-          {es.vote.start}
-        </button>
-      )}
-      <TimerButtons phase={phase} running={retro.timerEndsAt > 0} pending={pending} run={run} onDialog={onDialog} onAddTime={onAddTime} onStopTimer={onStopTimer} />
-    </div>
+    </>
+  );
+}
+
+/** Controls that act on the same thing, named by it, in one row. */
+function ControlGroup({ legend, children }: Readonly<{ legend: string; children: ReactNode }>) {
+  return (
+    <fieldset className="control-group min-w-0">
+      <legend>{legend}</legend>
+      <div className="control-row">{children}</div>
+    </fieldset>
   );
 }
 
@@ -178,13 +197,15 @@ function MoveButtons({ phase, pending, unreviewed, run, onDialog, onMove }: Read
   return (
     <>
       {back && (
-        <button type="button" className="small-button" aria-disabled={pending} onClick={() => void run(() => onMove(phase, 'back'))}>
-          {es.retro.controls.back(es.retro.phases[back])}
+        <button type="button" className="small-button" aria-label={es.retro.controls.back(es.retro.phases[back])} aria-disabled={pending} onClick={() => void run(() => onMove(phase, 'back'))}>
+          <span aria-hidden>← </span>
+          {es.retro.phases[back]}
         </button>
       )}
       {next ? (
-        <button type="button" className="small-button next-button" aria-disabled={pending} onClick={() => void run(() => onMove(phase, 'next'))}>
-          {es.retro.controls.next(es.retro.phases[next])}
+        <button type="button" className="small-button next-button" aria-label={es.retro.controls.next(es.retro.phases[next])} aria-disabled={pending} onClick={() => void run(() => onMove(phase, 'next'))}>
+          {es.retro.phases[next]}
+          <span aria-hidden> →</span>
         </button>
       ) : (
         <button type="button" className="small-button next-button" aria-haspopup="dialog" aria-disabled={unreviewed > 0} aria-describedby={unreviewed > 0 ? 'close-pending' : undefined} onClick={() => unreviewed === 0 && onDialog('close')}>
@@ -196,7 +217,6 @@ function MoveButtons({ phase, pending, unreviewed, run, onDialog, onMove }: Read
 }
 
 interface TimerButtonsProps extends Pick<RetroActions, 'onAddTime' | 'onStopTimer'> {
-  phase: Phase;
   running: boolean;
   pending: boolean;
   run: Run;
@@ -204,8 +224,7 @@ interface TimerButtonsProps extends Pick<RetroActions, 'onAddTime' | 'onStopTime
 }
 
 /** The timer exists while people write privately: start it, or add time to it and stop it once it runs. */
-function TimerButtons({ phase, running, pending, run, onDialog, onAddTime, onStopTimer }: Readonly<TimerButtonsProps>) {
-  if (!isPrivateWriting(phase)) {return null;}
+function TimerButtons({ running, pending, run, onDialog, onAddTime, onStopTimer }: Readonly<TimerButtonsProps>) {
   if (!running) {
     return (
       <button type="button" className="small-button" aria-haspopup="dialog" onClick={() => onDialog('timer')}>
@@ -216,7 +235,7 @@ function TimerButtons({ phase, running, pending, run, onDialog, onAddTime, onSto
   return (
     <>
       {TIMER_ADD_PRESETS.map((minutes) => (
-        <button key={minutes} type="button" className="small-button" aria-disabled={pending} onClick={() => void run(() => onAddTime(minutes))}>
+        <button key={minutes} type="button" data-add-time className="small-button" aria-disabled={pending} onClick={() => void run(() => onAddTime(minutes))}>
           {es.retro.timerDialog.add(minutes)}
         </button>
       ))}
@@ -309,57 +328,5 @@ function EditForm({ retro, titleEditorRef, onEdit, onDone }: Readonly<{ retro: R
         </button>
       </div>
     </form>
-  );
-}
-
-function TimerForm({ onStart, onDone }: Readonly<{ onStart: RetroActions['onStartTimer']; onDone: () => void }>) {
-  const [custom, setCustom] = useState('');
-  const { run, pending: starting, message, fail } = useRequest(es.retro.problems);
-
-  const start = async (minutes: number) => {
-    if (starting) {return;}
-    if (!Number.isInteger(minutes) || minutes < TIMER_MIN_MINUTES || minutes > TIMER_MAX_MINUTES) {
-      fail('badMinutes');
-      return;
-    }
-    if (await run(() => onStart(minutes))) {onDone();}
-  };
-
-  const submit = (event: SyntheticEvent) => {
-    event.preventDefault();
-    void start(custom.trim() === '' ? Number.NaN : Number(custom));
-  };
-
-  return (
-    <div className="flex flex-col gap-3">
-      <Dialog.Title className="font-display text-2xl font-bold">{es.retro.timerDialog.title}</Dialog.Title>
-      <Dialog.Description id="timer-description" className="text-[#4b556b]">
-        {es.retro.timerDialog.description}
-      </Dialog.Description>
-      <div className="flex flex-wrap gap-2">
-        {TIMER_PRESETS.map((minutes) => (
-          <button key={minutes} type="button" className="small-button" aria-disabled={starting} onClick={() => void start(minutes)}>
-            {es.retro.timerDialog.preset(minutes)}
-          </button>
-        ))}
-      </div>
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-        <label className="field">
-          <span>{es.retro.timerDialog.custom}</span>
-          <input type="number" inputMode="numeric" min={TIMER_MIN_MINUTES} max={TIMER_MAX_MINUTES} value={custom} onChange={(event) => setCustom(event.target.value)} />
-        </label>
-        <p role="alert" className="problem empty:hidden">
-          {message}
-        </p>
-        <div className="flex justify-end gap-3">
-          <Dialog.Close type="button" className="small-button">
-            {es.retro.timerDialog.cancel}
-          </Dialog.Close>
-          <button type="submit" aria-disabled={starting} className="main-button">
-            {es.retro.timerDialog.start}
-          </button>
-        </div>
-      </form>
-    </div>
   );
 }

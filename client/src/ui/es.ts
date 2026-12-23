@@ -37,6 +37,7 @@ export const es = {
     pointer: 'Clic',
   },
   sound: { mute: 'Silenciar' },
+  motion: { current: (option: string) => `Animaciones: ${option}`, options: { system: 'Sistema', full: 'Siempre', reduced: 'Reducidas' } },
   emotes: {
     label: 'Reacciones',
     wave: 'Saludar',
@@ -161,6 +162,7 @@ export const es = {
     timer: {
       left: (time: string) => `Quedan ${time}`,
       over: 'Se acabó el tiempo. Quien facilita decide cuándo seguir.',
+      added: (minutes: number) => (minutes === 1 ? 'Se sumó 1 minuto al temporizador.' : `Se sumaron ${minutes} minutos al temporizador.`),
     },
     marks: {
       label: 'Cómo vas con tu escritura',
@@ -182,7 +184,9 @@ export const es = {
       discard: 'Descartar retro',
       openFailed: 'No se pudo abrir la retro. Prueba con "Nueva retro".',
       next: (phase: string) => `Siguiente: ${phase}`,
-      back: (phase: string) => `Volver a: ${phase}`,
+      back: (phase: string) => `Volver a ${phase}`,
+      phaseGroup: 'Fase',
+      timerGroup: 'Temporizador',
       close: CLOSE_RETRO,
       unreviewed: (count: number) => (count === 1 ? 'Falta decidir sobre 1 acción. Mantén o descarta cada acción en el tablero.' : `Faltan ${count} acciones por decidir. Mantén o descarta cada acción en el tablero.`),
     },

@@ -1,6 +1,6 @@
 import { PLAYER_START, WALL_HEIGHT, WORLD } from '@retroquack/shared';
-import { describe, expect, it } from 'vitest';
-import { cameraZoom, standingOffset } from './camera.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { applyMotion, cameraZoom, standingOffset } from './camera.ts';
 import { animationArea, frameArea, frameIndex, recolour, SHEET } from './paint.ts';
 import { Track } from './Track.ts';
 
@@ -88,5 +88,22 @@ describe('the arrival camera', () => {
     expect(standingOffset(720, 2, 600)).toBe(100);
     expect(standingOffset(720, 2, 100)).toBe(0);
     expect(standingOffset(300, 3, 235)).toBe(0);
+  });
+});
+
+describe('a change of the setting of the animations', () => {
+  it('hides the dust and makes the camera keep up at once, and undoes both', () => {
+    const emitter = { setVisible: vi.fn() };
+    const camera = { setLerp: vi.fn() };
+    applyMotion(true, [emitter], camera);
+    expect(emitter.setVisible).toHaveBeenLastCalledWith(false);
+    expect(camera.setLerp).toHaveBeenLastCalledWith(1, 1);
+    applyMotion(false, [emitter], camera);
+    expect(emitter.setVisible).toHaveBeenLastCalledWith(true);
+    expect(camera.setLerp.mock.lastCall?.[0]).toBeLessThan(1);
+  });
+
+  it('can arrive before the office is built', () => {
+    expect(() => applyMotion(true, [])).not.toThrow();
   });
 });

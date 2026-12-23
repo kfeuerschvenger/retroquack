@@ -1,7 +1,7 @@
 import { CATALOGUE, DIRECTIONS, type Animation, type Look } from '@retroquack/shared';
-import { useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { animationArea } from '../office/paint.ts';
+import { useReducedSetting } from '../ui/useMotion.ts';
 import { CharacterCanvas } from './CharacterCanvas.tsx';
 import { editorTexts } from './texts.ts';
 
@@ -22,7 +22,7 @@ const TURN = ['down', 'left', 'up', 'right'] as const;
 
 /** The character in movement, with a button to turn it. */
 export function CharacterPreview({ look }: Readonly<{ look: Look }>) {
-  const still = useReducedMotion();
+  const still = useReducedSetting();
   const [move, setMove] = useState<Move>('idle');
   const [side, setSide] = useState(0);
   const [tick, setTick] = useState(0);

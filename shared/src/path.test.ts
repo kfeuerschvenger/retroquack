@@ -6,6 +6,8 @@ import { Floor, type Point } from './path.ts';
 const SPOTS = Object.values(PLACES).map((place) => place.spot);
 const { at: FEEDBACK, spot: FEEDBACK_SPOT } = PLACES.feedback;
 const NEWS_SPOT = PLACES.news.spot;
+/** The sweep over every free spot runs hundreds of path searches, which the coverage instrumentation slows past the default 5 s. */
+const SWEEP_TIMEOUT_MS = 30_000;
 import { voteZones } from './vote.ts';
 
 const bounds = { left: 0, top: 0, right: 200, bottom: 200 };
@@ -120,5 +122,5 @@ describe('the office layout', () => {
         expectClear(floor, PLAYER_START, path);
       }
     }
-  });
+  }, SWEEP_TIMEOUT_MS);
 });

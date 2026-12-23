@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { recallRetroBarCollapsed, rememberRetroBarCollapsed } from '../net/retroBarCollapsed.ts';
 import { formatClock, useCountdown, type RetroView } from '../net/useRetro.ts';
 import { es } from './es.ts';
+import { TimeAdded } from './TimeAdded.tsx';
+import { useTimeAdded, type Added } from './useTimeAdded.ts';
 
 /** How long the minimised pill stays highlighted after the phase changes. */
 const CHANGE_CUE_MS = 4000;
@@ -14,16 +16,19 @@ interface Props {
   onMark: (mark: ReadyMark | 'none') => void;
   /** Whether this person facilitates, who sees the names behind the counts. */
   facilitating: boolean;
+  /** Whether the connection is up and its state is current. */
+  online?: boolean;
   /** The controls of the facilitator, drawn inside the same card. */
   children?: ReactNode;
 }
 
 /** The phase of the open retro for everybody, with the timer and the marks of private writing. Without an open retro it only holds the controls of the facilitator. */
-export function RetroBar({ retro, now, onMark, facilitating, children }: Readonly<Props>) {
+export function RetroBar({ retro, now, onMark, facilitating, online = true, children }: Readonly<Props>) {
   const { phase } = retro;
   const remaining = useCountdown(retro.timerEndsAt, now);
   const [collapsed, setCollapsed] = useState(recallRetroBarCollapsed);
   const { timing, over } = timerOf(phase, remaining);
+  const added = useTimeAdded(retro.id, retro.timerEndsAt, now, online);
   const [changed, setChanged] = useState(false);
   const previousPhase = useRef(phase);
   // Only a phase that differs from the one of the last render is a change: mounting, or folding the card, is not.
@@ -42,7 +47,7 @@ export function RetroBar({ retro, now, onMark, facilitating, children }: Readonl
 
   return (
     <>
-      <Announcements phase={phase} over={over} />
+      <Announcements phase={phase} over={over} added={added} />
       {(phase || children) && (
         <section aria-label={es.retro.label} className="retro-bar" data-collapsed={collapsed || undefined}>
           {collapsed && <Pill phase={phase} timing={timing} over={over} changed={changed} />}
@@ -60,6 +65,7 @@ export function RetroBar({ retro, now, onMark, facilitating, children }: Readonl
           </button>
         </section>
       )}
+      {added && timing !== null && <TimeAdded key={added.serial} minutes={added.minutes} />}
     </>
   );
 }
@@ -70,14 +76,16 @@ function timerOf(phase: Phase | null, remaining: number | null): { timing: numbe
   return { timing, over: timing !== null && timing <= 0 };
 }
 
-/** The only things announced are a change of phase and the end of the timer. These regions are always in the page, so that a change of their text is read once, expanded or not. */
-function Announcements({ phase, over }: Readonly<{ phase: Phase | null; over: boolean }>) {
+/** The only things announced are a change of phase, time added to the timer and its end. These regions are always in the page, so that a change of their text is read once, expanded or not. */
+function Announcements({ phase, over, added }: Readonly<{ phase: Phase | null; over: boolean; added: Added | null }>) {
   const announcement = phase ? `${es.retro.step(PHASES.indexOf(phase) + 1, PHASES.length)}: ${es.retro.phases[phase]}` : '';
   return (
     <>
       <output className="sr-only">{announcement}</output>
       {/* Always mounted and independent of the minimised state, so folding or unfolding the card never changes its text and the end of the timer is read once. */}
       <output className="sr-only">{over && es.retro.timer.over}</output>
+      {/* A new element for each addition, so that two that read the same are both announced. */}
+      <output className="sr-only">{added && <span key={added.serial}>{es.retro.timer.added(added.minutes)}</span>}</output>
     </>
   );
 }
@@ -88,7 +96,7 @@ function Pill({ phase, timing, over, changed }: Readonly<{ phase: Phase | null; 
     <p className="retro-pill" data-over={over || undefined} data-changed={changed || undefined}>
       <span className="retro-pill-phase">{phase ? es.retro.phases[phase] : es.retro.panel.noRetro}</span>
       {timing !== null && (
-        <span className="retro-pill-time" aria-hidden>
+        <span className="retro-pill-time" data-countdown aria-hidden>
           {formatClock(timing)}
         </span>
       )}
@@ -128,7 +136,7 @@ function Countdown({ remaining }: Readonly<{ remaining: number }>) {
   const over = remaining <= 0;
   return (
     <div className="retro-timer-box" data-over={over || undefined}>
-      <p role="timer" className="retro-timer" aria-label={over ? undefined : es.retro.timer.left(formatClock(remaining))}>
+      <p role="timer" className="retro-timer" data-countdown aria-label={over ? undefined : es.retro.timer.left(formatClock(remaining))}>
         <span aria-hidden>{formatClock(remaining)}</span>
       </p>
       {/* Only drawn here: the live region that announces the end sits outside the card. It warns and never blocks anybody. */}

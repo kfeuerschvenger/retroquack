@@ -94,7 +94,8 @@ export class OfficeSession {
     const clock = setInterval(() => this.askForClock(), CLOCK_INTERVAL_MS);
     room.onDrop(() => this.change({ online: false }));
     room.onReconnect(() => {
-      this.change({ online: true });
+      // The server sends the whole state once the connection is back. It is online only with that state, so that nothing compares against what was there before the loss.
+      room.onStateChange.once(() => this.change({ online: true }));
       // Changes to the notes that arrived while the connection was down are lost, so they are asked for again.
       this.notes.request();
     });

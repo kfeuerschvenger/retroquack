@@ -8,7 +8,7 @@ import type { Highlight, OfficeBridge, ScreenRect } from '../bridge/officeBridge
 import type { OfficeSession } from '../net/session.ts';
 import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, runAction, triggerObject, usableBy, type ObjectId } from '../objects/registry.ts';
 import { Avatar } from './Avatar.ts';
-import { cameraZoom, standingOffset } from './camera.ts';
+import { applyMotion, cameraFollow, cameraZoom, standingOffset } from './camera.ts';
 import { Duck } from './Duck.ts';
 import { Furniture } from './Furniture.ts';
 import { nearestInReach } from './reach.ts';
@@ -56,9 +56,8 @@ const VARIANT_COLUMN_STEP = 7;
 const VARIANT_ROW_STEP = 5;
 const VARIANT_MIX_PERIOD = 3;
 
-/** The time that the wave of a pending object takes to go round, and the share of the way that the camera takes to a person each frame. */
+/** The time that the wave of a pending object takes to go round. */
 const WAVE_PERIOD_MS = 260;
-const CAMERA_FOLLOW = 0.12;
 
 /** A colour written the way CSS writes it, without the hash, as the number that Phaser takes. */
 function hexColour(hex: string): number {
@@ -82,7 +81,8 @@ interface Colleague {
 export class OfficeScene extends Phaser.Scene {
   private readonly bridge: OfficeBridge;
   private readonly session: OfficeSession;
-  private readonly reducedMotion: boolean;
+  private reducedMotion: boolean;
+  private dust: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   private readonly floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
   private readonly colleagues = new Map<string, Colleague>();
   private me!: Avatar;
@@ -107,6 +107,12 @@ export class OfficeScene extends Phaser.Scene {
     this.bridge = bridge;
     this.session = session;
     this.reducedMotion = reducedMotion;
+  }
+
+  /** Follows the setting of the animations while the office is open. */
+  setReducedMotion(reduced: boolean): void {
+    this.reducedMotion = reduced;
+    applyMotion(reduced, this.dust, this.cameras?.main);
   }
 
   preload(): void {
@@ -185,7 +191,6 @@ export class OfficeScene extends Phaser.Scene {
   private buildAtmosphere(): void {
     const daylight = daylightTexture(this, DAYLIGHT_SIZE.width, DAYLIGHT_SIZE.height);
     for (const x of DAYLIGHT) {this.add.image(x, WALL_HEIGHT, daylight).setOrigin(0).setDepth(SHADOW_DEPTH).setBlendMode(Phaser.BlendModes.ADD);}
-    if (this.reducedMotion) {return;}
     const dust = this.textures.createCanvas('dust', 1, 1);
     if (!dust) {
       throw new Error('The texture dust already exists');
@@ -193,11 +198,11 @@ export class OfficeScene extends Phaser.Scene {
     dust.context.fillStyle = '#fff6d8';
     dust.context.fillRect(0, 0, 1, 1);
     dust.refresh();
-    for (const x of DAYLIGHT) {this.addDust(x);}
+    this.dust = DAYLIGHT.map((x) => this.addDust(x).setVisible(!this.reducedMotion));
   }
 
-  private addDust(left: number): void {
-    this.add
+  private addDust(left: number): Phaser.GameObjects.Particles.ParticleEmitter {
+    return this.add
       .particles(left, 0, 'dust', {
         x: { min: 16, max: 176 },
         y: { min: 100, max: 280 },
@@ -438,7 +443,7 @@ export class OfficeScene extends Phaser.Scene {
     // Phaser puts the camera at the target minus the offset, so a positive offset leaves this person below the middle.
     const below = standingOffset(height, zoom, this.me.y);
     camera.setSize(width, height).setZoom(zoom).setBounds(0, 0, WORLD.width, WORLD.height);
-    const follow = this.reducedMotion ? 1 : CAMERA_FOLLOW;
+    const follow = cameraFollow(this.reducedMotion);
     camera.startFollow(this.me.sprite, true, follow, follow, 0, below);
     camera.centerOn(this.me.x, this.me.y - below);
   }
