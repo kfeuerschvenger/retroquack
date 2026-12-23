@@ -4,11 +4,13 @@ import sys
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from build import drawings  # noqa: E402
 from canvas import PALETTE, Canvas  # noqa: E402
+from office import word  # noqa: E402
 
 SPRITES = drawings()
 
@@ -28,6 +30,37 @@ def test_tiles_have_no_holes(name):
 @pytest.mark.parametrize("name", ["cabinet", "wardrobe", "news", "board", "feedback"])
 def test_open_and_closed_furniture_share_a_size(name):
     assert SPRITES[f"{name}-open"].size == SPRITES[f"{name}-closed"].size
+
+
+@pytest.mark.parametrize("name", ["gong-strike-1", "gong-strike-2"])
+def test_strike_frames_share_the_size_of_the_still_gong(name):
+    assert SPRITES[name].size == SPRITES["gong-closed"].size
+
+
+@pytest.mark.parametrize("name", ["mirror-ball", "beacon"])
+def test_the_turns_of_a_lamp_share_a_size_and_differ(name):
+    first, second = SPRITES[f"{name}-1"], SPRITES[f"{name}-2"]
+    assert first.size == second.size
+    assert first.tobytes() != second.tobytes()
+
+
+def test_the_sign_of_the_red_button_is_written_across_its_plate():
+    c = Canvas(43, 46)
+    word(c, "PRESIONAR", 28, "271920")
+    button = SPRITES["red-button"]
+    assert c.cells
+    assert all(button.getpixel(cell)[:3] == (0x27, 0x19, 0x20) for cell in c.cells)
+    assert min(x for x, _ in c.cells) >= 3
+    assert max(x for x, _ in c.cells) < 40
+
+
+def test_the_lamp_of_the_helmet_is_seen_from_every_side_but_behind():
+    helmets = {facing: SPRITES[f"helmet-{facing}"] for facing in ("down", "up", "left", "right")}
+    lens = (0xC8, 0xE8, 0xFA, 255)
+    seen = {facing for facing, image in helmets.items() if lens in [colour for _, colour in image.getcolors(1 << 20)]}
+    assert seen == {"down", "left", "right"}
+    assert len({image.size for image in helmets.values()}) == 1
+    assert helmets["right"].tobytes() == helmets["left"].transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes()
 
 
 def test_drawing_twice_gives_the_same_result():

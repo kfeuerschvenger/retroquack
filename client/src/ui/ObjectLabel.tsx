@@ -16,7 +16,7 @@ const clamp = (value: number, low: number, high: number) => Math.max(low, Math.m
  *
  * The object moves on screen with the camera, which is every frame while a person walks. The button follows it through its own style, outside React, and only while it can be seen: an invisible label cannot be pointed at, and it is put in place before it shows or takes the focus.
  */
-export function ObjectLabel({ bridge, id }: Readonly<{ bridge: OfficeBridge; id: ObjectId }>) {
+export function ObjectLabel({ bridge, id, locked = false, refusal = null }: Readonly<{ bridge: OfficeBridge; id: ObjectId; locked?: boolean; refusal?: string | null }>) {
   const present = useSyncExternalStore(bridge.subscribe, () => bridge.getState().objects[id] !== undefined);
   const mode = useSyncExternalStore(bridge.subscribe, () => {
     const { highlight } = bridge.getState();
@@ -40,12 +40,18 @@ export function ObjectLabel({ bridge, id }: Readonly<{ bridge: OfficeBridge; id:
   }, [bridge, follow, shown, present]);
 
   if (!present) {return null;}
-  const { name, action } = declarationOf(id).label;
+  const { name, action, restricted } = declarationOf(id).label;
+  // Why using it would do nothing, which takes the place of what it does.
+  const reason = locked ? restricted : refusal;
+  const blocked = locked || refusal !== null;
   return (
     <button
       ref={button}
       type="button"
-      onClick={() => triggerObject(bridge, id)}
+      aria-disabled={blocked || undefined}
+      onClick={() => {
+        if (!blocked) {triggerObject(bridge, id);}
+      }}
       onFocus={() => {
         follow();
         bridge.emit('focusObject', id);
@@ -55,8 +61,8 @@ export function ObjectLabel({ bridge, id }: Readonly<{ bridge: OfficeBridge; id:
       className={`object-label ${shown ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
     >
       <strong className="font-pixel text-base">{name}</strong>
-      <span>{action}</span>
-      <kbd>{es.objects[mode === 'pointer' ? 'pointer' : 'key']}</kbd>
+      <span>{reason ?? action}</span>
+      {!blocked && <kbd>{es.objects[mode === 'pointer' ? 'pointer' : 'key']}</kbd>}
     </button>
   );
 }

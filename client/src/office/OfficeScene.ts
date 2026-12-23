@@ -6,11 +6,14 @@ import Phaser from 'phaser';
 import { assetUrl } from '../assetUrl.ts';
 import type { Highlight, OfficeBridge, ScreenRect } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
-import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, runAction, triggerObject, type ObjectId } from '../objects/registry.ts';
+import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, runAction, triggerObject, usableNow, type ObjectId } from '../objects/registry.ts';
 import { Avatar } from './Avatar.ts';
-import { cameraZoom, standingOffset } from './camera.ts';
+import { applyMotion, cameraFollow, cameraZoom, screenTop, standingOffset } from './camera.ts';
 import { Duck } from './Duck.ts';
+import { EventShow, type LampWearer, type ShowFrame } from './EventShow.ts';
+import { beaconElapsed, eventView, floatHeight } from './eventView.ts';
 import { Furniture } from './Furniture.ts';
+import { nearestInReach } from './reach.ts';
 import { daylightTexture, shadowTexture } from './textures.ts';
 import { Track } from './Track.ts';
 
@@ -18,7 +21,7 @@ const SHADOW_DEPTH = 1;
 const OFFICE_SPRITES = [
   'floor-1', 'floor-2', 'floor-3', 'floor-4', 'wall', 'window', 'desk', 'computer', 'mug', 'papers',
   'chair-seat', 'chair-back', 'plant', 'rug', 'clock',
-  'poster', 'bin', 'cooler', 'sofa', 'low-table', 'bookshelf', 'coffee-counter', 'meeting-table', 'arrow',
+  'poster', 'bin', 'cooler', 'sofa', 'low-table', 'bookshelf', 'coffee-counter', 'meeting-table', 'arrow', 'mirror-ball-1', 'mirror-ball-2', 'beacon-1', 'beacon-2', 'helmet-down', 'helmet-up', 'helmet-left', 'helmet-right',
   // The pictures of the objects that people use are the ones that their declarations name.
   ...OBJECT_SPRITES,
   ...EMOTES.map((emote) => `emote-${emote}`),
@@ -55,9 +58,8 @@ const VARIANT_COLUMN_STEP = 7;
 const VARIANT_ROW_STEP = 5;
 const VARIANT_MIX_PERIOD = 3;
 
-/** The time that the wave of a pending object takes to go round, and the share of the way that the camera takes to a person each frame. */
+/** The time that the wave of a pending object takes to go round. */
 const WAVE_PERIOD_MS = 260;
-const CAMERA_FOLLOW = 0.12;
 
 /** A colour written the way CSS writes it, without the hash, as the number that Phaser takes. */
 function hexColour(hex: string): number {
@@ -81,13 +83,21 @@ interface Colleague {
 export class OfficeScene extends Phaser.Scene {
   private readonly bridge: OfficeBridge;
   private readonly session: OfficeSession;
-  private readonly reducedMotion: boolean;
+  private reducedMotion: boolean;
+  private dust: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   private readonly floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
   private readonly colleagues = new Map<string, Colleague>();
   private me!: Avatar;
   private furniture: Furniture[] = [];
   private marker!: Phaser.GameObjects.Image;
   private duck!: Duck;
+  private show!: EventShow;
+  /** Whether the last frame drew an event or its beacon. */
+  private showing = false;
+  /** What the show is drawn from. These are filled again each frame instead of made again. */
+  private readonly wearers: LampWearer[] = [];
+  private readonly glows: Point[] = [];
+  private readonly frame: ShowFrame = { view: null, beacon: null, reducedMotion: false, wearers: this.wearers, glows: this.glows, top: { x: 0, y: 0 } };
   private keys!: Keys;
   private path: Point[] = [];
   private lastSent: Point = { x: 0, y: 0 };
@@ -108,6 +118,12 @@ export class OfficeScene extends Phaser.Scene {
     this.reducedMotion = reducedMotion;
   }
 
+  /** Follows the setting of the animations while the office is open. */
+  setReducedMotion(reduced: boolean): void {
+    this.reducedMotion = reduced;
+    applyMotion(reduced, this.dust, this.cameras?.main);
+  }
+
   preload(): void {
     for (const name of OFFICE_SPRITES) {this.load.image(name, assetUrl(`office/${name}.png`));}
     this.load.spritesheet('duck', assetUrl('office/duck.png'), { frameWidth: 32, frameHeight: 32 });
@@ -125,6 +141,7 @@ export class OfficeScene extends Phaser.Scene {
     this.lastSent = { x, y };
     this.duck = new Duck(this, state.duck, () => this.session.pokeDuck());
     this.buildAtmosphere();
+    this.show = new EventShow(this);
     this.listen();
     this.syncState();
     this.fitCamera();
@@ -144,8 +161,40 @@ export class OfficeScene extends Phaser.Scene {
       avatar.place(target);
       avatar.animate(Math.hypot(dx, dy) > 0.01, seconds);
     }
-    this.duck.update(now, seconds);
+    this.updateEvent(now, seconds);
     this.updateFurniture();
+  }
+
+  /** Draws the running event of the red button. It only changes what is seen: everybody stands and walks where they did. Without an event it draws nothing and allocates nothing, past the one time that puts the office back. */
+  private updateEvent(now: number, seconds: number): void {
+    const { chaos } = this.session.state;
+    const serverTime = this.session.serverNow();
+    const view = eventView(chaos, serverTime);
+    const beacon = beaconElapsed(chaos, serverTime);
+    const height = floatHeight(view, this.reducedMotion);
+    this.duck.update(now, seconds, height);
+    const showing = view !== null || beacon !== null;
+    if (!showing && !this.showing) {return;}
+    this.showing = showing;
+    this.me.float(height);
+    for (const { avatar } of this.colleagues.values()) {avatar.float(height);}
+    const { frame } = this;
+    frame.view = view;
+    frame.beacon = beacon;
+    frame.reducedMotion = this.reducedMotion;
+    this.lightUp(view?.event === 'blackout');
+    screenTop(this.cameras.main, frame.top);
+    this.show.draw(frame);
+  }
+
+  /** Says who wears a headlamp and what glows, which is nobody and nothing outside a blackout. */
+  private lightUp(dark: boolean): void {
+    this.wearers.length = 0;
+    this.glows.length = 0;
+    if (!dark) {return;}
+    this.wearers.push(this.me.headlamp);
+    for (const { avatar } of this.colleagues.values()) {this.wearers.push(avatar.headlamp);}
+    this.glows.push(this.duck.middle);
   }
 
   private buildRoom(): void {
@@ -184,7 +233,6 @@ export class OfficeScene extends Phaser.Scene {
   private buildAtmosphere(): void {
     const daylight = daylightTexture(this, DAYLIGHT_SIZE.width, DAYLIGHT_SIZE.height);
     for (const x of DAYLIGHT) {this.add.image(x, WALL_HEIGHT, daylight).setOrigin(0).setDepth(SHADOW_DEPTH).setBlendMode(Phaser.BlendModes.ADD);}
-    if (this.reducedMotion) {return;}
     const dust = this.textures.createCanvas('dust', 1, 1);
     if (!dust) {
       throw new Error('The texture dust already exists');
@@ -192,11 +240,11 @@ export class OfficeScene extends Phaser.Scene {
     dust.context.fillStyle = '#fff6d8';
     dust.context.fillRect(0, 0, 1, 1);
     dust.refresh();
-    for (const x of DAYLIGHT) {this.addDust(x);}
+    this.dust = DAYLIGHT.map((x) => this.addDust(x).setVisible(!this.reducedMotion));
   }
 
-  private addDust(left: number): void {
-    this.add
+  private addDust(left: number): Phaser.GameObjects.Particles.ParticleEmitter {
+    return this.add
       .particles(left, 0, 'dust', {
         x: { min: 16, max: 176 },
         y: { min: 100, max: 280 },
@@ -260,7 +308,7 @@ export class OfficeScene extends Phaser.Scene {
       }),
       // An object without a window does its own thing where it stands. It counts as used, so that it stops asking for attention.
       this.bridge.on('act', (id) => {
-        find(id).open();
+        if (usableNow(id, this.session)) {find(id).open();}
         runAction(id, { session: this.session, bridge: this.bridge });
       }),
       this.bridge.on('filed', (id) => find(id).close()),
@@ -277,6 +325,8 @@ export class OfficeScene extends Phaser.Scene {
       }),
       this.session.on('emote', ({ id, emote }) => (id === this.session.id ? this.me : this.colleagues.get(id)?.avatar)?.emote(emote)),
       this.session.on('duck', (event) => this.duck.act(event)),
+      // With reduced motion the banner of focus mode is the only sign of a strike.
+      this.session.on('gong', () => find('gong').strike(this.reducedMotion)),
     ];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.release, this);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.release, this);
@@ -388,7 +438,7 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private nearFurniture(): Furniture | undefined {
-    return this.furniture.find((item) => item.isNear(this.me));
+    return nearestInReach(this.furniture, this.me);
   }
 
   private updateFurniture(): void {
@@ -411,7 +461,12 @@ export class OfficeScene extends Phaser.Scene {
           return false;
       }
     };
-    for (const item of this.furniture) {item.update(highlight?.id === item.id, wave, pending(item));}
+    for (const item of this.furniture) {
+      // The highlight also shows the label, which tells a person why they may not use an object. The glow and the arrow are only for who may.
+      const usable = usableNow(item.id, this.session);
+      item.offer(usable);
+      item.update(usable && highlight?.id === item.id, wave, usable && pending(item));
+    }
     this.bridge.update({ highlight });
   }
 
@@ -425,8 +480,8 @@ export class OfficeScene extends Phaser.Scene {
     // Phaser puts the camera at the target minus the offset, so a positive offset leaves this person below the middle.
     const below = standingOffset(height, zoom, this.me.y);
     camera.setSize(width, height).setZoom(zoom).setBounds(0, 0, WORLD.width, WORLD.height);
-    const follow = this.reducedMotion ? 1 : CAMERA_FOLLOW;
-    camera.startFollow(this.me.sprite, true, follow, follow, 0, below);
+    const follow = cameraFollow(this.reducedMotion);
+    camera.startFollow(this.me.ground, true, follow, follow, 0, below);
     camera.centerOn(this.me.x, this.me.y - below);
   }
 }

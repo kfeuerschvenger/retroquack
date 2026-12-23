@@ -32,9 +32,13 @@ export const es = {
     wardrobe: { name: 'Ropero', action: 'Cambiar de personaje' },
     news: { name: 'Novedades', action: 'Ver qué hay de nuevo' },
     feedback: { name: 'Buzón de sugerencias', action: 'Dejar una opinión' },
+    gong: { name: 'Gong', action: 'Activar o quitar el modo foco', restricted: 'Solo quien facilita puede tocarlo' },
+    redButton: { name: 'Botón rojo', action: 'Pulsarlo para desatar el caos' },
     key: 'Enter',
     pointer: 'Clic',
   },
+  sound: { mute: 'Silenciar' },
+  motion: { current: (option: string) => `Animaciones: ${option}`, options: { system: 'Sistema', full: 'Siempre', reduced: 'Reducidas' } },
   emotes: {
     label: 'Reacciones',
     wave: 'Saludar',
@@ -65,6 +69,13 @@ export const es = {
   },
   newVersion: { message: 'Hay una versión nueva de RetroQuack.', reload: 'Recargar', dismiss: 'Ahora no' },
   connection: { reconnecting: 'Se cortó la conexión. Reconectando...' },
+  focus: { banner: 'Modo foco', toggle: 'Modo foco', on: 'Activado', off: 'Desactivado', over: 'Modo foco desactivado' },
+  chaos: {
+    names: { disco: 'Modo disco', blackout: 'Apagón', lowGravity: 'Gravedad baja' },
+    started: (name: string) => `Empieza: ${name}`,
+    over: (name: string) => `Terminó: ${name}`,
+    refused: { focus: 'No disponible en modo foco', writing: 'No disponible durante la escritura privada', running: 'Hay un evento en marcha', resting: (clock: string) => `Descansa: vuelve en ${clock}` },
+  },
   wardrobe: {
     title: 'Ropero',
     description: 'Editor de tu personaje. Los cambios se ven en la oficina cuando los guardas.',
@@ -158,6 +169,7 @@ export const es = {
     timer: {
       left: (time: string) => `Quedan ${time}`,
       over: 'Se acabó el tiempo. Quien facilita decide cuándo seguir.',
+      added: (minutes: number) => (minutes === 1 ? 'Se sumó 1 minuto al temporizador.' : `Se sumaron ${minutes} minutos al temporizador.`),
     },
     marks: {
       label: 'Cómo vas con tu escritura',
@@ -179,7 +191,9 @@ export const es = {
       discard: 'Descartar retro',
       openFailed: 'No se pudo abrir la retro. Prueba con "Nueva retro".',
       next: (phase: string) => `Siguiente: ${phase}`,
-      back: (phase: string) => `Volver a: ${phase}`,
+      back: (phase: string) => `Volver a ${phase}`,
+      phaseGroup: 'Fase',
+      timerGroup: 'Temporizador',
       close: CLOSE_RETRO,
       unreviewed: (count: number) => (count === 1 ? 'Falta decidir sobre 1 acción. Mantén o descarta cada acción en el tablero.' : `Faltan ${count} acciones por decidir. Mantén o descarta cada acción en el tablero.`),
     },

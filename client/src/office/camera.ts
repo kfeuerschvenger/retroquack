@@ -1,4 +1,4 @@
-import { WORLD } from '@retroquack/shared';
+import { WORLD, type Point } from '@retroquack/shared';
 
 /** The smallest whole zoom that leaves no empty border around the office. A whole number keeps every sprite pixel the same size on screen. */
 export function cameraZoom(width: number, height: number): number {
@@ -14,4 +14,24 @@ const FLOOR_MARGIN = 80;
 export function standingOffset(height: number, zoom: number, y: number): number {
   const visible = height / zoom;
   return Math.round(Math.min(Math.max(y - visible / 2, 0), Math.max(visible / 2 - FLOOR_MARGIN, 0)));
+}
+
+/** The share of the way that the camera takes to a person each frame. */
+const CAMERA_FOLLOW = 0.12;
+
+/** How the camera follows: smoothly, or at once when movement is reduced. */
+export function cameraFollow(reduced: boolean): number {
+  return reduced ? 1 : CAMERA_FOLLOW;
+}
+
+/** Puts the parts of the office that move on their own in line with the setting of the animations. The camera is missing until the office is built. */
+export function applyMotion(reduced: boolean, dust: readonly { setVisible: (visible: boolean) => unknown }[], camera?: { setLerp: (x: number, y: number) => unknown }): void {
+  for (const emitter of dust) {emitter.setVisible(!reduced);}
+  camera?.setLerp(cameraFollow(reduced), cameraFollow(reduced));
+}
+
+/** Writes into `into` where the middle of the top edge of the screen is for something that does not scroll with the camera. The camera still zooms such a thing around the middle of the view, so this undoes the zoom. It does not depend on where the camera looks, so what hangs there stays still during a walk. */
+export function screenTop({ width, height, zoom }: Readonly<{ width: number; height: number; zoom: number }>, into: Point): void {
+  into.x = width / 2;
+  into.y = (height - height / zoom) / 2;
 }

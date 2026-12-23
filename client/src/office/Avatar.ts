@@ -1,7 +1,8 @@
 import { DEFAULT_LOOK, type Direction, type Emote, type Point } from '@retroquack/shared';
 import Phaser from 'phaser';
+import type { LampWearer } from './EventShow.ts';
 import { looksOf, type LookTextures } from './looks.ts';
-import { isRetryable, type OFFICE_ANIMATIONS } from './paint.ts';
+import { isRetryable, officeFrameIndex, type OFFICE_ANIMATIONS } from './paint.ts';
 import { shadowTexture } from './textures.ts';
 
 /** The height of a character frame, and the row of it where the feet touch the floor. */
@@ -32,6 +33,11 @@ type Action = (typeof OFFICE_ANIMATIONS)[number];
 export class Avatar {
   readonly sprite: Phaser.GameObjects.Sprite;
   direction: Direction = 'down';
+  /** Where it stands on the floor, which floating does not change. The camera follows this. */
+  readonly ground: Point = { x: 0, y: 0 };
+  /** How far over the floor it is drawn. */
+  private lift = 0;
+  private readonly lamp: LampWearer = { x: 0, y: 0, frame: 0, depth: 0, alpha: 1, dressed: false };
   private readonly looks: LookTextures;
   private readonly shadow: Phaser.GameObjects.Image;
   private readonly tag: Phaser.GameObjects.Text;
@@ -69,11 +75,11 @@ export class Avatar {
   }
 
   get x(): number {
-    return this.sprite.x;
+    return this.ground.x;
   }
 
   get y(): number {
-    return this.sprite.y;
+    return this.ground.y;
   }
 
   /** Applies the shared description. It does nothing when nothing changed, so it can run on every update. */
@@ -88,10 +94,37 @@ export class Avatar {
   }
 
   place({ x, y }: Point): void {
-    this.sprite.setPosition(x, y).setDepth(y);
+    this.ground.x = x;
+    this.ground.y = y;
+    this.draw();
+  }
+
+  /** Draws the character, its name and its emotes over the floor, while the shadow stays on it. */
+  float(height: number): void {
+    if (height === this.lift) {return;}
+    this.lift = height;
+    this.draw();
+  }
+
+  /** How it wears a headlamp: where its feet are drawn and what of the character shows. It is the same object each time, brought up to date. */
+  get headlamp(): LampWearer {
+    const { lamp } = this;
+    lamp.dressed = this.texture !== null;
+    lamp.frame = lamp.dressed ? Number(this.sprite.frame.name) : officeFrameIndex('idle', this.direction, 0);
+    lamp.x = this.x;
+    lamp.y = this.y - this.lift;
+    lamp.depth = this.y;
+    lamp.alpha = this.sprite.alpha;
+    return lamp;
+  }
+
+  private draw(): void {
+    const { x, y } = this.ground;
+    const feet = y - this.lift;
+    this.sprite.setPosition(x, feet).setDepth(y);
     this.shadow.setPosition(x, y - 1);
-    this.tag.setPosition(x, y - NAME_HEIGHT);
-    this.bubble.setPosition(x, y - NAME_HEIGHT - BUBBLE_GAP);
+    this.tag.setPosition(x, feet - NAME_HEIGHT);
+    this.bubble.setPosition(x, feet - NAME_HEIGHT - BUBBLE_GAP);
   }
 
   /** Shows the character walking or still. A wave goes on until it ends or the person walks. */

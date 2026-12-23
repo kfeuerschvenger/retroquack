@@ -72,7 +72,7 @@ export class OfficeSession {
     // The library reconnects only after a few seconds of good connection, which would expel someone who loses the network right after entering.
     room.reconnection.minUptime = 0;
     // Messages can arrive while the office is still loading, and they mean nothing until it is there.
-    for (const type of ['correct', 'emote', 'duck', 'facilitatorAnswer', 'retroAnswer', 'feedbackAnswer', 'feedbackList'] satisfies (keyof ServerMessages)[]) {room.onMessage(type, () => {});}
+    for (const type of ['correct', 'emote', 'duck', 'gong', 'facilitatorAnswer', 'retroAnswer', 'feedbackAnswer', 'feedbackList'] satisfies (keyof ServerMessages)[]) {room.onMessage(type, () => {});}
     room.onMessage('voteAnswer', (answer: ServerMessages['voteAnswer']) => {
       // An answer that counted, and one that was refused because this connection had already answered, both mean that the vote has this person's answer.
       if (answer.id !== undefined && (answer.ok || answer.reason === 'already')) {this.markVoted(answer.id);}
@@ -94,7 +94,8 @@ export class OfficeSession {
     const clock = setInterval(() => this.askForClock(), CLOCK_INTERVAL_MS);
     room.onDrop(() => this.change({ online: false }));
     room.onReconnect(() => {
-      this.change({ online: true });
+      // The server sends the whole state once the connection is back. It is online only with that state, so that nothing compares against what was there before the loss.
+      room.onStateChange.once(() => this.change({ online: true }));
       // Changes to the notes that arrived while the connection was down are lost, so they are asked for again.
       this.notes.request();
     });
@@ -162,6 +163,15 @@ export class OfficeSession {
 
   pokeDuck(): void {
     this.send('pokeDuck', {});
+  }
+
+  /** The facilitator turns focus mode on or off. The shared state is the answer. */
+  setFocus(focus: boolean): void {
+    this.send('setFocus', { focus });
+  }
+
+  pressRedButton(): void {
+    this.send('pressRedButton', {});
   }
 
   /** The session id of whoever holds the role of facilitator, or an empty text while it is vacant. */

@@ -3,22 +3,30 @@ import { AnimatePresence } from 'motion/react';
 import { lazy, Suspense, type ComponentProps, type MouseEvent, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { OfficeBridge } from './bridge/officeBridge.ts';
 import { useAppVersion } from './net/appVersion.ts';
+import { useChaosEvent } from './net/useChaos.ts';
 import type { OfficeSession } from './net/session.ts';
 import { loadOffice } from './officeLoader.ts';
+import { useFocus } from './net/useFocus.ts';
 import { useRetro } from './net/useRetro.ts';
 import { useRoster } from './net/useRoster.ts';
 import { useVoted, useZoneStanding } from './net/useVote.ts';
-import { OBJECT_IDS } from './objects/registry.ts';
+import { OBJECT_IDS, usableBy } from './objects/registry.ts';
+import { gongSound } from './sound/gongSound.ts';
 import { BoardButton } from './ui/BoardButton.tsx';
 import { EmoteBar } from './ui/EmoteBar.tsx';
 import { es } from './ui/es.ts';
+import { EventNotice } from './ui/EventNotice.tsx';
+import { FocusBanner } from './ui/FocusBanner.tsx';
 import { HintCard } from './ui/HintCard.tsx';
+import { MotionToggle } from './ui/MotionToggle.tsx';
 import { NewVersionNotice } from './ui/NewVersionNotice.tsx';
 import { ObjectLabel } from './ui/ObjectLabel.tsx';
 import { OfficeBoundary } from './ui/OfficeBoundary.tsx';
 import { OfficeContext, RoomContext, type OfficeContextValue, type RoomContextValue } from './ui/OfficeContext.tsx';
 import { ObjectWindows } from './ui/ObjectWindows.tsx';
+import { RedButtonLabel } from './ui/RedButtonLabel.tsx';
 import { FacilitatorPanel, RetroPanel } from './ui/RetroPanel.tsx';
+import { SoundToggle } from './ui/SoundToggle.tsx';
 import { SpotlightSlot } from './ui/SpotlightSlot.tsx';
 import { useHints, type Hints } from './ui/useHints.ts';
 import { useNews } from './ui/useNews.ts';
@@ -72,11 +80,12 @@ function VoteAnnouncement({ vote }: Readonly<{ vote: VoteView | null }>) {
 }
 
 /** One column for the notices at the top, so that a long one that wraps pushes the next down and never covers it. */
-function TopNotices({ online, ended, boardOpen, version }: Readonly<{ online: boolean; ended: boolean; boardOpen: boolean; version: string | null }>) {
+function TopNotices({ online, ended, boardOpen, focus, version }: Readonly<{ online: boolean; ended: boolean; boardOpen: boolean; focus: boolean; version: string | null }>) {
   const reconnecting = !online && !ended;
   return (
     <div className="top-notices">
       <output className="connection empty:hidden">{reconnecting && es.connection.reconnecting}</output>
+      <FocusBanner active={focus} />
       <SpotlightSlot boardOpen={boardOpen} />
       <NewVersionNotice server={version} />
     </div>
@@ -98,6 +107,8 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
   const [openFailed, setOpenFailed] = useState(false);
   const roster = useRoster(session);
   const retro = useRetro(session);
+  const focus = useFocus(session);
+  const chaosEvent = useChaosEvent(session);
   const facilitating = roster.facilitator === session.id;
   const version = useAppVersion(online);
   const news = useNews();
@@ -123,6 +134,8 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
     if (ended) {onLost();}
   }, [ended, onLost]);
 
+  useEffect(() => session.on('gong', () => gongSound.strike()), [session]);
+
   const emote = useCallback((name: Emote) => session.emote(name), [session]);
 
   const { since, markSeen } = news;
@@ -132,7 +145,7 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
     () => ({ session, bridge, windows, character, onCharacter, news: { unseen, since, markSeen }, hints: { current, dismiss, skipAll } }),
     [session, bridge, windows, character, onCharacter, unseen, since, markSeen, current, dismiss, skipAll],
   );
-  const room = useMemo<RoomContextValue>(() => ({ retro, roster, facilitating, present, standing, voted }), [retro, roster, facilitating, present, standing, voted]);
+  const room = useMemo<RoomContextValue>(() => ({ retro, roster, facilitating, focus, online, present, standing, voted }), [retro, roster, facilitating, focus, online, present, standing, voted]);
 
   return (
     <OfficeContext.Provider value={office}>
@@ -143,9 +156,14 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
               <Office bridge={bridge} session={session} label={es.office.label} />
             </Suspense>
           </OfficeBoundary>
-          {OBJECT_IDS.map((id) => (
-            <ObjectLabel key={id} bridge={bridge} id={id} />
-          ))}
+          {OBJECT_IDS.map((id) =>
+            id === 'redButton' ? <RedButtonLabel key={id} bridge={bridge} /> : <ObjectLabel key={id} bridge={bridge} id={id} locked={!usableBy(id, facilitating)} />,
+          )}
+          <EventNotice event={chaosEvent} />
+          <div className="office-prefs">
+            <SoundToggle sound={gongSound} />
+            <MotionToggle />
+          </div>
           <ZoneLabels bridge={bridge} vote={vote} standing={standing} />
           <VoteAnnouncement vote={vote} />
           {open !== 'board' && <VoteSlot placement="office" />}
@@ -158,7 +176,7 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
           {ready && <EmoteBar bridge={bridge} onEmote={emote} />}
           <BoardButton bridge={bridge} />
           <AnimatePresence>{officeHint && <HintCard key={officeHint} id={officeHint} placement="office" onSkip={dismiss} onSkipAll={skipAll} />}</AnimatePresence>
-          <TopNotices online={online} ended={ended} boardOpen={open === 'board'} version={version} />
+          <TopNotices online={online} ended={ended} boardOpen={open === 'board'} focus={focus} version={version} />
           <ObjectWindows />
         </Stage>
       </RoomContext.Provider>

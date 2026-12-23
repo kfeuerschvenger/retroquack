@@ -1,4 +1,4 @@
-import type { Variants } from 'motion/react';
+import type { TargetAndTransition, Variants } from 'motion/react';
 import type { ScreenRect } from '../bridge/officeBridge.ts';
 
 /** What a window needs to know to start from, and go back to, its object. */
@@ -83,9 +83,43 @@ export const COVER: Variants = {
   filing: { rotateY: 0, opacity: 1, transition: { duration: 0.18, ease: 'easeOut' } },
 };
 
-/** The version for people who asked their system for less motion. */
+/** The version for when movement is reduced. */
 export const FADE: Variants = {
   filed: { opacity: 0 },
   open: { opacity: 1, transition: { duration: 0.15 } },
   filing: { opacity: 0, transition: { duration: 0.12 } },
+};
+
+/** How a window leaves when what it did shows somewhere else: it flies into that place, only fades, or is simply gone. */
+export type Landing = FlightOrigin | 'fade' | 'cut';
+
+/** Picks how a window leaves for a place. Without a place to go to it is simply gone, and with movement reduced it fades. */
+export function landingOn(window: ScreenRect | null, target: ScreenRect | null, still: boolean): Landing {
+  if (!window || !target || window.width === 0) {return 'cut';}
+  if (still) {return 'fade';}
+  return {
+    x: target.x + target.width / 2 - (window.x + window.width / 2),
+    y: target.y + target.height / 2 - (window.y + window.height / 2),
+    scale: target.width / window.width,
+  };
+}
+
+/** How long the backdrop takes to clear, in seconds. */
+const BACKDROP_FADE_S = 0.2;
+/** Where a window that flies into its place starts to fade, from 0 to 1. */
+const LANDING_FADE_FROM = 0.75;
+
+/** The backdrop of a window that leaves. It stops taking the pointer at once, so that the office is free while the window is still flying. */
+export const BACKDROP: Variants = {
+  exit: (landing: Landing): TargetAndTransition => ({ opacity: 0, pointerEvents: 'none', transition: { duration: landing === 'cut' ? 0 : BACKDROP_FADE_S } }),
+};
+
+/** The exit of a window, for each way of leaving. */
+export const LANDING: Variants = {
+  exit: (landing: Landing): TargetAndTransition => {
+    if (landing === 'cut') {return { opacity: 0, transition: { duration: 0 } };}
+    if (landing === 'fade') {return { opacity: 0, transition: { duration: 0.12 } };}
+    const { x, y, scale } = landing;
+    return { x, y, scale, opacity: [1, 1, 0], transition: { duration: 0.45, times: [0, LANDING_FADE_FROM, 1], ease: FILE_AWAY.drop, opacity: { duration: 0.45, times: [0, LANDING_FADE_FROM, 1] } } };
+  },
 };

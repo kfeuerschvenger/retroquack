@@ -1,7 +1,8 @@
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Dialog } from 'radix-ui';
 import { useCallback, useRef, type ReactNode } from 'react';
 import type { ScreenRect } from '../bridge/officeBridge.ts';
+import { useReducedSetting } from './useMotion.ts';
 import { COVER, FADE, FLIGHT, flightOrigin } from './windowMotion.ts';
 
 const MARGIN = 48;
@@ -28,7 +29,7 @@ interface Props {
 
 /** A window that comes out of an object of the office and goes back into it. */
 export function OfficeWindow({ open, from, maxWidth, topSpace, description, cover, onClose, onFiled, children }: Readonly<Props>) {
-  const still = useReducedMotion();
+  const still = useReducedSetting();
   const previousFocus = useRef<HTMLElement | null>(null);
   const viewport = { width: globalThis.innerWidth, height: globalThis.innerHeight + topSpace };
   const centre = { x: viewport.width / 2, y: viewport.height / 2, width: CENTRE_WIDTH, height: 0 };

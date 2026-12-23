@@ -18,6 +18,7 @@
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "@fontsource-variable/pixelify-sans": "^5.3.1",
     "@fontsource/patrick-hand": "^5.3.1",
+    "@fontsource/vt323": "^5.3.1",
     "@retroquack/shared": "^0.0.0",
     "@tiptap/extension-bold": "^3.35.3",
     "@tiptap/extension-document": "^3.35.3",

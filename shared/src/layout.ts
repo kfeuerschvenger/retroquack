@@ -35,6 +35,10 @@ export const PLACES = {
   news: { at: { x: 760, y: 342 }, spot: { x: 760, y: 396 } },
   /** The suggestion box stands on the open floor at the right edge of the office, between the plant in the corner and the table of the news notebook. */
   feedback: { at: { x: 900, y: 300 }, spot: { x: 900, y: 320 }, obstacle: { x: 890, y: 284, width: 20, height: 16 } },
+  /** The gong stands against the wall between the board and the filing cabinet. Between its spot and the one of the cabinet both are within reach, and the nearer one is offered. */
+  gong: { at: { x: 520, y: 128 }, spot: { x: 520, y: 146 }, obstacle: { x: 502, y: 112, width: 36, height: 16 } },
+  /** The red button stands in the open floor left of the middle, halfway between the bookshelf and the lower wall. */
+  redButton: { at: { x: 282, y: 387 }, spot: { x: 282, y: 405 }, obstacle: { x: 267, y: 371, width: 30, height: 16 } },
 } as const satisfies Record<string, Place>;
 
 export type PlaceId = keyof typeof PLACES;

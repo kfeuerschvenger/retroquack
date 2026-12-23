@@ -20,6 +20,7 @@ export class FakeRoom {
   state = {
     people: new Map<string, FakePerson>([['me', { ...ME }]]),
     facilitator: '',
+    chaos: { focus: false, event: '', eventEndsAt: 0, restEndsAt: 0 },
     retro: { id: '', title: '', subtitle: '', titleDoc: '', subtitleDoc: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '', vote: '' },
   };
   reconnection = { minUptime: 5000 };

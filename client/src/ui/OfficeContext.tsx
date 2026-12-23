@@ -27,6 +27,10 @@ export interface RoomContextValue {
   roster: Roster;
   /** Whether this person holds the role of facilitator. */
   facilitating: boolean;
+  /** Whether focus mode is on. */
+  focus: boolean;
+  /** Whether the connection is up and its state is current. */
+  online: boolean;
   /** How many people are in the office. */
   present: number;
   /** Who stands in each zone of a vote in zone mode. */
