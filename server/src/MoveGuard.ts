@@ -24,9 +24,10 @@ export class MoveGuard {
     this.last = now;
   }
 
-  /** Returns whether the character may be at the target, and remembers it when so. */
-  accept(target: Point, now: number): boolean {
-    this.budget = Math.min(RESERVE, this.budget + ((now - this.last) / 1000) * WALK_SPEED * TOLERANCE);
+  /** Returns whether the character may be at the target, and remembers it when so. `factor` is how much faster than usual this person walks now. */
+  accept(target: Point, now: number, factor = 1): boolean {
+    // The limit follows the factor, so what was earned at a faster walk is lost as soon as it ends.
+    this.budget = Math.min(RESERVE * factor, this.budget + ((now - this.last) / 1000) * WALK_SPEED * factor * TOLERANCE);
     this.last = now;
     if (!this.floor.isFree(target.x, target.y)) {return false;}
     const length = this.walkingDistance(target);

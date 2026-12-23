@@ -3,6 +3,7 @@ import { ChaosState, entrySchema, Floor, FLOOR_BOUNDS, MAX_PEOPLE, OBSTACLES, Of
 import { Archive } from './Archive.ts';
 import { authenticate, SHARED_ADDRESS } from './authenticate.ts';
 import { ChaosDesk } from './ChaosDesk.ts';
+import { CoffeeBar } from './CoffeeBar.ts';
 import { DuckPond } from './DuckPond.ts';
 import { FacilitatorRole } from './FacilitatorRole.ts';
 import { FeedbackDesk } from './FeedbackDesk.ts';
@@ -57,6 +58,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   private readonly votes: VoteBooth;
   private readonly role: FacilitatorRole;
   private readonly chaos: ChaosDesk;
+  private readonly coffee: CoffeeBar;
 
   constructor(deps: OfficeDeps) {
     super();
@@ -88,6 +90,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     );
     this.chaos = new ChaosDesk(state, () => this.director.phase, () => deps.now());
     this.ducks = new DuckPond({ state, floor: this.floor, chaos: this.chaos, now: () => deps.now(), emit: (event) => this.broadcast('duck', event) });
+    this.coffee = new CoffeeBar({ state, chaos: this.chaos, now: () => deps.now() });
     this.role = new FacilitatorRole(state, deps, this.director, this.votes, { peers: () => this.clients, addressOf, vacated: () => this.chaos.endFocus() });
     const retro = new RetroDesk(deps, this.role, this.director, this.notes, this.votes);
     const features: RoomContext = {
@@ -97,6 +100,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
       throttles: this.throttles,
       chaos: this.chaos,
       ducks: this.ducks,
+      coffee: this.coffee,
       director: this.director,
       retro,
       notes: this.notes,
@@ -162,6 +166,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
 
   override onLeave(client: Client): void {
     // This runs once the reconnection window is over too, so a lost connection keeps the role for as long as it keeps its place.
+    this.coffee.wearOff(client.sessionId);
     this.state.people.delete(client.sessionId);
     this.guests.delete(client.sessionId);
     this.throttles.leave(client.sessionId);
@@ -174,6 +179,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   private tick(seconds: number): void {
     this.chaos.tick();
     this.ducks.tick(seconds);
+    this.coffee.tick();
   }
 
   private spawnPoint(): Point {
