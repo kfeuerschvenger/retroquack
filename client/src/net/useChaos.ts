@@ -18,6 +18,11 @@ export function useCups(session: OfficeSession): number {
   return useShared(session, read);
 }
 
+const readRider = (state: OfficeRoomState): string => state.chair?.rider ?? '';
+
+/** The session id of who rides the chair, or an empty text while it is free. */
+export const useRider = (session: OfficeSession): string => useShared(session, readRider);
+
 /** The name of the running event, or an empty text without one. */
 export const useChaosEvent = (session: OfficeSession): string => useShared(session, readEvent);
 

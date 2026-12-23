@@ -38,6 +38,26 @@ export const coffeeSpeed = (cups: number): number => COFFEE_SPEEDS[Math.min(cups
 
 export const coffeeShakes = (cups: number): boolean => cups >= COFFEE_MAX_CUPS;
 
+/** How much faster than usual the rider of the chair moves. */
+export const CHAIR_SPEED = 1.4;
+/** The longest one ride lasts. */
+export const CHAIR_RIDE_MS = 60_000;
+/** How often one connection may get on the chair, which gives the others a turn after a ride ends. */
+export const CHAIR_RIDE_INTERVAL_MS = 5000;
+/** How often one connection may ask to get off. */
+export const CHAIR_LEAVE_INTERVAL_MS = 500;
+/** How far from the chair, as the server sees it, a person may be to get on. It is more than the reach of the browser, which runs a little ahead. */
+export const CHAIR_REACH = 80;
+/** How long a chair that was left in a bad place stays there before it goes home. */
+export const CHAIR_IDLE_HOME_MS = 60_000;
+/** How close the rider must pass to somebody to bump into them. */
+export const BUMP_DISTANCE = 20;
+/** How long before the same rider can bump the same person again. */
+export const BUMP_PAIR_MS = 3000;
+
+/** The speed of a person as a factor of the usual walking speed. On the chair the legs rest, so coffee does not add to the wheels: the faster of the two counts, which never passes that of the coffee. */
+export const travelSpeed = (cups: number, riding: boolean): number => Math.max(coffeeSpeed(cups), riding ? CHAIR_SPEED : 1);
+
 export function isChaosEvent(value: string): value is ChaosEvent {
   return (CHAOS_EVENTS as readonly string[]).includes(value);
 }

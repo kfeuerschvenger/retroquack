@@ -185,36 +185,56 @@ def papers() -> Image.Image:
     return c.image()
 
 
-def chair_seat() -> Image.Image:
-    """The part of the chair behind the person: seat, column and wheels, 36x32."""
-    c = Canvas(36, 32)
-    c.rect(16, 12, 4, 11, METAL[2])
-    c.rect(16, 12, 1, 11, METAL[4])
-    for x, y in ((5, 25), (28, 25), (16, 27)):
-        c.rect(x, y, 4, 4, METAL[0])
-        c.px(x + 1, y + 1, METAL[2])
-    c.rect(7, 23, 22, 2, METAL[1])
-    c.rect(16, 23, 4, 4, METAL[1])
-    c.ball(17.5, 7, 13.5, 6, [PURPLE[0], PURPLE[1], PURPLE[1], PURPLE[2]])
-    c.rect(5, 9, 26, 3, PURPLE[0])
+def chair_base(c: Canvas) -> None:
+    """The wheels, the column and the seat of the office chair, whose top is 13 pixels over the floor."""
+    c.rect(14, 22, 4, 5, METAL[2])
+    c.rect(14, 22, 1, 5, METAL[4])
+    c.rect(6, 26, 20, 2, METAL[1])
+    c.rect(6, 26, 20, 1, METAL[3])
+    for x, y in ((4, 27), (24, 27), (14, 28)):
+        c.rect(x, y, 4, 3, METAL[0])
+        c.px(x + 1, y + 1, METAL[3])
+    c.panel(5, 18, 22, 4, [PURPLE[0], PURPLE[1], PURPLE[2]])
+
+
+def chair_backrest(c: Canvas, top: int, height: int) -> None:
+    """The padded back of the chair seen whole, with rounded corners and a seam across it."""
+    c.panel(4, top, 24, height, [PURPLE[0], PURPLE[1], PURPLE[2]])
+    for x, y in ((4, top), (27, top), (4, top + height - 1), (27, top + height - 1)):
+        c.px(x, y, None)
+    c.rect(8, top + height // 2, 16, 1, PURPLE[0])
+    c.rect(8, top + height // 2 + 1, 16, 1, PURPLE[2])
+
+
+def chair(facing: str) -> Image.Image:
+    """The rolling chair as its rider faces one way, 32x32. Facing away, the backrest is a picture of its own."""
+    c = Canvas(32, 32)
+    if facing == "down":
+        chair_backrest(c, 4, 13)
+        c.rect(14, 17, 4, 1, METAL[1])
+    elif facing in ("left", "right"):
+        x = 23 if facing == "left" else 5
+        c.panel(x, 4, 4, 13, [PURPLE[0], PURPLE[1], PURPLE[2]])
+        c.rect(x + 1, 17, 2, 1, METAL[1])
+    chair_base(c)
     c.outline()
     return c.image()
 
 
 def chair_back() -> Image.Image:
-    """The low backrest, drawn over a person who faces away, 32x22. It leaves the shoulders and the head in view."""
-    c = Canvas(32, 22)
-    c.rect(14, 13, 4, 8, METAL[1])
-    c.rect(14, 13, 1, 8, METAL[3])
-    c.rect(4, 1, 24, 14, PURPLE[1])
-    for x, y in ((4, 1), (27, 1), (4, 14), (27, 14)):
-        c.px(x, y, None)
-    c.rect(5, 1, 22, 1, PURPLE[2])
-    c.rect(4, 2, 1, 11, PURPLE[2])
-    c.rect(27, 2, 1, 12, PURPLE[0])
-    c.rect(5, 13, 22, 2, PURPLE[0])
-    c.rect(8, 6, 16, 1, PURPLE[0])
-    c.rect(8, 7, 16, 1, PURPLE[2])
+    """The backrest alone, drawn over a rider who faces away. It leaves the shoulders and the head in view."""
+    c = Canvas(32, 32)
+    chair_backrest(c, 8, 10)
+    c.rect(14, 18, 4, 1, METAL[1])
+    c.outline()
+    return c.image()
+
+
+def daze() -> Image.Image:
+    """Two small stars over the head of somebody who was bumped, 18x9, for when nothing may move."""
+    c = Canvas(18, 9)
+    for x, y in ((4, 4), (13, 3)):
+        c.pattern(x - 2, y - 2, ["..a..", ".aba.", "abbba", ".aba.", "..a.."], {"a": YELLOW[2], "b": YELLOW[4]})
     c.outline()
     return c.image()
 
@@ -818,8 +838,9 @@ SPRITES = {
     "computer": computer,
     "mug": mug,
     "papers": papers,
-    "chair-seat": chair_seat,
+    **{f"chair-{facing}": lambda facing=facing: chair(facing) for facing in ("down", "up", "left", "right")},
     "chair-back": chair_back,
+    "daze": daze,
     "plant": plant,
     "cabinet-closed": lambda: cabinet(False),
     "cabinet-open": lambda: cabinet(True),

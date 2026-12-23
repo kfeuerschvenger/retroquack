@@ -23,6 +23,9 @@ export interface Place {
   obstacle?: Obstacle;
 }
 
+/** Where the rolling chair starts, and where it goes back to when it was left in a bad place. */
+export const CHAIR_HOME: Point = { x: 130, y: 190 };
+
 /**
  * Every object that people use: where it is, where to stand to use it, and what it takes of the floor. It is the one place that the layout, the path finding and the interface read, so an object that is added here is on the floor, walkable around and reachable.
  */
@@ -43,6 +46,8 @@ export const PLACES = {
   duckCrate: { at: { x: 860, y: 500 }, spot: { x: 860, y: 518 }, obstacle: { x: 842, y: 484, width: 36, height: 16 } },
   /** The coffee machine is the counter against the wall, at the right of the water cooler. The counter is furniture with its own obstacle. */
   coffee: { at: { x: 800, y: 138 }, spot: { x: 800, y: 156 } },
+  /** The rolling chair by the upper left desk. It moves, so it takes no floor and these are only where it starts. */
+  chair: { at: CHAIR_HOME, spot: CHAIR_HOME },
 } as const satisfies Record<string, Place>;
 
 export type PlaceId = keyof typeof PLACES;
@@ -86,13 +91,11 @@ export const PROPS: readonly Prop[] = [
 ];
 
 export const RUG: Point = { x: 450, y: 392 };
-export const CHAIR: Point = { x: 130, y: 190 };
 
 /** What the furniture takes of the floor, apart from the objects that people use, which bring their own through `PLACES`. */
 const FURNITURE: readonly Obstacle[] = [
   { x: 14, y: 116, width: 32, height: 18 },
   { x: 78, y: 110, width: 112, height: 44 },
-  { x: 118, y: 168, width: 24, height: 20 },
   { x: 260, y: 100, width: 64, height: 26 },
   { x: 676, y: 100, width: 28, height: 26 },
   { x: 752, y: 100, width: 96, height: 38 },

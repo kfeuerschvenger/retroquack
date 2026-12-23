@@ -1,27 +1,29 @@
 import {
-  CHAIR, coffeeSpeed, DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, PLACES, PROPS, readVote, RUG, TILE, voteZones, WALL_HEIGHT, WALL_PROPS, WORLD, frameSeconds, reportRoute, walkKeys, walkPath,
+  DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, PLACES, PROPS, readVote, RUG, TILE, voteZones, WALL_HEIGHT, WALL_PROPS, WORLD, frameSeconds, reportRoute, walkKeys, walkPath, travelSpeed,
   type Point, type VoteZone,
 } from '@retroquack/shared';
 import Phaser from 'phaser';
 import { assetUrl } from '../assetUrl.ts';
 import type { Highlight, OfficeBridge, ScreenRect } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
-import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, runAction, triggerObject, usableNow, type ObjectId } from '../objects/registry.ts';
+import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, triggerObject, usableNow, type ObjectId } from '../objects/registry.ts';
 import { Avatar } from './Avatar.ts';
+import { ChairView } from './ChairView.ts';
 import { applyMotion, cameraFollow, cameraZoom, screenTop, standingOffset } from './camera.ts';
 import { DuckFlock } from './DuckFlock.ts';
 import { rainIsFalling } from './duckRain.ts';
 import { EventShow, type LampWearer, type ShowFrame } from './EventShow.ts';
 import { beaconElapsed, eventView, floatHeight } from './eventView.ts';
 import { Furniture } from './Furniture.ts';
-import { nearestInReach } from './reach.ts';
+import { nearestYielding, objectToFace } from './reach.ts';
 import { daylightTexture, shadowTexture } from './textures.ts';
 import { Track } from './Track.ts';
+import { useInPlace } from './useInPlace.ts';
 
 const SHADOW_DEPTH = 1;
 const OFFICE_SPRITES = [
   'floor-1', 'floor-2', 'floor-3', 'floor-4', 'wall', 'window', 'desk', 'computer', 'mug', 'papers',
-  'chair-seat', 'chair-back', 'plant', 'rug', 'clock',
+  'chair-left', 'chair-right', 'chair-up', 'chair-back', 'daze', 'plant', 'rug', 'clock',
   'poster', 'bin', 'cooler', 'sofa', 'low-table', 'bookshelf', 'meeting-table', 'arrow', 'mirror-ball-1', 'mirror-ball-2', 'beacon-1', 'beacon-2', 'helmet-down', 'helmet-up', 'helmet-left', 'helmet-right',
   // The pictures of the objects that people use are the ones that their declarations name.
   ...OBJECT_SPRITES,
@@ -48,11 +50,6 @@ const DUST_PEAK_ALPHA = 0.7;
 const MARKER_WIDTH = 18;
 const MARKER_TINT = hexColour('fff09a');
 const MARKER_ALPHA = 0.8;
-
-/** How far the back of the chair rises over its seat, in pixels. */
-const CHAIR_BACK_RISE = 9;
-/** The width of the shadow under the chair. */
-const CHAIR_SHADOW_WIDTH = 32;
 
 /** The floor repeats four tiles. Each is picked from the column and the row with these steps, so that the pattern does not show lines. */
 const VARIANT_COLUMN_STEP = 7;
@@ -91,6 +88,9 @@ export class OfficeScene extends Phaser.Scene {
   private me!: Avatar;
   private furniture: Furniture[] = [];
   private marker!: Phaser.GameObjects.Image;
+  private chair!: ChairView;
+  /** How far over the floor a running event makes things float. */
+  private floating = 0;
   private flock!: DuckFlock;
   private show!: EventShow;
   /** Whether the last frame drew an event or its beacon. */
@@ -153,7 +153,7 @@ export class OfficeScene extends Phaser.Scene {
     // The loop's own delta is smoothed, and it is cut to one 60 Hz frame for the first 120 frames and after every return to the tab, which would slow every walk then. The raw time is walked in short stretches instead.
     const seconds = frameSeconds(this.game.loop.rawDelta);
     const now = performance.now();
-    this.me.caffeinate(now, this.reducedMotion);
+    this.me.jolt(now, this.reducedMotion);
     this.moveMe(seconds);
     this.reportMove(now);
     for (const { avatar, track } of this.colleagues.values()) {
@@ -161,11 +161,12 @@ export class OfficeScene extends Phaser.Scene {
       const dx = target.x - avatar.x;
       const dy = target.y - avatar.y;
       avatar.direction = facing(dx, dy, avatar.direction);
-      avatar.caffeinate(now, this.reducedMotion);
+      avatar.jolt(now, this.reducedMotion);
       avatar.place(target);
       avatar.animate(Math.hypot(dx, dy) > 0.01, seconds);
     }
     this.updateEvent(now, seconds);
+    this.drawChair();
     this.updateFurniture();
   }
 
@@ -176,6 +177,7 @@ export class OfficeScene extends Phaser.Scene {
     const view = eventView(chaos, serverTime);
     const beacon = beaconElapsed(chaos, serverTime);
     const height = floatHeight(view, this.reducedMotion);
+    this.floating = height;
     this.flock.update(now, seconds, height);
     const showing = view !== null || beacon !== null;
     if (!showing && !this.showing) {return;}
@@ -225,9 +227,7 @@ export class OfficeScene extends Phaser.Scene {
       });
     });
     this.zoneLayer = this.add.graphics().setDepth(ZONE_DEPTH);
-    this.addShadow(CHAIR, CHAIR_SHADOW_WIDTH);
-    this.add.image(CHAIR.x, CHAIR.y, 'chair-seat').setOrigin(0.5, 1).setDepth(CHAIR.y - 2);
-    this.add.image(CHAIR.x, CHAIR.y - CHAIR_BACK_RISE, 'chair-back').setOrigin(0.5, 1).setDepth(CHAIR.y);
+    this.chair = new ChairView(this, this.find('chair'));
   }
 
   private addShadow(at: Point, width: number): void {
@@ -298,24 +298,14 @@ export class OfficeScene extends Phaser.Scene {
       const zones = this.zones.map((zone) => ({ x: round((zone.x - worldView.x) * scale), y: round((zone.y - worldView.y) * scale), width: round(zone.width * scale), height: round(zone.height * scale) }));
       this.bridge.update({ objects, zones });
     });
-    const find = (id: ObjectId): Furniture => {
-      const item = this.furniture.find((candidate) => candidate.id === id);
-      if (!item) {
-        throw new Error(`The office has no object ${id}`);
-      }
-      return item;
-    };
     this.unsubscribe = [
       this.bridge.on('open', (id) => {
-        find(id).open();
-        this.walkTo(find(id).spot);
+        this.find(id).open();
+        this.walkTo(this.find(id).spot);
       }),
       // An object without a window does its own thing where it stands. It counts as used, so that it stops asking for attention.
-      this.bridge.on('act', (id) => {
-        if (usableNow(id, this.session)) {find(id).open();}
-        runAction(id, { session: this.session, bridge: this.bridge });
-      }),
-      this.bridge.on('filed', (id) => find(id).close()),
+      this.bridge.on('act', (id) => useInPlace(id, { item: this.find(id), at: this.me, walkTo: (point) => this.walkTo(point) }, { session: this.session, bridge: this.bridge })),
+      this.bridge.on('filed', (id) => this.find(id).close()),
       this.bridge.on('walkTo', (point) => {
         if (this.session.getConnection().online) {this.walkTo(point);}
       }),
@@ -327,13 +317,34 @@ export class OfficeScene extends Phaser.Scene {
         this.lastSent = point;
         this.me.place(point);
       }),
-      this.session.on('emote', ({ id, emote }) => (id === this.session.id ? this.me : this.colleagues.get(id)?.avatar)?.emote(emote)),
+      this.session.on('emote', ({ id, emote }) => this.avatarOf(id)?.emote(emote)),
+      this.session.on('bump', ({ id }) => this.avatarOf(id)?.stagger(performance.now())),
       this.session.on('duck', (event) => this.flock.act(event)),
       // With reduced motion the banner of focus mode is the only sign of a strike.
-      this.session.on('gong', () => find('gong').strike(this.reducedMotion)),
+      this.session.on('gong', () => this.find('gong').strike(this.reducedMotion)),
     ];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.release, this);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.release, this);
+  }
+
+  private find(id: ObjectId): Furniture {
+    const item = this.furniture.find((candidate) => candidate.id === id);
+    if (!item) {
+      throw new Error(`The office has no object ${id}`);
+    }
+    return item;
+  }
+
+  private avatarOf(id: string): Avatar | undefined {
+    return id === this.session.id ? this.me : this.colleagues.get(id)?.avatar;
+  }
+
+  /** The chair goes with its rider as they are drawn, and otherwise stands where the server left it. */
+  private drawChair(): void {
+    const { chair } = this.session.state;
+    if (!chair) {return;}
+    const rider = this.avatarOf(chair.rider);
+    this.chair.draw(rider ?? chair, rider?.direction ?? null, rider ? this.floating : 0);
   }
 
   private release(): void {
@@ -354,6 +365,7 @@ export class OfficeScene extends Phaser.Scene {
       if (key === id) {
         this.me.describe(person.name, person.look, person.online, key === facilitator);
         this.me.cups = person.coffee ?? 0;
+        this.me.riding = key === state.chair?.rider;
         continue;
       }
       let colleague = this.colleagues.get(key);
@@ -363,6 +375,7 @@ export class OfficeScene extends Phaser.Scene {
       }
       colleague.avatar.describe(person.name, person.look, person.online, key === facilitator);
       colleague.avatar.cups = person.coffee ?? 0;
+      colleague.avatar.riding = key === state.chair?.rider;
       colleague.track.push(person, now);
     }
     for (const [key, { avatar }] of this.colleagues) {
@@ -413,8 +426,8 @@ export class OfficeScene extends Phaser.Scene {
     let dx = held(keys.right, keys.d) - held(keys.left, keys.a);
     let dy = held(keys.down, keys.s) - held(keys.up, keys.w);
     const before = { x: me.x, y: me.y };
-    // Coffee makes the same frame cover more ground, at the factor that the server checks.
-    const stride = seconds * coffeeSpeed(me.cups);
+    // Coffee and the chair make the same frame cover more ground, at the factor that the server checks.
+    const stride = seconds * travelSpeed(me.cups, me.riding);
     let next: Point = before;
     if (dx !== 0 || dy !== 0) {
       this.path = [];
@@ -428,7 +441,7 @@ export class OfficeScene extends Phaser.Scene {
     }
     const moved = next.x !== before.x || next.y !== before.y;
     me.direction = facing(dx, dy, me.direction);
-    if (!moved && this.bridge.inputLocked && this.nearFurniture()) {me.direction = 'up';}
+    if (!moved && this.bridge.inputLocked && objectToFace(this.furniture, me, Boolean(this.session.state.chair?.rider))) {me.direction = 'up';}
     me.place(next);
     me.animate(moved, seconds);
     if (moved) {this.bridge.update({ hasMoved: true });}
@@ -446,7 +459,8 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private nearFurniture(): Furniture | undefined {
-    return nearestInReach(this.furniture, this.me);
+    const ridden = Boolean(this.session.state.chair?.rider);
+    return nearestYielding(this.furniture, this.me, (item) => ridden && item.id === 'chair');
   }
 
   private updateFurniture(): void {
@@ -473,7 +487,9 @@ export class OfficeScene extends Phaser.Scene {
       // The highlight also shows the label, which tells a person why they may not use an object. The glow and the arrow are only for who may.
       const usable = usableNow(item.id, this.session);
       item.offer(usable);
-      item.update(usable && highlight?.id === item.id, wave, usable && pending(item));
+      // The rider sits on their own chair, so it neither glows nor points at itself. Its label stays, which says how to get off.
+      const beneath = item.id === 'chair' && this.me.riding;
+      item.update(!beneath && usable && highlight?.id === item.id, wave, !beneath && usable && pending(item));
     }
     this.bridge.update({ highlight });
   }

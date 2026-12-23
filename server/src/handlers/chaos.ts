@@ -1,4 +1,4 @@
-import { COFFEE_INTERVAL_MS, DUCK_RELEASE_INTERVAL_MS, type ServerMessages } from '@retroquack/shared';
+import { CHAIR_LEAVE_INTERVAL_MS, CHAIR_RIDE_INTERVAL_MS, COFFEE_INTERVAL_MS, DUCK_RELEASE_INTERVAL_MS, type ServerMessages } from '@retroquack/shared';
 import type { HandlersFor } from '../messageHandlers.ts';
 import type { RoomContext } from './context.ts';
 
@@ -8,15 +8,26 @@ const FOCUS_INTERVAL_MS = 1000;
 const PRESS_INTERVAL_MS = 5000;
 
 /** The messages that ask for something of the office chaos. */
-type ChaosMessages = 'setFocus' | 'pressRedButton' | 'releaseDuck' | 'drinkCoffee';
+type ChaosMessages = 'setFocus' | 'pressRedButton' | 'releaseDuck' | 'drinkCoffee' | 'ride';
 
 /** The handlers of those messages. A refusal is silent, because the shared state already shows what holds. */
-export function chaosHandlers({ announce, chaos, coffee, ducks, role, throttles }: RoomContext): HandlersFor<ChaosMessages> {
+export function chaosHandlers({ announce, chair, chaos, coffee, ducks, role, throttles }: RoomContext): HandlersFor<ChaosMessages> {
   const focusTurn = throttles.limit('focus', FOCUS_INTERVAL_MS);
   const pressTurn = throttles.limit('redButton', PRESS_INTERVAL_MS);
   const releaseTurn = throttles.limit('releaseDuck', DUCK_RELEASE_INTERVAL_MS);
   const coffeeTurn = throttles.limit('coffee', COFFEE_INTERVAL_MS);
+  const rideTurn = throttles.limit('ride', CHAIR_RIDE_INTERVAL_MS);
+  const leaveTurn = throttles.limit('rideOff', CHAIR_LEAVE_INTERVAL_MS);
   return {
+    ride: (client, { on }) => {
+      if (!on) {
+        if (leaveTurn.take(client.sessionId)) {chair.dismount(client.sessionId);}
+        return;
+      }
+      if (!rideTurn.ready(client.sessionId) || !chair.getOn(client.sessionId)) {return;}
+      rideTurn.spend(client.sessionId);
+      client.send('rideStarted', {} satisfies ServerMessages['rideStarted']);
+    },
     drinkCoffee: (client) => {
       if (!coffeeTurn.ready(client.sessionId) || !coffee.drink(client.sessionId)) {return;}
       coffeeTurn.spend(client.sessionId);

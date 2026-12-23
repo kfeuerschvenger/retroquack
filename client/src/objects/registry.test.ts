@@ -8,12 +8,12 @@ import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, runAction, triggerObject, us
 describe('the registry of objects', () => {
   it('declares every place of the layout, in the order in which they are offered', () => {
     expect(OBJECT_IDS).toEqual(Object.keys(PLACES));
-    expect(OBJECT_IDS).toEqual(['board', 'cabinet', 'wardrobe', 'news', 'feedback', 'gong', 'redButton', 'duckCrate', 'coffee']);
+    expect(OBJECT_IDS).toEqual(['board', 'cabinet', 'wardrobe', 'news', 'feedback', 'gong', 'redButton', 'duckCrate', 'coffee', 'chair']);
   });
 
   it('has a window for each object that opens one, and only for those', () => {
     expect(Object.keys(WINDOWS).sort()).toEqual([...WINDOW_IDS].sort());
-    expect(WINDOW_IDS).toEqual(OBJECT_IDS.filter((id) => id !== 'gong' && id !== 'redButton' && id !== 'duckCrate' && id !== 'coffee'));
+    expect(WINDOW_IDS).toEqual(OBJECT_IDS.filter((id) => id !== 'gong' && id !== 'redButton' && id !== 'duckCrate' && id !== 'coffee' && id !== 'chair'));
   });
 
   it('names the pictures that the scene loads, one open picture for each window', () => {
@@ -36,6 +36,7 @@ describe('the registry of objects', () => {
       ['redButton', 'untilUsed'],
       ['duckCrate', 'untilUsed'],
       ['coffee', 'untilUsed'],
+      ['chair', 'untilUsed'],
     ]);
   });
 });

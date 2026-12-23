@@ -69,9 +69,9 @@ describe('painting a character for the office', () => {
     // The strips cover the whole sheet, once.
     const rows = scratch.getImageData.mock.calls.slice(0, 4).map(([, top, , height]) => [top, height]);
     expect(rows.reduce((sum, [, height]) => sum + height, 0)).toBe(OFFICE_SHEET.height);
-    expect(rows.map(([top]) => top)).toEqual([0, 192, 384, 576]);
-    // Each layer is placed as the three bands of the animations that the office plays.
-    expect(scratch.drawImage).toHaveBeenCalledTimes(layers.length * 3);
+    expect(rows.map(([top]) => top)).toEqual([0, 256, 512, 768]);
+    // Each layer is placed as the four bands of the animations that the office plays.
+    expect(scratch.drawImage).toHaveBeenCalledTimes(layers.length * 4);
   });
 
   it('keeps the files that it downloaded for the next person', async () => {

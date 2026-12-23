@@ -10,8 +10,10 @@ export const STEPS: Record<(typeof OFFICE_ANIMATIONS)[number], readonly number[]
   // The walk cycle is every frame of the row after the standing one.
   walk: Array.from({ length: WALK_FRAMES }, (_, index) => index + 1),
   emote: [0, 1, 2, 2, 1, 2, 2, 2, 0],
+  // The last frame of the row is the one that sits on a chair.
+  sit: [2],
 };
-const RATES = { idle: 3, walk: 11, emote: 5 };
+const RATES = { idle: 3, walk: 11, emote: 5, sit: 1 };
 
 interface Entry {
   key: string;
@@ -66,7 +68,7 @@ export class LookTextures {
   private async paint(text: string, entry: Entry): Promise<string> {
     try {
       const canvas = await paintOfficeCharacter(readLook(text));
-      // Adding the texture and its 36 animations is a piece of work of its own, taken in turn with the drawing of the others. Whoever waits for the look holds it, so it cannot be released before this ends.
+      // Adding the texture and its 16 animations is a piece of work of its own, taken in turn with the drawing of the others. Whoever waits for the look holds it, so it cannot be released before this ends.
       await inTurn(() => {
         addSheet(this.scene, entry.key, canvas);
         this.createAnimations(entry.key);

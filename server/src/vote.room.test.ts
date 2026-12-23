@@ -111,7 +111,8 @@ async function readingRetro(names: string[], notes = 0, first = 1): Promise<{ bo
 
 async function finish(boss: Office): Promise<void> {
   const phases: Phase[] = ['waiting', 'writing', 'reveal', 'discussion', 'closing'];
-  for (const from of phases.slice(phases.indexOf(phaseOf(boss) as Phase), -1)) {await move(boss, from);}
+  // The phase in the state may be a patch behind the last answer, so every move is asked and those that do not apply are refused.
+  for (const from of phases) {await retroAsk(boss, 'moveRetro', { from, direction: 'next' });}
   await retroAsk(boss, 'closeRetro');
   await vi.waitFor(() => expect(boss.state.retro.id).toBe(''));
   boss.send('dropFacilitator', {});
