@@ -1,5 +1,5 @@
 import {
-  CHAIR, DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, PLACES, PROPS, readVote, RUG, TILE, voteZones, WALL_HEIGHT, WALL_PROPS, WORLD, frameSeconds, reportRoute, walkKeys, walkPath,
+  CHAIR, coffeeSpeed, DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, PLACES, PROPS, readVote, RUG, TILE, voteZones, WALL_HEIGHT, WALL_PROPS, WORLD, frameSeconds, reportRoute, walkKeys, walkPath,
   type Point, type VoteZone,
 } from '@retroquack/shared';
 import Phaser from 'phaser';
@@ -22,7 +22,7 @@ const SHADOW_DEPTH = 1;
 const OFFICE_SPRITES = [
   'floor-1', 'floor-2', 'floor-3', 'floor-4', 'wall', 'window', 'desk', 'computer', 'mug', 'papers',
   'chair-seat', 'chair-back', 'plant', 'rug', 'clock',
-  'poster', 'bin', 'cooler', 'sofa', 'low-table', 'bookshelf', 'coffee-counter', 'meeting-table', 'arrow', 'mirror-ball-1', 'mirror-ball-2', 'beacon-1', 'beacon-2', 'helmet-down', 'helmet-up', 'helmet-left', 'helmet-right',
+  'poster', 'bin', 'cooler', 'sofa', 'low-table', 'bookshelf', 'meeting-table', 'arrow', 'mirror-ball-1', 'mirror-ball-2', 'beacon-1', 'beacon-2', 'helmet-down', 'helmet-up', 'helmet-left', 'helmet-right',
   // The pictures of the objects that people use are the ones that their declarations name.
   ...OBJECT_SPRITES,
   ...EMOTES.map((emote) => `emote-${emote}`),
@@ -153,6 +153,7 @@ export class OfficeScene extends Phaser.Scene {
     // The loop's own delta is smoothed, and it is cut to one 60 Hz frame for the first 120 frames and after every return to the tab, which would slow every walk then. The raw time is walked in short stretches instead.
     const seconds = frameSeconds(this.game.loop.rawDelta);
     const now = performance.now();
+    this.me.caffeinate(now, this.reducedMotion);
     this.moveMe(seconds);
     this.reportMove(now);
     for (const { avatar, track } of this.colleagues.values()) {
@@ -160,6 +161,7 @@ export class OfficeScene extends Phaser.Scene {
       const dx = target.x - avatar.x;
       const dy = target.y - avatar.y;
       avatar.direction = facing(dx, dy, avatar.direction);
+      avatar.caffeinate(now, this.reducedMotion);
       avatar.place(target);
       avatar.animate(Math.hypot(dx, dy) > 0.01, seconds);
     }
@@ -213,10 +215,10 @@ export class OfficeScene extends Phaser.Scene {
       this.add.image(prop.x, prop.y, prop.sprite).setOrigin(0.5, 1).setDepth(prop.y + (prop.lift ?? 0));
     }
     this.furniture = OBJECT_IDS.map((id) => {
-      const { sprites, lift, arrow } = declarationOf(id);
+      const { sprites, lift, arrow, shadow } = declarationOf(id);
       const { at, spot } = PLACES[id];
       return new Furniture(this, {
-        id, at, spot, sprites, lift, arrow,
+        id, at, spot, sprites, lift, arrow, shadow,
         onUse: () => {
           if (!this.bridge.inputLocked) {triggerObject(this.bridge, id);}
         },
@@ -351,6 +353,7 @@ export class OfficeScene extends Phaser.Scene {
     for (const [key, person] of state.people) {
       if (key === id) {
         this.me.describe(person.name, person.look, person.online, key === facilitator);
+        this.me.cups = person.coffee ?? 0;
         continue;
       }
       let colleague = this.colleagues.get(key);
@@ -359,6 +362,7 @@ export class OfficeScene extends Phaser.Scene {
         this.colleagues.set(key, colleague);
       }
       colleague.avatar.describe(person.name, person.look, person.online, key === facilitator);
+      colleague.avatar.cups = person.coffee ?? 0;
       colleague.track.push(person, now);
     }
     for (const [key, { avatar }] of this.colleagues) {
@@ -409,12 +413,14 @@ export class OfficeScene extends Phaser.Scene {
     let dx = held(keys.right, keys.d) - held(keys.left, keys.a);
     let dy = held(keys.down, keys.s) - held(keys.up, keys.w);
     const before = { x: me.x, y: me.y };
+    // Coffee makes the same frame cover more ground, at the factor that the server checks.
+    const stride = seconds * coffeeSpeed(me.cups);
     let next: Point = before;
     if (dx !== 0 || dy !== 0) {
       this.path = [];
-      next = walkKeys(this.floor, before, dx, dy, seconds, this.trail);
+      next = walkKeys(this.floor, before, dx, dy, stride, this.trail);
     } else if (this.path.length > 0 && this.session.getConnection().online) {
-      const walk = walkPath(before, this.path, seconds, this.trail);
+      const walk = walkPath(before, this.path, stride, this.trail);
       next = walk.position;
       this.path = walk.path;
       dx = next.x - before.x;

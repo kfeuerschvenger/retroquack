@@ -25,6 +25,8 @@ interface Options {
   onUse: () => void;
   /** How far in front of the things at its height it is drawn, for an object that lies on a piece of furniture. Those have no shadow of their own. */
   lift?: number;
+  /** The width of its shadow, when it is not the usual one. */
+  shadow?: number;
   /** Which side of the object the arrow of a pending object sits on. An object at the top of the wall has no room above it. */
   arrow?: 'above' | 'below';
 }
@@ -51,14 +53,14 @@ export class Furniture {
   private readonly arrow: Phaser.GameObjects.Image;
   private readonly scene: Phaser.Scene;
 
-  constructor(scene: Phaser.Scene, { id, at, spot, sprites, onUse, lift, arrow }: Options) {
+  constructor(scene: Phaser.Scene, { id, at, spot, sprites, onUse, lift, arrow, shadow = SHADOW_WIDTH }: Options) {
     this.scene = scene;
     this.id = id;
     this.at = at;
     this.sprites = sprites;
     this.below = arrow === 'below';
     this.spot = spot;
-    if (lift === undefined) {scene.add.image(at.x, at.y - 1, shadowTexture(scene, SHADOW_WIDTH)).setDepth(1);}
+    if (lift === undefined) {scene.add.image(at.x, at.y - 1, shadowTexture(scene, shadow)).setDepth(1);}
     const depth = at.y + (lift ?? 0);
     this.image = scene.add.image(at.x, at.y, sprites.closed).setOrigin(0.5, 1).setDepth(depth).setInteractive({ useHandCursor: true });
     createGlow(scene, `${id}-glow`, sprites.closed, this.image.width, this.image.height);

@@ -1,6 +1,7 @@
 import { DEFAULT_LOOK, type Direction, type Emote, type Point } from '@retroquack/shared';
 import Phaser from 'phaser';
 import type { LampWearer } from './EventShow.ts';
+import { shakeOffset, showsCup } from './coffeeLook.ts';
 import { looksOf, type LookTextures } from './looks.ts';
 import { isRetryable, officeFrameIndex, type OFFICE_ANIMATIONS } from './paint.ts';
 import { shadowTexture } from './textures.ts';
@@ -23,6 +24,8 @@ const BUBBLE_SECONDS = 2.6;
 const RETRY_MS = 10_000;
 /** The look that is drawn when the one that a person chose cannot be. */
 const DEFAULT_TEXT = JSON.stringify(DEFAULT_LOOK);
+/** Where the cup of a caffeinated person sits, from the feet. */
+const CUP_OFFSET = { x: 16, y: 40 };
 /** Names stay above the furniture and below the bubbles. */
 const NAME_DEPTH = 945;
 /** Goes before the name of whoever holds the role of facilitator. */
@@ -33,6 +36,10 @@ type Action = (typeof OFFICE_ANIMATIONS)[number];
 export class Avatar {
   readonly sprite: Phaser.GameObjects.Sprite;
   direction: Direction = 'down';
+  /** The cups of coffee that still work. */
+  cups = 0;
+  /** How far to the side the character is drawn while it shakes. */
+  private jitter = 0;
   /** Where it stands on the floor, which floating does not change. The camera follows this. */
   readonly ground: Point = { x: 0, y: 0 };
   /** How far over the floor it is drawn. */
@@ -42,6 +49,7 @@ export class Avatar {
   private readonly shadow: Phaser.GameObjects.Image;
   private readonly tag: Phaser.GameObjects.Text;
   private readonly bubble: Phaser.GameObjects.Image;
+  private readonly cup: Phaser.GameObjects.Image;
   private bubbleLeft = 0;
   private look = '';
   /** Counts the changes of look, so that a slow drawing never replaces a newer one. */
@@ -71,6 +79,7 @@ export class Avatar {
       .setOrigin(0.5, 1)
       .setDepth(isMe ? NAME_DEPTH + 1 : NAME_DEPTH);
     this.bubble = scene.add.image(at.x, at.y, 'emote-heart').setOrigin(0.5, 1).setDepth(NAME_DEPTH + 2).setVisible(false);
+    this.cup = scene.add.image(at.x, at.y, 'mug').setDepth(NAME_DEPTH).setVisible(false);
     this.place(at);
   }
 
@@ -88,6 +97,7 @@ export class Avatar {
     if (this.tag.text !== label) {this.tag.setText(label);}
     this.sprite.setAlpha(online ? 1 : OFFLINE_CHARACTER_ALPHA);
     this.tag.setAlpha(online ? 1 : OFFLINE_NAME_ALPHA);
+    this.cup.setAlpha(online ? 1 : OFFLINE_CHARACTER_ALPHA);
     if (look === this.look) {return;}
     this.look = look;
     void this.dress(look);
@@ -96,6 +106,15 @@ export class Avatar {
   place({ x, y }: Point): void {
     this.ground.x = x;
     this.ground.y = y;
+    this.draw();
+  }
+
+  /** Shows the effect of the coffee at a moment. It runs each frame, and draws again only when something changes. */
+  caffeinate(time: number, reducedMotion: boolean): void {
+    this.cup.setVisible(showsCup(this.cups, reducedMotion));
+    const jitter = shakeOffset(this.cups, time, reducedMotion);
+    if (jitter === this.jitter) {return;}
+    this.jitter = jitter;
     this.draw();
   }
 
@@ -111,7 +130,8 @@ export class Avatar {
     const { lamp } = this;
     lamp.dressed = this.texture !== null;
     lamp.frame = lamp.dressed ? Number(this.sprite.frame.name) : officeFrameIndex('idle', this.direction, 0);
-    lamp.x = this.x;
+    // The helmet is on the head, so it shakes with the body.
+    lamp.x = this.x + this.jitter;
     lamp.y = this.y - this.lift;
     lamp.depth = this.y;
     lamp.alpha = this.sprite.alpha;
@@ -121,7 +141,8 @@ export class Avatar {
   private draw(): void {
     const { x, y } = this.ground;
     const feet = y - this.lift;
-    this.sprite.setPosition(x, feet).setDepth(y);
+    this.sprite.setPosition(x + this.jitter, feet).setDepth(y);
+    this.cup.setPosition(x + CUP_OFFSET.x, feet - CUP_OFFSET.y);
     this.shadow.setPosition(x, y - 1);
     this.tag.setPosition(x, feet - NAME_HEIGHT);
     this.bubble.setPosition(x, feet - NAME_HEIGHT - BUBBLE_GAP);
@@ -149,7 +170,7 @@ export class Avatar {
 
   destroy(): void {
     this.stop();
-    for (const part of [this.sprite, this.shadow, this.tag, this.bubble]) {part.destroy();}
+    for (const part of [this.sprite, this.shadow, this.tag, this.bubble, this.cup]) {part.destroy();}
     if (this.wearing !== null) {this.looks.release(this.wearing);}
     this.wearing = null;
     this.texture = null;

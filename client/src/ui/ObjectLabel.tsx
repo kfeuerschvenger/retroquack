@@ -16,7 +16,7 @@ const clamp = (value: number, low: number, high: number) => Math.max(low, Math.m
  *
  * The object moves on screen with the camera, which is every frame while a person walks. The button follows it through its own style, outside React, and only while it can be seen: an invisible label cannot be pointed at, and it is put in place before it shows or takes the focus.
  */
-export function ObjectLabel({ bridge, id, locked = false, refusal = null }: Readonly<{ bridge: OfficeBridge; id: ObjectId; locked?: boolean; refusal?: string | null }>) {
+export function ObjectLabel({ bridge, id, locked = false, refusal = null, action }: Readonly<{ bridge: OfficeBridge; id: ObjectId; locked?: boolean; refusal?: string | null; action?: string }>) {
   const present = useSyncExternalStore(bridge.subscribe, () => bridge.getState().objects[id] !== undefined);
   const mode = useSyncExternalStore(bridge.subscribe, () => {
     const { highlight } = bridge.getState();
@@ -40,7 +40,7 @@ export function ObjectLabel({ bridge, id, locked = false, refusal = null }: Read
   }, [bridge, follow, shown, present]);
 
   if (!present) {return null;}
-  const { name, action, restricted } = declarationOf(id).label;
+  const { name, action: usual, restricted } = declarationOf(id).label;
   // Why using it would do nothing, which takes the place of what it does.
   const reason = locked ? restricted : refusal;
   const blocked = locked || refusal !== null;
@@ -61,7 +61,7 @@ export function ObjectLabel({ bridge, id, locked = false, refusal = null }: Read
       className={`object-label ${shown ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
     >
       <strong className="font-pixel text-base">{name}</strong>
-      <span>{reason ?? action}</span>
+      <span>{reason ?? action ?? usual}</span>
       {!blocked && <kbd>{es.objects[mode === 'pointer' ? 'pointer' : 'key']}</kbd>}
     </button>
   );
