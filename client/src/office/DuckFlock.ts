@@ -1,6 +1,7 @@
 import type { DuckEvent, OfficeRoomState, Point } from '@retroquack/shared';
 import type Phaser from 'phaser';
 import { Duck } from './Duck.ts';
+import { fallDelay, type Arrivals } from './duckRain.ts';
 import { Goose } from './Goose.ts';
 
 /** Every duck of the office and the goose, drawn as the shared state holds them. */
@@ -8,6 +9,8 @@ export class DuckFlock {
   private readonly scene: Phaser.Scene;
   private readonly onPoke: (id: string) => void;
   private readonly ducks = new Map<string, Duck>();
+  /** Rain ducks that left the floor and are still fading. */
+  private readonly leaving = new Set<Duck>();
   private goose: Goose | null = null;
 
   constructor(scene: Phaser.Scene, onPoke: (id: string) => void) {
@@ -16,28 +19,9 @@ export class DuckFlock {
   }
 
   /** Brings who is on the floor, and where each one is heading, up to date. */
-  sync({ ducks, goose, chaos }: OfficeRoomState, time: number): void {
-    for (const [id, at] of ducks) {
-      let duck = this.ducks.get(id);
-      if (!duck) {
-        duck = new Duck(this.scene, at, () => this.onPoke(id));
-        this.ducks.set(id, duck);
-      }
-      duck.pokeable = !chaos?.focus;
-      duck.moveTo(at, time);
-    }
-    for (const [id, duck] of this.ducks) {
-      if (ducks.has(id)) {continue;}
-      duck.destroy();
-      this.ducks.delete(id);
-    }
-    if (goose?.present) {
-      this.goose ??= new Goose(this.scene, goose);
-      this.goose.moveTo(goose, time);
-    } else {
-      this.goose?.destroy();
-      this.goose = null;
-    }
+  sync(state: OfficeRoomState, time: number, arrivals: Arrivals): void {
+    this.syncDucks(state, time, arrivals);
+    this.syncGoose(state, time);
   }
 
   act(event: DuckEvent): void {
@@ -46,6 +30,13 @@ export class DuckFlock {
 
   update(time: number, seconds: number, float: number): void {
     for (const duck of this.ducks.values()) {duck.update(time, seconds, float);}
+    for (const duck of this.leaving) {
+      duck.update(time, seconds, float);
+      if (duck.gone(time)) {
+        duck.destroy();
+        this.leaving.delete(duck);
+      }
+    }
     this.goose?.update(time, float);
   }
 
@@ -53,5 +44,48 @@ export class DuckFlock {
   addGlows(glows: Point[]): void {
     for (const duck of this.ducks.values()) {glows.push(duck.middle);}
     if (this.goose) {glows.push(this.goose.middle);}
+  }
+
+  private syncDucks({ ducks, chaos }: OfficeRoomState, time: number, { falling, reducedMotion }: Arrivals): void {
+    let drops = 0;
+    for (const [id, at] of ducks) {
+      let duck = this.ducks.get(id);
+      if (!duck) {
+        duck = new Duck(this.scene, at, () => this.onPoke(id));
+        this.ducks.set(id, duck);
+        if (at.rain && falling) {
+          duck.arrive({ since: time + fallDelay(drops), style: reducedMotion ? 'fade' : 'fall' });
+          drops += 1;
+        }
+      }
+      duck.pokeable = !chaos?.focus && !at.rain;
+      duck.rain = at.rain;
+      duck.moveTo(at, time);
+    }
+    this.dismiss(ducks, time);
+  }
+
+  /** Takes away the ducks that left the floor. A rain duck fades out first. */
+  private dismiss(present: OfficeRoomState['ducks'], time: number): void {
+    for (const [id, duck] of this.ducks) {
+      if (present.has(id)) {continue;}
+      this.ducks.delete(id);
+      if (duck.rain) {
+        duck.leave(time);
+        this.leaving.add(duck);
+      } else {
+        duck.destroy();
+      }
+    }
+  }
+
+  private syncGoose({ goose }: OfficeRoomState, time: number): void {
+    if (goose?.present) {
+      this.goose ??= new Goose(this.scene, goose);
+      this.goose.moveTo(goose, time);
+    } else {
+      this.goose?.destroy();
+      this.goose = null;
+    }
   }
 }

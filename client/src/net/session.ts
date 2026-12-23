@@ -111,6 +111,11 @@ export class OfficeSession {
   /** The time of the server now, in milliseconds since the epoch, which every countdown is drawn from. */
   serverNow = (): number => Date.now() + this.clockOffset;
 
+  /** Whether the server has answered the clock at least once. Before that, `serverNow` is only the clock of this browser. */
+  get clockSynced(): boolean {
+    return Number.isFinite(this.bestRoundTrip);
+  }
+
   private askForClock(): void {
     this.clockSentAt = Date.now();
     this.send('clock', {});

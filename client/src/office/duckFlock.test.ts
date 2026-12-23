@@ -2,6 +2,7 @@ import type { OfficeRoomState } from '@retroquack/shared';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import { es } from '../ui/es.ts';
+import { LEAVE_MS } from './duckRain.ts';
 import { DuckFlock } from './DuckFlock.ts';
 
 vi.mock('./textures.ts', () => ({ createGlow: vi.fn(), shadowTexture: () => 'shadow' }));
@@ -60,12 +61,24 @@ function fakeScene() {
         return made;
       },
     },
+    cameras: { main: { worldView: { y: 0 } } },
     time: { delayedCall: (_delay: number, run: () => void) => run() },
     tweens: { add: vi.fn() },
   };
   const spritesOf = (key: string) => sprites.filter((sprite) => sprite.key === key).map((sprite) => sprite.made);
   return { scene: scene as unknown as Phaser.Scene, create: scene.anims.create, time: scene.time, spritesOf, texts, bubbles };
 }
+
+const SETTLED = { falling: false, reducedMotion: false };
+const FALLING = { falling: true, reducedMotion: false };
+const FADING = { falling: true, reducedMotion: true };
+
+const rainOf = (count: number, focus = false) =>
+  ({
+    ducks: new Map(Array.from({ length: count }, (_, index) => [`rain-${index}`, { x: 100 + index, y: 300, rain: true }])),
+    goose: { present: false, x: 0, y: 0 },
+    chaos: { focus },
+  }) as unknown as OfficeRoomState;
 
 const stateWith = (ids: string[], goose = false, focus = false) =>
   ({
@@ -78,19 +91,19 @@ describe('the flock', () => {
   it('draws one sprite for each duck, and takes away the ones that left', () => {
     const { scene, spritesOf, create } = fakeScene();
     const flock = new DuckFlock(scene, vi.fn());
-    flock.sync(stateWith(['resident', 'duck-1']), 0);
-    flock.sync(stateWith(['resident', 'duck-1']), 66);
+    flock.sync(stateWith(['resident', 'duck-1']), 0, SETTLED);
+    flock.sync(stateWith(['resident', 'duck-1']), 66, SETTLED);
     expect(spritesOf('duck')).toHaveLength(2);
     // The animations are made once for all the ducks: three kinds in four directions.
     expect(create).toHaveBeenCalledTimes(12);
-    flock.sync(stateWith(['resident']), 132);
+    flock.sync(stateWith(['resident']), 132, SETTLED);
     expect(spritesOf('duck').map((sprite) => sprite.destroy.mock.calls.length)).toEqual([0, 1]);
   });
 
   it('pokes the duck that was clicked', () => {
     const { scene, spritesOf } = fakeScene();
     const poked = vi.fn();
-    new DuckFlock(scene, poked).sync(stateWith(['resident', 'duck-1']), 0);
+    new DuckFlock(scene, poked).sync(stateWith(['resident', 'duck-1']), 0, SETTLED);
     spritesOf('duck')[1]?.fire('pointerdown');
     expect(poked).toHaveBeenCalledExactlyOnceWith('duck-1');
   });
@@ -98,7 +111,7 @@ describe('the flock', () => {
   it('acts on the duck that the event names, and ignores one that is gone', () => {
     const { scene, texts } = fakeScene();
     const flock = new DuckFlock(scene, vi.fn());
-    flock.sync(stateWith(['resident']), 0);
+    flock.sync(stateWith(['resident']), 0, SETTLED);
     flock.act({ id: 'duck-9', action: 'quack' });
     expect(texts).toEqual([]);
     flock.act({ id: 'resident', action: 'quack' });
@@ -109,18 +122,18 @@ describe('the flock', () => {
   it('brings the goose in with a honk, charges while it moves and takes it away', () => {
     const { scene, spritesOf, texts } = fakeScene();
     const flock = new DuckFlock(scene, vi.fn());
-    flock.sync(stateWith(['resident'], true), 1000);
+    flock.sync(stateWith(['resident'], true), 1000, SETTLED);
     expect(texts).toEqual([es.goose.honk]);
     const [goose] = spritesOf('goose');
     flock.update(1000, 0.016, 0);
     expect(goose?.play).toHaveBeenLastCalledWith('goose:honk:up', true);
     const moved = stateWith(['resident'], true);
     moved.goose.y = 532;
-    flock.sync(moved, 1066);
+    flock.sync(moved, 1066, SETTLED);
     flock.update(1200, 0.016, 10);
     expect(goose?.play).toHaveBeenLastCalledWith('goose:chase:up', true);
     expect(goose?.setPosition).toHaveBeenLastCalledWith(480, 522);
-    flock.sync(stateWith(['resident']), 1300);
+    flock.sync(stateWith(['resident']), 1300, SETTLED);
     expect(goose?.destroy).toHaveBeenCalledOnce();
   });
 
@@ -128,28 +141,79 @@ describe('the flock', () => {
     const { scene, time, bubbles } = fakeScene();
     time.delayedCall = () => {};
     const flock = new DuckFlock(scene, vi.fn());
-    flock.sync(stateWith(['resident'], true), 0);
-    flock.sync(stateWith(['resident']), 100);
+    flock.sync(stateWith(['resident'], true), 0, SETTLED);
+    flock.sync(stateWith(['resident']), 100, SETTLED);
     expect(bubbles[0]?.destroy).toHaveBeenCalledOnce();
   });
 
   it('lets clicks through the ducks while they ignore pokes, and takes them again afterwards', () => {
     const { scene, spritesOf } = fakeScene();
     const flock = new DuckFlock(scene, vi.fn());
-    flock.sync(stateWith(['resident']), 0);
+    flock.sync(stateWith(['resident']), 0, SETTLED);
     const [duck] = spritesOf('duck');
-    flock.sync(stateWith(['resident'], false, true), 66);
+    flock.sync(stateWith(['resident'], false, true), 66, SETTLED);
     expect(duck?.disableInteractive).toHaveBeenCalledOnce();
-    flock.sync(stateWith(['resident']), 132);
+    flock.sync(stateWith(['resident']), 132, SETTLED);
     expect(duck?.setInteractive).toHaveBeenCalledTimes(2);
   });
 
   it('gives each bird a glow, the goose included', () => {
     const { scene } = fakeScene();
     const flock = new DuckFlock(scene, vi.fn());
-    flock.sync(stateWith(['resident', 'duck-1'], true), 0);
+    flock.sync(stateWith(['resident', 'duck-1'], true), 0, SETTLED);
     const glows: { x: number; y: number }[] = [];
     flock.addGlows(glows);
     expect(glows).toHaveLength(3);
+  });
+
+  it('drops rain ducks from over their spots, one after another, and lets clicks through them', () => {
+    const { scene, spritesOf } = fakeScene();
+    const flock = new DuckFlock(scene, vi.fn());
+    flock.sync(rainOf(2), 0, FALLING);
+    const [first, second] = spritesOf('duck');
+    flock.update(0, 0.016, 0);
+    expect(first?.setPosition).toHaveBeenLastCalledWith(100, 300 - 340);
+    expect(second?.setAlpha).toHaveBeenLastCalledWith(0);
+    flock.update(2000, 0.016, 0);
+    expect(first?.setPosition).toHaveBeenLastCalledWith(100, 300);
+    expect(second?.setAlpha).toHaveBeenLastCalledWith(1);
+    expect(first?.disableInteractive).toHaveBeenCalledOnce();
+  });
+
+  it('fades rain ducks in where they land with reduced motion', () => {
+    const { scene, spritesOf } = fakeScene();
+    const flock = new DuckFlock(scene, vi.fn());
+    flock.sync(rainOf(1), 0, FADING);
+    flock.update(300, 0.016, 0);
+    const [duck] = spritesOf('duck');
+    expect(duck?.setPosition).toHaveBeenLastCalledWith(100, 300);
+    expect(duck?.setAlpha).toHaveBeenLastCalledWith(0.5);
+  });
+
+  it('shows the rain ducks already on the floor to who joins late', () => {
+    const { scene, spritesOf } = fakeScene();
+    const flock = new DuckFlock(scene, vi.fn());
+    flock.sync(rainOf(1), 0, SETTLED);
+    flock.update(0, 0.016, 0);
+    const [duck] = spritesOf('duck');
+    expect(duck?.setPosition).toHaveBeenLastCalledWith(100, 300);
+    expect(duck?.setAlpha).not.toHaveBeenCalledWith(0);
+  });
+
+  it('fades the rain ducks out when they leave, and destroys them once', () => {
+    const { scene, spritesOf } = fakeScene();
+    const flock = new DuckFlock(scene, vi.fn());
+    flock.sync(rainOf(2), 0, SETTLED);
+    flock.sync(rainOf(0), 100, SETTLED);
+    const ducks = spritesOf('duck');
+    flock.update(100 + LEAVE_MS / 2, 0.016, 0);
+    expect(ducks[0]?.setAlpha).toHaveBeenLastCalledWith(0.5);
+    expect(ducks[0]?.destroy).not.toHaveBeenCalled();
+    flock.update(100 + LEAVE_MS, 0.016, 0);
+    flock.update(100 + LEAVE_MS * 2, 0.016, 0);
+    expect(ducks.map((duck) => duck.destroy.mock.calls.length)).toEqual([1, 1]);
+    const glows: { x: number; y: number }[] = [];
+    flock.addGlows(glows);
+    expect(glows).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 /** The events of the red button. The server picks one of these, so an event that is added here joins the pick. */
-export const CHAOS_EVENTS = ['disco', 'blackout', 'lowGravity'] as const;
+export const CHAOS_EVENTS = ['disco', 'blackout', 'lowGravity', 'duckRain'] as const;
 export type ChaosEvent = (typeof CHAOS_EVENTS)[number];
 
 /** How long the red beacon announces an event, how long the event then lasts, and how long the red button rests for the whole room after it. */
@@ -17,6 +17,11 @@ export const DUCK_LIFETIME_MS = 180_000;
 export const DUCK_RELEASE_INTERVAL_MS = 10_000;
 /** The longest a visit of the goose lasts. Every released duck is gone by its end. */
 export const GOOSE_VISIT_MS = 8000;
+
+/** How many ducks fall in a duck rain. They do not count toward the cap. */
+export const DUCK_RAIN_COUNT = 10;
+/** How long a rain duck stays where it landed before it wanders, which covers its whole fall in every browser. */
+export const DUCK_RAIN_SETTLE_MS = 1500;
 
 export function isChaosEvent(value: string): value is ChaosEvent {
   return (CHAOS_EVENTS as readonly string[]).includes(value);

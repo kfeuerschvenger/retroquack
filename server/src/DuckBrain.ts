@@ -20,7 +20,7 @@ const STARTLED_SECONDS = 0.7;
 /** Decides what one duck does, so that every browser shows the same duck. It strolls, dashes, quacks and spins, and it runs away when poked. */
 export class DuckBrain {
   position: Point;
-  private readonly floor: Floor;
+  private readonly floor: Pick<Floor, 'findPath'>;
   private readonly emit: (event: DuckAct) => void;
   private readonly random: () => number;
   private path: Point[] = [];
@@ -28,7 +28,7 @@ export class DuckBrain {
   private speed = STROLL_SPEED;
   private startled = false;
 
-  constructor(floor: Floor, at: Point, emit: (event: DuckAct) => void, random: () => number = Math.random) {
+  constructor(floor: Pick<Floor, 'findPath'>, at: Point, emit: (event: DuckAct) => void, random: () => number = Math.random) {
     this.floor = floor;
     this.position = at;
     this.emit = emit;
