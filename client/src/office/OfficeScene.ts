@@ -9,7 +9,7 @@ import type { OfficeSession } from '../net/session.ts';
 import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, runAction, triggerObject, usableNow, type ObjectId } from '../objects/registry.ts';
 import { Avatar } from './Avatar.ts';
 import { applyMotion, cameraFollow, cameraZoom, screenTop, standingOffset } from './camera.ts';
-import { Duck } from './Duck.ts';
+import { DuckFlock } from './DuckFlock.ts';
 import { EventShow, type LampWearer, type ShowFrame } from './EventShow.ts';
 import { beaconElapsed, eventView, floatHeight } from './eventView.ts';
 import { Furniture } from './Furniture.ts';
@@ -79,7 +79,7 @@ interface Colleague {
   track: Track;
 }
 
-/** The office: the room, the people in it, the duck and the objects that open windows. */
+/** The office: the room, the people in it, the ducks and the objects that open windows. */
 export class OfficeScene extends Phaser.Scene {
   private readonly bridge: OfficeBridge;
   private readonly session: OfficeSession;
@@ -90,7 +90,7 @@ export class OfficeScene extends Phaser.Scene {
   private me!: Avatar;
   private furniture: Furniture[] = [];
   private marker!: Phaser.GameObjects.Image;
-  private duck!: Duck;
+  private flock!: DuckFlock;
   private show!: EventShow;
   /** Whether the last frame drew an event or its beacon. */
   private showing = false;
@@ -127,6 +127,7 @@ export class OfficeScene extends Phaser.Scene {
   preload(): void {
     for (const name of OFFICE_SPRITES) {this.load.image(name, assetUrl(`office/${name}.png`));}
     this.load.spritesheet('duck', assetUrl('office/duck.png'), { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('goose', assetUrl('office/goose.png'), { frameWidth: 48, frameHeight: 48 });
   }
 
   create(): void {
@@ -139,7 +140,7 @@ export class OfficeScene extends Phaser.Scene {
     const { x, y } = self;
     this.me =new Avatar(this, { x, y }, true);
     this.lastSent = { x, y };
-    this.duck = new Duck(this, state.duck, () => this.session.pokeDuck());
+    this.flock = new DuckFlock(this, (duck) => this.session.pokeDuck(duck));
     this.buildAtmosphere();
     this.show = new EventShow(this);
     this.listen();
@@ -172,7 +173,7 @@ export class OfficeScene extends Phaser.Scene {
     const view = eventView(chaos, serverTime);
     const beacon = beaconElapsed(chaos, serverTime);
     const height = floatHeight(view, this.reducedMotion);
-    this.duck.update(now, seconds, height);
+    this.flock.update(now, seconds, height);
     const showing = view !== null || beacon !== null;
     if (!showing && !this.showing) {return;}
     this.showing = showing;
@@ -194,7 +195,7 @@ export class OfficeScene extends Phaser.Scene {
     if (!dark) {return;}
     this.wearers.push(this.me.headlamp);
     for (const { avatar } of this.colleagues.values()) {this.wearers.push(avatar.headlamp);}
-    this.glows.push(this.duck.middle);
+    this.flock.addGlows(this.glows);
   }
 
   private buildRoom(): void {
@@ -324,7 +325,7 @@ export class OfficeScene extends Phaser.Scene {
         this.me.place(point);
       }),
       this.session.on('emote', ({ id, emote }) => (id === this.session.id ? this.me : this.colleagues.get(id)?.avatar)?.emote(emote)),
-      this.session.on('duck', (event) => this.duck.act(event)),
+      this.session.on('duck', (event) => this.flock.act(event)),
       // With reduced motion the banner of focus mode is the only sign of a strike.
       this.session.on('gong', () => find('gong').strike(this.reducedMotion)),
     ];
@@ -364,7 +365,7 @@ export class OfficeScene extends Phaser.Scene {
       avatar.destroy();
       this.colleagues.delete(key);
     }
-    this.duck.moveTo(state.duck, now);
+    this.flock.sync(state, now);
     this.drawZones();
   }
 

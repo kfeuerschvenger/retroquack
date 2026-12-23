@@ -34,6 +34,7 @@ export const es = {
     feedback: { name: 'Buzón de sugerencias', action: 'Dejar una opinión' },
     gong: { name: 'Gong', action: 'Activar o quitar el modo foco', restricted: 'Solo quien facilita puede tocarlo' },
     redButton: { name: 'Botón rojo', action: 'Pulsarlo para desatar el caos' },
+    duckCrate: { name: 'Cajón de patos', action: 'Soltar un pato' },
     key: 'Enter',
     pointer: 'Clic',
   },
@@ -74,7 +75,8 @@ export const es = {
     names: { disco: 'Modo disco', blackout: 'Apagón', lowGravity: 'Gravedad baja' },
     started: (name: string) => `Empieza: ${name}`,
     over: (name: string) => `Terminó: ${name}`,
-    refused: { focus: 'No disponible en modo foco', writing: 'No disponible durante la escritura privada', running: 'Hay un evento en marcha', resting: (clock: string) => `Descansa: vuelve en ${clock}` },
+    refused: { focus: 'No disponible en modo foco', writing: 'No disponible durante la escritura privada', running: 'Hay un evento en marcha', resting: (clock: string) => `Descansa: vuelve en ${clock}`, goose: 'El ganso anda suelto', waiting: (clock: string) => `Espera ${clock} para soltar otro` },
+    goose: { arrived: 'Llegó un ganso a espantar a los patos', left: 'El ganso se fue' },
   },
   wardrobe: {
     title: 'Ropero',
@@ -528,6 +530,7 @@ export const es = {
   credits: 'Créditos',
   appVersion: (version: string) => `v${version}`,
   duck: { quack: '¡Cuac!' },
+  goose: { honk: '¡Graaac!' },
   folder: {
     archive: 'Archivo de retros',
     close: 'Guardar en el archivo',

@@ -22,10 +22,11 @@ def drawings() -> dict[str, Image.Image]:
     if str(HERE) not in sys.path:
         sys.path.insert(0, str(HERE))
     from duck import duck_sheet, incognito
+    from goose import goose_sheet
     from office import SPRITES
 
     sprites = {name: draw() for name, draw in SPRITES.items()}
-    return {**sprites, "duck": duck_sheet(), "incognito-duck": incognito()}
+    return {**sprites, "duck": duck_sheet(), "goose": goose_sheet(), "incognito-duck": incognito()}
 
 
 def contact_sheet(sprites: dict[str, Image.Image]) -> Image.Image:

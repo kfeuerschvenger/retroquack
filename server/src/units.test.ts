@@ -1,7 +1,7 @@
-import { DUCK_START, Floor, FLOOR_BOUNDS, MAX_FRAME_SECONDS, OBSTACLES, reportRoute, WALK_SPEED, walkKeys, type DuckEvent, type Point } from '@retroquack/shared';
+import { DUCK_START, Floor, FLOOR_BOUNDS, MAX_FRAME_SECONDS, OBSTACLES, reportRoute, WALK_SPEED, walkKeys, type Point } from '@retroquack/shared';
 import { describe, expect, it } from 'vitest';
 import { AttemptLimiter } from './AttemptLimiter.ts';
-import { DuckBrain } from './DuckBrain.ts';
+import { DuckBrain, type DuckAct } from './DuckBrain.ts';
 import { MoveGuard } from './MoveGuard.ts';
 import { hashKey, isKeyHash, matchesKey } from './teamKey.ts';
 
@@ -103,7 +103,7 @@ describe('DuckBrain', () => {
   const floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
 
   it('keeps moving and stays on free floor for ten minutes', () => {
-    const events: DuckEvent[] = [];
+    const events: DuckAct[] = [];
     const duck = new DuckBrain(floor, DUCK_START, (event) => events.push(event));
     let travelled = 0;
     for (let tick = 0; tick < 12_000; tick += 1) {
@@ -117,7 +117,7 @@ describe('DuckBrain', () => {
   });
 
   it('quacks once per scare and then runs away', () => {
-    const events: DuckEvent[] = [];
+    const events: DuckAct[] = [];
     const duck = new DuckBrain(floor, DUCK_START, (event) => events.push(event), () => 0.2);
     for (let click = 0; click < 5; click += 1) {duck.poke();}
     expect(events).toEqual([{ action: 'quack' }]);

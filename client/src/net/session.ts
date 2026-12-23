@@ -1,6 +1,6 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
-  OfficeRoomState, REFUSAL, ROOM_NAME,
+  DUCK_RELEASE_INTERVAL_MS, OfficeRoomState, REFUSAL, ROOM_NAME,
   type Character, type ClientMessageType, type Emote, type FacilitatorAnswer, type FeedbackAnswer, type FeedbackPage, type FeedbackRequest, type MarksUpdate, type Payload, type Phase, type Point, type ReadyMark, type Region, type RetroAction, type RetroAnswer, type RichDocument, type ServerMessages, type VoteAnswer, type VoteStart,
 } from '@retroquack/shared';
 import { ArchiveBook } from './ArchiveBook.ts';
@@ -65,6 +65,8 @@ export class OfficeSession {
   /** The id of the last anonymous vote that this browser answered. It says that the answer counted and nothing about which one it was. */
   private votedIn: string | null = recallVoted();
   private readonly votedListeners = new Set<() => void>();
+  private duckWaitEnds = 0;
+  private readonly duckWaitListeners = new Set<() => void>();
 
   constructor(room: OfficeRoom) {
     this.room = room;
@@ -77,6 +79,7 @@ export class OfficeSession {
       // An answer that counted, and one that was refused because this connection had already answered, both mean that the vote has this person's answer.
       if (answer.id !== undefined && (answer.ok || answer.reason === 'already')) {this.markVoted(answer.id);}
     });
+    room.onMessage('duckReleased', () => this.startDuckWait());
     room.onMessage('clock', ({ now }: ServerMessages['clock']) => this.measureClock(now));
     room.onMessage('notes', (update: ServerMessages['notes']) => this.notes.applyNotes(update));
     room.onMessage('imageTicket', ({ ticket }: ServerMessages['imageTicket']) => this.notes.applyTicket(ticket));
@@ -161,9 +164,29 @@ export class OfficeSession {
     this.send('character', character);
   }
 
-  pokeDuck(): void {
-    this.send('pokeDuck', {});
+  pokeDuck(id: string): void {
+    this.send('pokeDuck', { id });
   }
+
+  /** Asks to let a duck out of the crate. The wait before the next one starts when the server says that it did. */
+  releaseDuck(): void {
+    this.send('releaseDuck', {});
+  }
+
+  private startDuckWait(): void {
+    this.duckWaitEnds = this.serverNow() + DUCK_RELEASE_INTERVAL_MS;
+    for (const listener of this.duckWaitListeners) {
+      listener();
+    }
+  }
+
+  /** When this connection may release a duck again, by the clock of the server, or 0 before its first one. */
+  getDuckWait = (): number => this.duckWaitEnds;
+
+  subscribeDuckWait = (listener: () => void): (() => void) => {
+    this.duckWaitListeners.add(listener);
+    return () => this.duckWaitListeners.delete(listener);
+  };
 
   /** The facilitator turns focus mode on or off. The shared state is the answer. */
   setFocus(focus: boolean): void {

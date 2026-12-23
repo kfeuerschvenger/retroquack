@@ -1,9 +1,9 @@
 import { CloseCode, Room, type AuthContext, type Client } from '@colyseus/core';
-import { ChaosState, DUCK_START, DuckState, entrySchema, Floor, FLOOR_BOUNDS, MAX_PEOPLE, OBSTACLES, OfficeRoomState, PATCH_INTERVAL_MS, Person, PLAYER_START, RECONNECTION_SECONDS, RetroState, type Point } from '@retroquack/shared';
+import { ChaosState, entrySchema, Floor, FLOOR_BOUNDS, MAX_PEOPLE, OBSTACLES, OfficeRoomState, PATCH_INTERVAL_MS, Person, PLAYER_START, RECONNECTION_SECONDS, RetroState, type Point } from '@retroquack/shared';
 import { Archive } from './Archive.ts';
 import { authenticate, SHARED_ADDRESS } from './authenticate.ts';
 import { ChaosDesk } from './ChaosDesk.ts';
-import { DuckBrain } from './DuckBrain.ts';
+import { DuckPond } from './DuckPond.ts';
 import { FacilitatorRole } from './FacilitatorRole.ts';
 import { FeedbackDesk } from './FeedbackDesk.ts';
 import { actionHandlers } from './handlers/actions.ts';
@@ -35,7 +35,7 @@ const MESSAGES_PER_SECOND = 40;
 const LOST_CODES: ReadonlySet<number> = new Set([CloseCode.NO_STATUS_RECEIVED, CloseCode.ABNORMAL_CLOSURE, CloseCode.MAY_TRY_RECONNECT]);
 
 /**
- * The shared office: who is in it, where they are, and the duck. The room keeps the lifecycle of Colyseus and the wiring of its services, and every feature lives outside it: each one has a service, and a module of handlers for its messages. It is built from the dependencies of one office, which `officeRoom` binds.
+ * The shared office: who is in it, where they are, and the ducks. The room keeps the lifecycle of Colyseus and the wiring of its services, and every feature lives outside it: each one has a service, and a module of handlers for its messages. It is built from the dependencies of one office, which `officeRoom` binds.
  */
 export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   override maxClients = MAX_PEOPLE;
@@ -51,7 +51,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   private readonly floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
   private readonly guests = new Map<string, Guest>();
   private readonly throttles: Throttles;
-  private readonly duck: DuckBrain;
+  private readonly ducks: DuckPond;
   private readonly director: RetroDirector;
   private readonly notes: NoteBoard;
   private readonly votes: VoteBooth;
@@ -62,7 +62,6 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     super();
     this.deps = deps;
     this.throttles = new Throttles(() => deps.now());
-    this.duck = new DuckBrain(this.floor, DUCK_START, (event) => this.broadcast('duck', event));
     const { state } = this;
     const context = { retroId: () => state.retro.id, phase: () => this.director.phase };
     const addressOf = (session: string) => this.guests.get(session)?.address;
@@ -88,6 +87,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
       { has: (hash) => deps.images?.store.has(hash) ?? false },
     );
     this.chaos = new ChaosDesk(state, () => this.director.phase, () => deps.now());
+    this.ducks = new DuckPond({ state, floor: this.floor, chaos: this.chaos, now: () => deps.now(), emit: (event) => this.broadcast('duck', event) });
     this.role = new FacilitatorRole(state, deps, this.director, this.votes, { peers: () => this.clients, addressOf, vacated: () => this.chaos.endFocus() });
     const retro = new RetroDesk(deps, this.role, this.director, this.notes, this.votes);
     const features: RoomContext = {
@@ -96,7 +96,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
       guests: this.guests,
       throttles: this.throttles,
       chaos: this.chaos,
-      duck: this.duck,
+      ducks: this.ducks,
       director: this.director,
       retro,
       notes: this.notes,
@@ -122,7 +122,6 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
 
   override onCreate(): void {
     this.state.facilitator = '';
-    this.state.duck = new DuckState({ ...DUCK_START });
     this.state.chaos = new ChaosState({ focus: false, event: '', eventEndsAt: 0, restEndsAt: 0 });
     this.state.retro = new RetroState({ id: '', title: '', subtitle: '', titleDoc: '', subtitleDoc: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '', vote: '' });
     // A retro left open by a previous run resumes in the phase and with the timer that it had.
@@ -174,10 +173,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
 
   private tick(seconds: number): void {
     this.chaos.tick();
-    this.duck.update(seconds);
-    const { x, y } = this.duck.position;
-    this.state.duck.x = Math.round(x);
-    this.state.duck.y = Math.round(y);
+    this.ducks.tick(seconds);
   }
 
   private spawnPoint(): Point {

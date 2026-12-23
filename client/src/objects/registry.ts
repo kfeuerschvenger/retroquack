@@ -3,6 +3,7 @@ import type { OfficeBridge } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { readFocus } from '../net/useFocus.ts';
 import { es } from '../ui/es.ts';
+import { crateState, releaseRefusal } from './duckCrate.ts';
 import { buttonState, redButtonRefusal } from './redButton.ts';
 
 /** What an object that does something other than open a window can reach. */
@@ -45,6 +46,13 @@ function pressRedButton({ session }: ObjectContext): void {
   session.pressRedButton();
 }
 
+const crateRefusal = (session: OfficeSession): string | null => releaseRefusal(crateState(session.state, session.getDuckWait()), session.serverNow());
+
+/** A release that the label refuses is not sent, so that it starts no wait. */
+function releaseDuck({ session }: ObjectContext): void {
+  if (crateRefusal(session) === null) {session.releaseDuck();}
+}
+
 /**
  * The objects of the office, one declaration each, in the order in which they are offered to somebody who stands between two. A place of the shared layout without a declaration here, or the other way around, does not compile. An object needs its place in `shared/src/layout.ts`, its words in `es.objects`, its declaration here, and, if it opens a window, a line in `ui/windows.ts` and the module of the window.
  */
@@ -66,6 +74,13 @@ export const OFFICE_OBJECTS = {
     label: es.objects.redButton,
     use: { kind: 'action', run: pressRedButton },
     ready: (session: OfficeSession) => redButtonRefusal(buttonState(session.state), session.serverNow()) === null,
+    attention: 'untilUsed',
+  },
+  duckCrate: {
+    sprites: { closed: 'duck-crate' },
+    label: es.objects.duckCrate,
+    use: { kind: 'action', run: releaseDuck },
+    ready: (session: OfficeSession) => crateRefusal(session) === null,
     attention: 'untilUsed',
   },
 } as const satisfies Record<PlaceId, ObjectDeclaration>;

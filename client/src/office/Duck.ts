@@ -36,7 +36,7 @@ const QUACK_DEPTH = 950;
 const SPIN_STEP_MS = 110;
 const RATES = { idle: 4, walk: 8, quack: 8 };
 
-/** Draws the shared duck. The server decides where it goes and what it does. */
+/** Draws one duck. The server decides where it goes and what it does. */
 export class Duck {
   private readonly scene: Phaser.Scene;
   private readonly sprite: Phaser.GameObjects.Sprite;
@@ -50,6 +50,7 @@ export class Duck {
   /** Seconds left of a quack or a spin, which the idle animation must not interrupt. */
   private busy = 0;
   private hovered = false;
+  private takesPokes = true;
   private readonly centre: Point = { x: 0, y: 0 };
 
   constructor(scene: Phaser.Scene, at: Point, onPoke: () => void) {
@@ -58,15 +59,18 @@ export class Duck {
     this.track = new Track(at);
     for (const name of ['idle', 'walk', 'quack'] as const) {
       for (const [row, direction] of DIRECTIONS.entries()) {
+        const key = `duck:${name}:${direction}`;
+        // The animations and the glow belong to the game, so the first duck makes them for all.
+        if (scene.anims.exists(key)) {continue;}
         scene.anims.create({
-          key: `duck:${name}:${direction}`,
+          key,
           frames: STEPS[name].map((step) => ({ key: 'duck', frame: row * COLUMNS + step })),
           frameRate: RATES[name],
           repeat: name === 'quack' ? 1 : -1,
         });
       }
     }
-    createGlow(scene, 'duck-glow', 'duck', FRAME, FRAME);
+    if (!scene.textures.exists('duck-glow')) {createGlow(scene, 'duck-glow', 'duck', FRAME, FRAME);}
     this.shadow = scene.add.image(at.x, at.y, shadowTexture(scene, SHADOW_WIDTH)).setDepth(1);
     this.glow = scene.add.image(at.x, at.y, 'duck-glow', 0).setAlpha(0);
     this.sprite = scene.add.sprite(at.x, at.y, 'duck', 0).setOrigin(0.5, FEET).setInteractive({ useHandCursor: true });
@@ -76,6 +80,22 @@ export class Duck {
       event.stopPropagation();
       onPoke();
     });
+  }
+
+  /** Whether a poke would do something now. Only then does it glow, show the hand and take the click, which otherwise goes to the floor under it. */
+  get pokeable(): boolean {
+    return this.takesPokes;
+  }
+
+  set pokeable(value: boolean) {
+    if (value === this.takesPokes) {return;}
+    this.takesPokes = value;
+    if (value) {
+      this.sprite.setInteractive();
+      return;
+    }
+    this.hovered = false;
+    this.sprite.disableInteractive(true);
   }
 
   moveTo(target: Point, time: number): void {
@@ -121,6 +141,13 @@ export class Duck {
       .setAlpha(this.hovered ? 1 : 0);
   }
 
+  /** Takes it off the floor. */
+  destroy(): void {
+    this.sprite.destroy();
+    this.glow.destroy();
+    this.shadow.destroy();
+  }
+
   /** Hops twice, opens the beak and says its line. */
   private quack(): void {
     this.busy = HOP_SECONDS;
@@ -147,6 +174,8 @@ export class Duck {
     this.busy = ACT_SECONDS;
     for (const [index, direction] of SPIN.entries()) {
       this.scene.time.delayedCall(index * SPIN_STEP_MS, () => {
+        // The duck may have left the floor since.
+        if (!this.sprite.active) {return;}
         this.direction = direction;
         this.sprite.play(`duck:idle:${direction}`);
       });

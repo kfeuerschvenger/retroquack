@@ -148,6 +148,11 @@ export class EventShow {
       this.tiles.fillStyle(STILL_TINT, STILL_ALPHA).fillRect(0, WALL_HEIGHT, WORLD.width, WORLD.height - WALL_HEIGHT);
       return;
     }
+    this.paintTiles(step);
+  }
+
+  /** Colours the floor tiles for one step of the disco, each row shifted so that the colours run diagonally. */
+  private paintTiles(step: number): void {
     for (let row = 0; row < (WORLD.height - WALL_HEIGHT) / TILE; row += 1) {
       for (let column = 0; column < WORLD.width / TILE; column += 1) {
         const colour = DISCO_COLOURS[(column + row * ROW_SHIFT + step) % DISCO_COLOURS.length] ?? STILL_TINT;
@@ -162,14 +167,7 @@ export class EventShow {
       this.darkKey = '';
       return;
     }
-    const scale = lampScale(view, reducedMotion);
-    const lights = [
-      ...wearers.map((wearer) => ({ picture: this.beams[poseOf(wearer.frame).direction], at: lampAt(wearer, wearer.frame) })),
-      ...glows.map((at) => ({ picture: this.glow, at })),
-    ].map(({ picture, at }) => {
-      const size = Math.round(picture.width * scale);
-      return { picture, size, x: Math.round(at.x / DARK_SCALE - size / 2), y: Math.round(at.y / DARK_SCALE - size / 2) };
-    });
+    const lights = this.lightsOf(wearers, glows, lampScale(view, reducedMotion));
     const key = lights.map(({ picture, size, x, y }) => `${picture.key}:${size}:${x},${y}`).join(';');
     if (key === this.darkKey) {return;}
     this.darkKey = key;
@@ -188,6 +186,17 @@ export class EventShow {
       }
     }
     this.canvas.refresh();
+  }
+
+  /** Where each light falls on the picture of the dark, and how large it is there. */
+  private lightsOf(wearers: readonly LampWearer[], glows: readonly Point[], scale: number) {
+    return [
+      ...wearers.map((wearer) => ({ picture: this.beams[poseOf(wearer.frame).direction], at: lampAt(wearer, wearer.frame) })),
+      ...glows.map((at) => ({ picture: this.glow, at })),
+    ].map(({ picture, at }) => {
+      const size = Math.round(picture.width * scale);
+      return { picture, size, x: Math.round(at.x / DARK_SCALE - size / 2), y: Math.round(at.y / DARK_SCALE - size / 2) };
+    });
   }
 
   private wear(wearers: readonly LampWearer[]): void {

@@ -17,6 +17,10 @@ export type Person = SchemaType<typeof Person>;
 export const DuckState = schema({ x: t.uint16(), y: t.uint16() }, 'DuckState');
 export type DuckState = SchemaType<typeof DuckState>;
 
+/** The goose that chases the released ducks out. Its position means something only while it is present. */
+export const GooseState = schema({ present: t.boolean(), x: t.uint16(), y: t.uint16() }, 'GooseState');
+export type GooseState = SchemaType<typeof GooseState>;
+
 /**
  * The retro that is open. Without one, `id` is an empty text. The title and subtitle come twice: as plain text, for labels and for anything that cannot show formatting, and as the stored document in JSON text, which is what the board draws. A subtitle document is empty text when there is no subtitle.
  */
@@ -53,7 +57,7 @@ export const ChaosState = schema({ focus: t.boolean(), event: t.string(), eventE
 export type ChaosState = SchemaType<typeof ChaosState>;
 
 /**
- * Everything that all the browsers share. `facilitator` is the session id of the person who holds the role, or an empty text while it is vacant. It names a connection, never an identity, and it is cleared when that connection ends.
+ * Everything that all the browsers share. `ducks` holds every duck by its id. `facilitator` is the session id of the person who holds the role, or an empty text while it is vacant. It names a connection, never an identity, and it is cleared when that connection ends.
  */
-export const OfficeRoomState = schema({ people: t.map(Person), duck: t.ref(DuckState), facilitator: t.string(), retro: t.ref(RetroState), chaos: t.ref(ChaosState) }, 'OfficeRoomState');
+export const OfficeRoomState = schema({ people: t.map(Person), ducks: t.map(DuckState), goose: t.ref(GooseState), facilitator: t.string(), retro: t.ref(RetroState), chaos: t.ref(ChaosState) }, 'OfficeRoomState');
 export type OfficeRoomState = SchemaType<typeof OfficeRoomState>;

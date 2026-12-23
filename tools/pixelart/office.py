@@ -703,6 +703,30 @@ def red_button() -> Image.Image:
     return c.image()
 
 
+def duck_crate() -> Image.Image:
+    """The crate that ducks come out of, 40x40: slats of wood with a duck that peeks over the rim."""
+    c = Canvas(40, 40)
+    c.ball(20, 11, 6, 6, YELLOW[1:])
+    for x in (17, 22):
+        c.rect(x, 8, 2, 3, INK)
+        c.px(x, 8, WHITE)
+    c.rect(18, 12, 5, 2, ORANGE[2])
+    c.rect(18, 14, 5, 1, ORANGE[1])
+    c.rect(3, 15, 34, 3, WOOD[0])
+    c.panel(2, 18, 36, 21, [WOOD[0], WOOD[2], WOOD[3]])
+    for y in (25, 32):
+        c.rect(3, y, 34, 1, WOOD[0])
+        c.rect(3, y + 1, 34, 1, WOOD[4])
+    for x in (4, 32):
+        c.panel(x, 16, 4, 23, [WOOD[0], WOOD[1], WOOD[3]])
+    # A small duck stencilled on the front says what is inside.
+    c.ball(20, 30, 5, 3, YELLOW[1:4])
+    c.ball(23, 26, 2.5, 2.5, YELLOW[1:4])
+    c.rect(25, 26, 2, 1, ORANGE[2])
+    c.outline()
+    return c.image()
+
+
 def beacon(turn: int) -> Image.Image:
     """The emergency beacon that comes down from the ceiling, 28x22. The two turns show its reflector on either side."""
     c = Canvas(28, 22)
@@ -820,6 +844,7 @@ SPRITES = {
     "gong-strike-1": lambda: gong(1),
     "gong-strike-2": lambda: gong(-1),
     "red-button": red_button,
+    "duck-crate": duck_crate,
     "beacon-1": lambda: beacon(0),
     "beacon-2": lambda: beacon(1),
     **{f"helmet-{facing}": lambda facing=facing: helmet(facing) for facing in ("down", "up", "left", "right")},

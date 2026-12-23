@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DUCK_START, FLOOR_BOUNDS, OBSTACLES, PLACES, PLAYER_START } from './layout.ts';
+import { DUCK_START, FLOOR_BOUNDS, GOOSE_DOOR, OBSTACLES, PLACES, PLAYER_START } from './layout.ts';
 import { Floor, type Point } from './path.ts';
 
 /** Where each object is used, whichever objects the office has. */
@@ -71,7 +71,7 @@ describe('the office layout', () => {
   const floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
 
   it('starts everyone on free floor', () => {
-    for (const spot of [PLAYER_START, DUCK_START, ...SPOTS]) {expect(floor.isFree(spot.x, spot.y)).toBe(true);}
+    for (const spot of [PLAYER_START, DUCK_START, GOOSE_DOOR, ...SPOTS]) {expect(floor.isFree(spot.x, spot.y)).toBe(true);}
   });
 
   it('takes the floor of the furniture and of the objects, and no other', () => {
@@ -80,7 +80,7 @@ describe('the office layout', () => {
         { x: 14, y: 116, width: 32, height: 18 }, { x: 78, y: 110, width: 112, height: 44 }, { x: 118, y: 168, width: 24, height: 20 }, { x: 202, y: 104, width: 44, height: 24 },
         { x: 260, y: 100, width: 64, height: 26 }, { x: 267, y: 371, width: 30, height: 16 }, { x: 502, y: 112, width: 36, height: 16 }, { x: 558, y: 100, width: 44, height: 28 }, { x: 676, y: 100, width: 28, height: 26 }, { x: 752, y: 100, width: 96, height: 38 },
         { x: 910, y: 116, width: 32, height: 18 }, { x: 394, y: 338, width: 112, height: 34 }, { x: 414, y: 406, width: 72, height: 18 }, { x: 94, y: 322, width: 112, height: 28 },
-        { x: 94, y: 492, width: 112, height: 28 }, { x: 676, y: 344, width: 168, height: 36 }, { x: 890, y: 284, width: 20, height: 16 }, { x: 14, y: 606, width: 32, height: 16 },
+        { x: 94, y: 492, width: 112, height: 28 }, { x: 676, y: 344, width: 168, height: 36 }, { x: 890, y: 284, width: 20, height: 16 }, { x: 842, y: 484, width: 36, height: 16 }, { x: 14, y: 606, width: 32, height: 16 },
         { x: 910, y: 606, width: 32, height: 16 }, { x: 232, y: 502, width: 30, height: 14 },
       ].sort((a, b) => a.x - b.x || a.y - b.y),
     );
@@ -103,6 +103,24 @@ describe('the office layout', () => {
     for (const count of [2, 3, 4]) {for (const zone of voteZones(count)) {expect(overlaps(zone, box)).toBe(false);}}
     for (const other of OBSTACLES.filter((obstacle) => obstacle !== box)) {expect(overlaps(other, { x: box.x - 24, y: box.y - 24, width: box.width + 48, height: box.height + 48 })).toBe(false);}
     expect(Math.hypot(FEEDBACK_SPOT.x - NEWS_SPOT.x, FEEDBACK_SPOT.y - NEWS_SPOT.y)).toBeGreaterThan(100);
+  });
+
+  it('keeps the duck crate off the vote zones and out of the reach of every other object', () => {
+    const { obstacle, spot } = PLACES.duckCrate;
+    const overlaps = (zone: { x: number; y: number; width: number; height: number }) => obstacle.x < zone.x + zone.width && zone.x < obstacle.x + obstacle.width && obstacle.y < zone.y + zone.height && zone.y < obstacle.y + obstacle.height;
+    for (const count of [2, 3, 4]) {expect(voteZones(count).filter(overlaps)).toEqual([]);}
+    const distances = SPOTS.filter((other) => other !== spot).map((other) => Math.hypot(spot.x - other.x, spot.y - other.y));
+    expect(Math.min(...distances)).toBeGreaterThan(116);
+  });
+
+  // Among routes of the same estimated length, the cell that was opened first is expanded first. These routes pin that order.
+  it.each([
+    [GOOSE_DOOR, PLACES.board.spot, [{ x: 518, y: 362 }, { x: 518, y: 330 }, { x: 420, y: 130 }]],
+    [PLACES.wardrobe.spot, PLACES.duckCrate.spot, [{ x: 830, y: 506 }, { x: 860, y: 518 }]],
+    [{ x: 40, y: 560 }, { x: 900, y: 140 }, [{ x: 334, y: 514 }, { x: 518, y: 418 }, { x: 900, y: 140 }]],
+    [PLACES.redButton.spot, PLACES.news.spot, [{ x: 398, y: 402 }, { x: 760, y: 396 }]],
+  ])('breaks ties the same way from %o to %o', (from, to, path) => {
+    expect(floor.findPath(from, to)).toEqual(path);
   });
 
   it('lets a character walk to the place where each object is used', () => {
