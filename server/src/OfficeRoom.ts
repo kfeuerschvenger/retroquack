@@ -26,6 +26,7 @@ import { RetroDesk } from './RetroDesk.ts';
 import { RetroDirector } from './RetroDirector.ts';
 import { RollingChair } from './RollingChair.ts';
 import { Throttles } from './Throttles.ts';
+import { Throwables } from './Throwables.ts';
 import { VoteBooth } from './VoteBooth.ts';
 
 const TICK_MS = 50;
@@ -61,6 +62,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   private readonly chaos: ChaosDesk;
   private readonly coffee: CoffeeBar;
   private readonly chair: RollingChair;
+  private readonly throwables: Throwables;
 
   constructor(deps: OfficeDeps) {
     super();
@@ -94,6 +96,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     this.ducks = new DuckPond({ state, floor: this.floor, chaos: this.chaos, now: () => deps.now(), emit: (event) => this.broadcast('duck', event) });
     this.coffee = new CoffeeBar({ state, chaos: this.chaos, now: () => deps.now() });
     this.chair = new RollingChair({ state, chaos: this.chaos, now: () => deps.now(), positionOf: (session) => this.guests.get(session)?.guard.position, bump: (id) => this.broadcast('bump', { id }) });
+    this.throwables = new Throwables({ state, chaos: this.chaos, now: () => deps.now(), positionOf: (session) => this.guests.get(session)?.guard.position });
     this.role = new FacilitatorRole(state, deps, this.director, this.votes, { peers: () => this.clients, addressOf, vacated: () => this.chaos.endFocus() });
     const retro = new RetroDesk(deps, this.role, this.director, this.notes, this.votes);
     const features: RoomContext = {
@@ -105,6 +108,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
       ducks: this.ducks,
       coffee: this.coffee,
       chair: this.chair,
+      throwables: this.throwables,
       director: this.director,
       retro,
       notes: this.notes,

@@ -1,3 +1,4 @@
+import type { ThrowKind } from '@retroquack/shared';
 import { OBJECT_IDS, type ActionId, type ObjectId, type WindowId } from '../objects/registry.ts';
 
 /** A rectangle in CSS pixels, relative to the browser window. */
@@ -27,6 +28,8 @@ export interface OfficeState {
   hasMoved: boolean;
   /** Whether there is a version of the changelog that this browser has not been shown. It marks the news board. */
   newsUnseen: boolean;
+  /** What the next click on the floor throws, or null outside aim mode. */
+  aim: ThrowKind | null;
 }
 
 /** Messages that happen once, with their payload. */
@@ -51,7 +54,7 @@ type Listener<T> = (payload: T) => void;
 export class OfficeBridge {
   /** While true, the office ignores movement and clicks because a window is open. */
   private locked = false;
-  private state: OfficeState = { objects: {}, zones: [], highlight: null, hasMoved: false, newsUnseen: false };
+  private state: OfficeState = { objects: {}, zones: [], highlight: null, hasMoved: false, newsUnseen: false, aim: null };
   private readonly stateListeners = new Set<() => void>();
   private readonly layoutListeners = new Set<() => void>();
   private readonly eventListeners = new Map<keyof OfficeEvents, Set<Listener<never>>>();

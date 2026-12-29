@@ -11,6 +11,9 @@ const GAP = 24;
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
+/** The classes that show or hide the label and, in aim mode, let a click through it. */
+const visibility = (shown: boolean, aiming: boolean) => `${shown ? 'opacity-100' : 'pointer-events-none opacity-0'} ${aiming ? 'pointer-events-none' : ''}`;
+
 /**
  * The label over an object that opens a window. It is a real button that is always in the tab order, which is how someone without a mouse reaches the object from anywhere.
  *
@@ -23,6 +26,8 @@ export function ObjectLabel({ bridge, id, locked = false, refusal = null, action
     return highlight?.id === id ? highlight.by : 'off';
   });
   const shown = mode !== 'off';
+  // In aim mode a click goes through the label to the floor under it.
+  const aiming = useSyncExternalStore(bridge.subscribe, () => bridge.getState().aim !== null);
   const button = useRef<HTMLButtonElement>(null);
 
   const follow = useCallback(() => {
@@ -58,7 +63,7 @@ export function ObjectLabel({ bridge, id, locked = false, refusal = null, action
       }}
       onBlur={() => bridge.emit('focusObject', null)}
       style={{ left: 0, top: 0 }}
-      className={`object-label ${shown ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+      className={`object-label ${visibility(shown, aiming)}`}
     >
       <strong className="font-pixel text-base">{name}</strong>
       <span>{reason ?? action ?? usual}</span>

@@ -239,6 +239,50 @@ def daze() -> Image.Image:
     return c.image()
 
 
+def paper_ball() -> Image.Image:
+    """A crumpled ball of paper, 11x11."""
+    c = Canvas(11, 11)
+    c.ball(5, 5, 4, 4, [METAL[3], METAL[4], METAL[5], WHITE])
+    for x, y in ((3, 4), (4, 5), (6, 3), (7, 6), (5, 7)):
+        c.px(x, y, METAL[3])
+    c.outline()
+    return c.image()
+
+
+def tomato() -> Image.Image:
+    """A rubber tomato with its green stalk, 11x11."""
+    c = Canvas(11, 11)
+    c.ball(5, 6, 4, 3.5, RED)
+    c.rect(3, 2, 5, 1, GREEN[2])
+    c.rect(5, 1, 1, 2, GREEN[3])
+    c.outline()
+    return c.image()
+
+
+def splat_tomato() -> Image.Image:
+    """The red splat of a tomato on somebody, 22x18."""
+    c = Canvas(22, 18)
+    c.ball(10.5, 8, 7, 5.5, RED)
+    for x, y, radius in ((3, 4, 2), (18, 5, 2), (5, 14, 1.5), (16, 13, 2), (11, 2, 1.5)):
+        c.ball(x, y, radius, radius, RED)
+    c.rect(10, 13, 2, 4, RED[2])
+    for x, y in ((8, 7), (12, 9), (13, 6)):
+        c.px(x, y, YELLOW[4])
+    c.outline()
+    return c.image()
+
+
+def splat_paper() -> Image.Image:
+    """The small puff of a paper ball on somebody, 18x14."""
+    c = Canvas(18, 14)
+    for x, y, radius in ((8, 7, 3.5), (4, 8, 2.5), (12, 6, 3), (9, 3.5, 2)):
+        c.ball(x, y, radius, radius, [METAL[3], METAL[4], METAL[5], WHITE])
+    for x, y in ((1, 3), (16, 2), (15, 11), (2, 12)):
+        c.rect(x, y, 1, 1, WHITE)
+    c.outline()
+    return c.image()
+
+
 def plant() -> Image.Image:
     """A tall potted plant, 44x66."""
     c = Canvas(44, 66)
@@ -841,6 +885,10 @@ SPRITES = {
     **{f"chair-{facing}": lambda facing=facing: chair(facing) for facing in ("down", "up", "left", "right")},
     "chair-back": chair_back,
     "daze": daze,
+    "paper-ball": paper_ball,
+    "tomato": tomato,
+    "splat-tomato": splat_tomato,
+    "splat-paper": splat_paper,
     "plant": plant,
     "cabinet-closed": lambda: cabinet(False),
     "cabinet-open": lambda: cabinet(True),

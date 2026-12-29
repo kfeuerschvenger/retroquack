@@ -86,6 +86,12 @@ def test_the_chair_has_a_picture_for_each_way_that_its_rider_faces():
     assert len({picture.tobytes() for picture in pictures}) == 4
 
 
+def test_each_throwable_and_its_splat_are_their_own_picture():
+    pictures = [SPRITES[name] for name in ("paper-ball", "tomato", "splat-paper", "splat-tomato")]
+    assert len({picture.tobytes() for picture in pictures}) == 4
+    assert (0xD2, 0x4B, 0x47, 255) in [colour for _, colour in SPRITES["splat-tomato"].getcolors(1 << 20)]
+
+
 def test_drawing_twice_gives_the_same_result():
     again = drawings()
     assert all(again[name].tobytes() == image.tobytes() for name, image in SPRITES.items())

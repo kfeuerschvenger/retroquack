@@ -12,6 +12,7 @@ import type { RollingChair } from '../RollingChair.ts';
 import type { RetroDesk } from '../RetroDesk.ts';
 import type { RetroDirector } from '../RetroDirector.ts';
 import type { Throttles } from '../Throttles.ts';
+import type { Throwables } from '../Throwables.ts';
 import type { VoteBooth } from '../VoteBooth.ts';
 
 /** What the room keeps about each connection. */
@@ -33,6 +34,7 @@ export interface RoomContext {
   readonly ducks: DuckPond;
   readonly coffee: CoffeeBar;
   readonly chair: RollingChair;
+  readonly throwables: Throwables;
   readonly director: RetroDirector;
   readonly retro: RetroDesk;
   readonly notes: NoteBoard;

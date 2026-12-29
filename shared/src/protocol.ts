@@ -5,6 +5,8 @@ import { lookSchema } from './look.ts';
 import { noteMessages, type NoteAnswer, type NotesUpdate, type Spotlight } from './notes.ts';
 import { extraMinutesSchema, markSchema, minutesSchema, phaseSchema, regionSchema, sprintSchema } from './retro.ts';
 import { subtitleDocumentSchema, titleDocumentSchema } from './richText.ts';
+import type { Point } from './path.ts';
+import { THROW_KINDS, type ThrowKind } from './throwables.ts';
 import { voteMessages, type VoteAnswer } from './vote.ts';
 
 export const ROOM_NAME = 'office';
@@ -60,6 +62,8 @@ export const clientMessages = {
   drinkCoffee: z.strictObject({}),
   /** Anyone gets on the rolling chair, or the rider gets off it. */
   ride: z.strictObject({ on: z.boolean() }),
+  /** Anyone throws a paper ball or a rubber tomato at a point of the floor. The server decides whether it goes and whom it hits. */
+  throw: z.strictObject({ kind: z.enum(THROW_KINDS), x: z.number(), y: z.number() }),
   /** Asks for the role of facilitator, with its key. */
   claimFacilitator: z.strictObject({ key: z.string().max(KEY_INPUT_MAX) }),
   /** The facilitator gives the role to another person in the room, by their session id. */
@@ -131,6 +135,8 @@ export interface ServerMessages {
   rideStarted: Record<string, never>;
   /** The chair ran into the person with this id. It happens once, so it is not replayed to whoever joins later. */
   bump: { id: string };
+  /** Somebody threw something. `hit` is who was at the landing point, or null. It happens once, so it is not replayed to whoever joins later. */
+  thrown: { thrower: string; kind: ThrowKind; from: Point; to: Point; hit: string | null };
   /** The facilitator struck the gong and focus mode turned on. It happens once, so it is not replayed to whoever joins later. */
   gong: Record<string, never>;
   facilitatorAnswer: FacilitatorAnswer;
