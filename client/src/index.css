@@ -1362,6 +1362,28 @@ body {
     translate: 0 -4px;
   }
 
+  .emote-button[aria-pressed='true'] {
+    background: #fff09a;
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+
+  .emote-button[aria-disabled='true'] {
+    cursor: default;
+    opacity: 0.4;
+  }
+
+  /* The throwables stand apart from the reactions. */
+  .throw-divider {
+    @apply mx-1 w-0.5 self-stretch;
+    background: var(--ink);
+  }
+
+  .throw-hint {
+    @apply absolute bottom-full left-1/2 mb-3 w-max -translate-x-1/2 px-3 py-1 text-sm;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+  }
+
   .emote-button kbd {
     @apply absolute right-0 bottom-0 px-1 text-xs;
     background: #fff09a;

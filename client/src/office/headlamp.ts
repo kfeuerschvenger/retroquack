@@ -30,6 +30,8 @@ const BOB: Readonly<Record<OfficeAnimation, Readonly<Record<Direction, readonly 
   idle: { down: [STILL, UP_ONE], up: [STILL, UP_ONE], left: [STILL, UP_ONE], right: [STILL, UP_ONE] },
   walk: { down: stride(STILL, DOWN_ONE, DIPS.front), up: stride(UP_ONE, STILL, DIPS.front), left: stride(STILL, DOWN_ONE, DIPS.side), right: stride(STILL, DOWN_ONE, DIPS.side) },
   emote: { down: [STILL, STILL, RAISED], up: [STILL, STILL, RAISED], left: [STILL, STILL, { x: 6, y: -2 }], right: [STILL, STILL, { x: -6, y: -2 }] },
+  // Only the last frame is shown, on the chair.
+  sit: { down: [STILL, STILL, RAISED], up: [STILL, STILL, UP_ONE], left: [STILL, STILL, { x: -3, y: 0 }], right: [STILL, STILL, { x: 3, y: 0 }] },
 };
 
 /** What a frame of the sheet of a person in the office shows, by its number. It reads back what `officeFrameIndex` writes. */

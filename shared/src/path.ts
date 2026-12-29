@@ -38,7 +38,63 @@ interface Search {
   cost: Map<number, number>;
   previous: Map<number, number>;
   closed: Set<number>;
-  open: Set<number>;
+  open: OpenCells;
+}
+
+interface Entry {
+  cell: number;
+  total: number;
+  /** When the cell was first opened, which breaks a tie. */
+  order: number;
+}
+
+const comesBefore = (a: Entry, b: Entry): boolean => a.total < b.total || (a.total === b.total && a.order < b.order);
+
+/** The cells still to visit, as a binary heap with the lowest estimated total first. A cell that is reached more cheaply is added again, and the search skips the dearer entry once the cell is closed. */
+class OpenCells {
+  private readonly heap: Entry[] = [];
+  private readonly orders = new Map<number, number>();
+
+  add(cell: number, total: number): void {
+    let order = this.orders.get(cell);
+    if (order === undefined) {
+      order = this.orders.size;
+      this.orders.set(cell, order);
+    }
+    const entry = { cell, total, order };
+    let index = this.heap.length;
+    while (index > 0) {
+      const parent = Math.floor((index - 1) / 2);
+      if (!comesBefore(entry, this.heap[parent])) {break;}
+      this.heap[index] = this.heap[parent];
+      index = parent;
+    }
+    this.heap[index] = entry;
+  }
+
+  /** Takes out the first cell, or -1 when none is left. */
+  take(): number {
+    const [first] = this.heap;
+    const last = this.heap.pop();
+    if (!first || !last) {return -1;}
+    if (this.heap.length > 0) {this.sink(last);}
+    return first.cell;
+  }
+
+  /** Puts an entry at the top and moves it down to its place. */
+  private sink(entry: Entry): void {
+    const { length } = this.heap;
+    let index = 0;
+    let child = 1;
+    while (child < length) {
+      if (child + 1 < length && comesBefore(this.heap[child + 1], this.heap[child])) {child += 1;}
+      if (!comesBefore(this.heap[child], entry)) {break;}
+      this.heap[index] = this.heap[child];
+      index = child;
+      child = index * 2 + 1;
+    }
+    this.heap[index] = entry;
+  }
 }
 
 /**
@@ -102,33 +158,19 @@ export class Floor {
     const end = this.cellNear(goal);
     if (start < 0 || end < 0) {return [];}
 
-    const search: Search = { cost: new Map([[start, 0]]), previous: new Map(), closed: new Set(), open: new Set([start]) };
-    while (search.open.size > 0) {
-      const current = this.cheapestOpen(search, end);
+    const search: Search = { cost: new Map([[start, 0]]), previous: new Map(), closed: new Set(), open: new OpenCells() };
+    search.open.add(start, this.distance(start, end));
+    for (let current = search.open.take(); current >= 0; current = search.open.take()) {
+      if (search.closed.has(current)) {continue;}
       if (current === end) {return this.simplify(from, this.trace(search.previous, end), goal);}
-      search.open.delete(current);
       search.closed.add(current);
-      this.expand(search, current);
+      this.expand(search, current, end);
     }
     return [];
   }
 
-  /** The open cell with the lowest estimated total cost. The first one in insertion order wins a tie. */
-  private cheapestOpen({ cost, open }: Search, end: number): number {
-    let current = -1;
-    let lowest = Infinity;
-    for (const index of open) {
-      const total = (cost.get(index) ?? Infinity) + this.distance(index, end);
-      if (total < lowest) {
-        lowest = total;
-        current = index;
-      }
-    }
-    return current;
-  }
-
   /** Opens the neighbours of a cell that can be reached more cheaply through it. */
-  private expand({ cost, previous, closed, open }: Search, current: number): void {
+  private expand({ cost, previous, closed, open }: Search, current: number, end: number): void {
     const column = current % this.columns;
     const row = Math.floor(current / this.columns);
     for (const [dx, dy, length] of NEIGHBOURS) {
@@ -138,7 +180,7 @@ export class Floor {
       if (total < (cost.get(next) ?? Infinity)) {
         cost.set(next, total);
         previous.set(next, current);
-        open.add(next);
+        open.add(next, total + this.distance(next, end));
       }
     }
   }

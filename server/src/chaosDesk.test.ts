@@ -2,7 +2,7 @@ import { CHAOS_BEACON_MS, CHAOS_EVENT_MS, CHAOS_EVENTS, CHAOS_REST_MS, ChaosStat
 import { describe, expect, it, vi } from 'vitest';
 import { ChaosDesk, type ChaosKind } from './ChaosDesk.ts';
 
-const KINDS: ChaosKind[] = ['redButton', 'throwable', 'duckRelease', 'coffee', 'chair', 'show'];
+const KINDS: ChaosKind[] = ['redButton', 'throwable', 'duckRelease', 'duckPoke', 'coffee', 'chair', 'show'];
 const GAP_MS = 500;
 
 function desk(random?: () => number) {
@@ -24,7 +24,7 @@ describe('the chaos desk', () => {
   it('refuses the red button, throwables and duck releases during private writing', () => {
     const { chaos, clock } = desk();
     clock.phase = 'writing';
-    expect(KINDS.filter((kind) => chaos.allowed(kind))).toEqual(['coffee', 'chair', 'show']);
+    expect(KINDS.filter((kind) => chaos.allowed(kind))).toEqual(['duckPoke', 'coffee', 'chair', 'show']);
   });
 
   it('refuses every kind in focus mode', () => {

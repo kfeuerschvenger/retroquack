@@ -3,20 +3,25 @@ import { AnimatePresence } from 'motion/react';
 import { lazy, Suspense, type ComponentProps, type MouseEvent, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { OfficeBridge } from './bridge/officeBridge.ts';
 import { useAppVersion } from './net/appVersion.ts';
-import { useChaosEvent } from './net/useChaos.ts';
+import { useChaosEvent, useGoose } from './net/useChaos.ts';
 import type { OfficeSession } from './net/session.ts';
 import { loadOffice } from './officeLoader.ts';
 import { useFocus } from './net/useFocus.ts';
 import { useRetro } from './net/useRetro.ts';
 import { useRoster } from './net/useRoster.ts';
 import { useVoted, useZoneStanding } from './net/useVote.ts';
-import { OBJECT_IDS, usableBy } from './objects/registry.ts';
+import { OBJECT_IDS, usableBy, type ObjectId } from './objects/registry.ts';
+import { throwRefusal } from './objects/throwables.ts';
 import { gongSound } from './sound/gongSound.ts';
 import { BoardButton } from './ui/BoardButton.tsx';
+import { ChairLabel } from './ui/ChairLabel.tsx';
+import { CoffeeLabel } from './ui/CoffeeLabel.tsx';
+import { DuckCrateLabel } from './ui/DuckCrateLabel.tsx';
 import { EmoteBar } from './ui/EmoteBar.tsx';
 import { es } from './ui/es.ts';
 import { EventNotice } from './ui/EventNotice.tsx';
 import { FocusBanner } from './ui/FocusBanner.tsx';
+import { GooseNotice } from './ui/GooseNotice.tsx';
 import { HintCard } from './ui/HintCard.tsx';
 import { MotionToggle } from './ui/MotionToggle.tsx';
 import { NewVersionNotice } from './ui/NewVersionNotice.tsx';
@@ -59,6 +64,15 @@ function hintOfOffice(current: Hints['current']): Hints['current'] {
 /** Phaser listens to the mouse on the whole window, so a click on the interface must not travel up to it. */
 function stopMouseDown(event: MouseEvent<HTMLElement>) {
   event.stopPropagation();
+}
+
+/** The label of one object. Those whose words change with time draw themselves. */
+function labelOf(id: ObjectId, bridge: OfficeBridge, facilitating: boolean) {
+  if (id === 'redButton') {return <RedButtonLabel key={id} bridge={bridge} />;}
+  if (id === 'duckCrate') {return <DuckCrateLabel key={id} bridge={bridge} />;}
+  if (id === 'coffee') {return <CoffeeLabel key={id} bridge={bridge} />;}
+  if (id === 'chair') {return <ChairLabel key={id} bridge={bridge} />;}
+  return <ObjectLabel key={id} bridge={bridge} id={id} locked={!usableBy(id, facilitating)} />;
 }
 
 /** The full-screen stage of the office. */
@@ -109,6 +123,7 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
   const retro = useRetro(session);
   const focus = useFocus(session);
   const chaosEvent = useChaosEvent(session);
+  const goose = useGoose(session);
   const facilitating = roster.facilitator === session.id;
   const version = useAppVersion(online);
   const news = useNews();
@@ -129,7 +144,12 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
   useEffect(() => bridge.update({ newsUnseen: unseen }), [bridge, unseen]);
   // A window that is open keeps the office from moving.
   const windowOpen = open !== null;
-  useEffect(() => (windowOpen ? bridge.holdInput() : undefined), [bridge, windowOpen]);
+  useEffect(() => {
+    if (!windowOpen) {return undefined;}
+    // A window that opens ends the aim, so that the Escape that closes it has nothing else to cancel.
+    bridge.update({ aim: null });
+    return bridge.holdInput();
+  }, [bridge, windowOpen]);
   useEffect(() => {
     if (ended) {onLost();}
   }, [ended, onLost]);
@@ -156,10 +176,9 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
               <Office bridge={bridge} session={session} label={es.office.label} />
             </Suspense>
           </OfficeBoundary>
-          {OBJECT_IDS.map((id) =>
-            id === 'redButton' ? <RedButtonLabel key={id} bridge={bridge} /> : <ObjectLabel key={id} bridge={bridge} id={id} locked={!usableBy(id, facilitating)} />,
-          )}
+          {OBJECT_IDS.map((id) => labelOf(id, bridge, facilitating))}
           <EventNotice event={chaosEvent} />
+          <GooseNotice present={goose} />
           <div className="office-prefs">
             <SoundToggle sound={gongSound} />
             <MotionToggle />
@@ -173,7 +192,7 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
           </a>
           <FacilitatorPanel onOpenFailed={setOpenFailed} />
           <RetroPanel openFailed={openFailed} />
-          {ready && <EmoteBar bridge={bridge} onEmote={emote} />}
+          {ready && <EmoteBar bridge={bridge} onEmote={emote} refusal={throwRefusal(focus, retroPhase ?? '')} />}
           <BoardButton bridge={bridge} />
           <AnimatePresence>{officeHint && <HintCard key={officeHint} id={officeHint} placement="office" onSkip={dismiss} onSkipAll={skipAll} />}</AnimatePresence>
           <TopNotices online={online} ended={ended} boardOpen={open === 'board'} focus={focus} version={version} />

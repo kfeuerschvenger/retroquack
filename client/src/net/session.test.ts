@@ -38,7 +38,8 @@ describe('what the session sends', () => {
     ['move', (s) => s.move({ x: 10, y: 20 }), 'move', { x: 10, y: 20 }],
     ['emote', (s) => s.emote('idea'), 'emote', { emote: 'idea' }],
     ['character', (s) => s.changeCharacter({ name: 'Ana', look: DEFAULT_LOOK }), 'character', { name: 'Ana', look: DEFAULT_LOOK }],
-    ['duck', (s) => s.pokeDuck(), 'pokeDuck', {}],
+    ['duck', (s) => s.pokeDuck('duck-1'), 'pokeDuck', { id: 'duck-1' }],
+    ['crate', (s) => s.releaseDuck(), 'releaseDuck', {}],
     ['ready mark', (s) => s.markReady('more'), 'markReady', { mark: 'more' }],
     ['claim', (s) => void s.claimFacilitator('capitan'), 'claimFacilitator', { key: 'capitan' }],
     ['hand over', (s) => void s.handOverFacilitator('you'), 'handOverFacilitator', { to: 'you' }],
@@ -169,7 +170,9 @@ describe('the clock', () => {
   it('measures the server clock when it answers, asks again every minute, and ignores a measure that took much longer than the best one', async () => {
     vi.setSystemTime(1_000_000);
     const { room, session } = open();
+    expect(session.clockSynced).toBe(false);
     room.emit('clock', { now: 1_005_000 });
+    expect(session.clockSynced).toBe(true);
     expect(session.serverNow()).toBe(1_005_000);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(room.sentOf('clock')).toHaveLength(2);

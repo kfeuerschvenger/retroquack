@@ -185,36 +185,100 @@ def papers() -> Image.Image:
     return c.image()
 
 
-def chair_seat() -> Image.Image:
-    """The part of the chair behind the person: seat, column and wheels, 36x32."""
-    c = Canvas(36, 32)
-    c.rect(16, 12, 4, 11, METAL[2])
-    c.rect(16, 12, 1, 11, METAL[4])
-    for x, y in ((5, 25), (28, 25), (16, 27)):
-        c.rect(x, y, 4, 4, METAL[0])
-        c.px(x + 1, y + 1, METAL[2])
-    c.rect(7, 23, 22, 2, METAL[1])
-    c.rect(16, 23, 4, 4, METAL[1])
-    c.ball(17.5, 7, 13.5, 6, [PURPLE[0], PURPLE[1], PURPLE[1], PURPLE[2]])
-    c.rect(5, 9, 26, 3, PURPLE[0])
+def chair_base(c: Canvas) -> None:
+    """The wheels, the column and the seat of the office chair, whose top is 13 pixels over the floor."""
+    c.rect(14, 22, 4, 5, METAL[2])
+    c.rect(14, 22, 1, 5, METAL[4])
+    c.rect(6, 26, 20, 2, METAL[1])
+    c.rect(6, 26, 20, 1, METAL[3])
+    for x, y in ((4, 27), (24, 27), (14, 28)):
+        c.rect(x, y, 4, 3, METAL[0])
+        c.px(x + 1, y + 1, METAL[3])
+    c.panel(5, 18, 22, 4, [PURPLE[0], PURPLE[1], PURPLE[2]])
+
+
+def chair_backrest(c: Canvas, top: int, height: int) -> None:
+    """The padded back of the chair seen whole, with rounded corners and a seam across it."""
+    c.panel(4, top, 24, height, [PURPLE[0], PURPLE[1], PURPLE[2]])
+    for x, y in ((4, top), (27, top), (4, top + height - 1), (27, top + height - 1)):
+        c.px(x, y, None)
+    c.rect(8, top + height // 2, 16, 1, PURPLE[0])
+    c.rect(8, top + height // 2 + 1, 16, 1, PURPLE[2])
+
+
+def chair(facing: str) -> Image.Image:
+    """The rolling chair as its rider faces one way, 32x32. Facing away, the backrest is a picture of its own."""
+    c = Canvas(32, 32)
+    if facing == "down":
+        chair_backrest(c, 4, 13)
+        c.rect(14, 17, 4, 1, METAL[1])
+    elif facing in ("left", "right"):
+        x = 23 if facing == "left" else 5
+        c.panel(x, 4, 4, 13, [PURPLE[0], PURPLE[1], PURPLE[2]])
+        c.rect(x + 1, 17, 2, 1, METAL[1])
+    chair_base(c)
     c.outline()
     return c.image()
 
 
 def chair_back() -> Image.Image:
-    """The low backrest, drawn over a person who faces away, 32x22. It leaves the shoulders and the head in view."""
-    c = Canvas(32, 22)
-    c.rect(14, 13, 4, 8, METAL[1])
-    c.rect(14, 13, 1, 8, METAL[3])
-    c.rect(4, 1, 24, 14, PURPLE[1])
-    for x, y in ((4, 1), (27, 1), (4, 14), (27, 14)):
-        c.px(x, y, None)
-    c.rect(5, 1, 22, 1, PURPLE[2])
-    c.rect(4, 2, 1, 11, PURPLE[2])
-    c.rect(27, 2, 1, 12, PURPLE[0])
-    c.rect(5, 13, 22, 2, PURPLE[0])
-    c.rect(8, 6, 16, 1, PURPLE[0])
-    c.rect(8, 7, 16, 1, PURPLE[2])
+    """The backrest alone, drawn over a rider who faces away. It leaves the shoulders and the head in view."""
+    c = Canvas(32, 32)
+    chair_backrest(c, 8, 10)
+    c.rect(14, 18, 4, 1, METAL[1])
+    c.outline()
+    return c.image()
+
+
+def daze() -> Image.Image:
+    """Two small stars over the head of somebody who was bumped, 18x9, for when nothing may move."""
+    c = Canvas(18, 9)
+    for x, y in ((4, 4), (13, 3)):
+        c.pattern(x - 2, y - 2, ["..a..", ".aba.", "abbba", ".aba.", "..a.."], {"a": YELLOW[2], "b": YELLOW[4]})
+    c.outline()
+    return c.image()
+
+
+def paper_ball() -> Image.Image:
+    """A crumpled ball of paper, 11x11."""
+    c = Canvas(11, 11)
+    c.ball(5, 5, 4, 4, [METAL[3], METAL[4], METAL[5], WHITE])
+    for x, y in ((3, 4), (4, 5), (6, 3), (7, 6), (5, 7)):
+        c.px(x, y, METAL[3])
+    c.outline()
+    return c.image()
+
+
+def tomato() -> Image.Image:
+    """A rubber tomato with its green stalk, 11x11."""
+    c = Canvas(11, 11)
+    c.ball(5, 6, 4, 3.5, RED)
+    c.rect(3, 2, 5, 1, GREEN[2])
+    c.rect(5, 1, 1, 2, GREEN[3])
+    c.outline()
+    return c.image()
+
+
+def splat_tomato() -> Image.Image:
+    """The red splat of a tomato on somebody, 22x18."""
+    c = Canvas(22, 18)
+    c.ball(10.5, 8, 7, 5.5, RED)
+    for x, y, radius in ((3, 4, 2), (18, 5, 2), (5, 14, 1.5), (16, 13, 2), (11, 2, 1.5)):
+        c.ball(x, y, radius, radius, RED)
+    c.rect(10, 13, 2, 4, RED[2])
+    for x, y in ((8, 7), (12, 9), (13, 6)):
+        c.px(x, y, YELLOW[4])
+    c.outline()
+    return c.image()
+
+
+def splat_paper() -> Image.Image:
+    """The small puff of a paper ball on somebody, 18x14."""
+    c = Canvas(18, 14)
+    for x, y, radius in ((8, 7, 3.5), (4, 8, 2.5), (12, 6, 3), (9, 3.5, 2)):
+        c.ball(x, y, radius, radius, [METAL[3], METAL[4], METAL[5], WHITE])
+    for x, y in ((1, 3), (16, 2), (15, 11), (2, 12)):
+        c.rect(x, y, 1, 1, WHITE)
     c.outline()
     return c.image()
 
@@ -703,6 +767,30 @@ def red_button() -> Image.Image:
     return c.image()
 
 
+def duck_crate() -> Image.Image:
+    """The crate that ducks come out of, 40x40: slats of wood with a duck that peeks over the rim."""
+    c = Canvas(40, 40)
+    c.ball(20, 11, 6, 6, YELLOW[1:])
+    for x in (17, 22):
+        c.rect(x, 8, 2, 3, INK)
+        c.px(x, 8, WHITE)
+    c.rect(18, 12, 5, 2, ORANGE[2])
+    c.rect(18, 14, 5, 1, ORANGE[1])
+    c.rect(3, 15, 34, 3, WOOD[0])
+    c.panel(2, 18, 36, 21, [WOOD[0], WOOD[2], WOOD[3]])
+    for y in (25, 32):
+        c.rect(3, y, 34, 1, WOOD[0])
+        c.rect(3, y + 1, 34, 1, WOOD[4])
+    for x in (4, 32):
+        c.panel(x, 16, 4, 23, [WOOD[0], WOOD[1], WOOD[3]])
+    # A small duck stencilled on the front says what is inside.
+    c.ball(20, 30, 5, 3, YELLOW[1:4])
+    c.ball(23, 26, 2.5, 2.5, YELLOW[1:4])
+    c.rect(25, 26, 2, 1, ORANGE[2])
+    c.outline()
+    return c.image()
+
+
 def beacon(turn: int) -> Image.Image:
     """The emergency beacon that comes down from the ceiling, 28x22. The two turns show its reflector on either side."""
     c = Canvas(28, 22)
@@ -794,8 +882,13 @@ SPRITES = {
     "computer": computer,
     "mug": mug,
     "papers": papers,
-    "chair-seat": chair_seat,
+    **{f"chair-{facing}": lambda facing=facing: chair(facing) for facing in ("down", "up", "left", "right")},
     "chair-back": chair_back,
+    "daze": daze,
+    "paper-ball": paper_ball,
+    "tomato": tomato,
+    "splat-tomato": splat_tomato,
+    "splat-paper": splat_paper,
     "plant": plant,
     "cabinet-closed": lambda: cabinet(False),
     "cabinet-open": lambda: cabinet(True),
@@ -820,6 +913,7 @@ SPRITES = {
     "gong-strike-1": lambda: gong(1),
     "gong-strike-2": lambda: gong(-1),
     "red-button": red_button,
+    "duck-crate": duck_crate,
     "beacon-1": lambda: beacon(0),
     "beacon-2": lambda: beacon(1),
     **{f"helmet-{facing}": lambda facing=facing: helmet(facing) for facing in ("down", "up", "left", "right")},

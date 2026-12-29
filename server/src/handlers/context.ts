@@ -1,15 +1,18 @@
 import type { OfficeRoomState, ServerMessages } from '@retroquack/shared';
 import type { Archive } from '../Archive.ts';
 import type { ChaosDesk } from '../ChaosDesk.ts';
-import type { DuckBrain } from '../DuckBrain.ts';
+import type { CoffeeBar } from '../CoffeeBar.ts';
+import type { DuckPond } from '../DuckPond.ts';
 import type { FacilitatorRole } from '../FacilitatorRole.ts';
 import type { FeedbackDesk } from '../FeedbackDesk.ts';
 import type { MoveGuard } from '../MoveGuard.ts';
 import type { NoteBoard } from '../NoteBoard.ts';
 import type { OfficeDeps } from '../OfficeDeps.ts';
+import type { RollingChair } from '../RollingChair.ts';
 import type { RetroDesk } from '../RetroDesk.ts';
 import type { RetroDirector } from '../RetroDirector.ts';
 import type { Throttles } from '../Throttles.ts';
+import type { Throwables } from '../Throwables.ts';
 import type { VoteBooth } from '../VoteBooth.ts';
 
 /** What the room keeps about each connection. */
@@ -28,7 +31,10 @@ export interface RoomContext {
   readonly guests: Map<string, Guest>;
   readonly throttles: Throttles;
   readonly chaos: ChaosDesk;
-  readonly duck: DuckBrain;
+  readonly ducks: DuckPond;
+  readonly coffee: CoffeeBar;
+  readonly chair: RollingChair;
+  readonly throwables: Throwables;
   readonly director: RetroDirector;
   readonly retro: RetroDesk;
   readonly notes: NoteBoard;

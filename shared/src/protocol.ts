@@ -5,6 +5,8 @@ import { lookSchema } from './look.ts';
 import { noteMessages, type NoteAnswer, type NotesUpdate, type Spotlight } from './notes.ts';
 import { extraMinutesSchema, markSchema, minutesSchema, phaseSchema, regionSchema, sprintSchema } from './retro.ts';
 import { subtitleDocumentSchema, titleDocumentSchema } from './richText.ts';
+import type { Point } from './path.ts';
+import { THROW_KINDS, type ThrowKind } from './throwables.ts';
 import { voteMessages, type VoteAnswer } from './vote.ts';
 
 export const ROOM_NAME = 'office';
@@ -52,7 +54,16 @@ export const clientMessages = {
   move: z.strictObject({ x: z.number(), y: z.number() }),
   emote: z.strictObject({ emote: z.enum(EMOTES) }),
   character: characterSchema,
-  pokeDuck: z.strictObject({}),
+  /** Scares one duck, by its id. */
+  pokeDuck: z.strictObject({ id: z.string().min(1).max(16) }),
+  /** Anyone lets one more duck out of the crate. Nothing that the room sends says who did. */
+  releaseDuck: z.strictObject({}),
+  /** Anyone drinks a cup at the coffee machine, which makes them walk faster for a while. */
+  drinkCoffee: z.strictObject({}),
+  /** Anyone gets on the rolling chair, or the rider gets off it. */
+  ride: z.strictObject({ on: z.boolean() }),
+  /** Anyone throws a paper ball or a rubber tomato at a point of the floor. The server decides whether it goes and whom it hits. */
+  throw: z.strictObject({ kind: z.enum(THROW_KINDS), x: z.number(), y: z.number() }),
   /** Asks for the role of facilitator, with its key. */
   claimFacilitator: z.strictObject({ key: z.string().max(KEY_INPUT_MAX) }),
   /** The facilitator gives the role to another person in the room, by their session id. */
@@ -116,6 +127,16 @@ export interface ServerMessages {
   correct: { x: number; y: number };
   emote: { id: string; emote: Emote };
   duck: DuckEvent;
+  /** Only to the person whose release was accepted, whose wait for the next one starts then. */
+  duckReleased: Record<string, never>;
+  /** Only to the person whose cup was served, whose wait for the next one starts then. */
+  coffeeServed: Record<string, never>;
+  /** Only to the person who got on the chair, whose wait to get on again starts then. */
+  rideStarted: Record<string, never>;
+  /** The chair ran into the person with this id. It happens once, so it is not replayed to whoever joins later. */
+  bump: { id: string };
+  /** Somebody threw something. `hit` is who was at the landing point, or null. It happens once, so it is not replayed to whoever joins later. */
+  thrown: { thrower: string; kind: ThrowKind; from: Point; to: Point; hit: string | null };
   /** The facilitator struck the gong and focus mode turned on. It happens once, so it is not replayed to whoever joins later. */
   gong: Record<string, never>;
   facilitatorAnswer: FacilitatorAnswer;
@@ -152,5 +173,7 @@ export interface MarksUpdate {
 }
 
 export interface DuckEvent {
+  /** Which duck does it. */
+  id: string;
   action: 'quack' | 'spin';
 }

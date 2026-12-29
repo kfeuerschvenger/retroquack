@@ -145,8 +145,8 @@ describe('in the office', () => {
     const quacks = vi.fn();
     luis.onMessage('duck', quacks);
     for (let time = 0; time < 5; time += 1) {ana.send('emote', { emote: 'heart' });}
-    ana.send('pokeDuck', {});
-    await vi.waitFor(() => expect(quacks).toHaveBeenCalledWith({ action: 'quack' }));
+    ana.send('pokeDuck', { id: 'resident' });
+    await vi.waitFor(() => expect(quacks).toHaveBeenCalledWith({ id: 'resident', action: 'quack' }));
     expect(heard).toEqual([{ id: ana.sessionId, emote: 'heart' }]);
   });
 
@@ -400,7 +400,8 @@ const move = (room: Office, from: Phase, direction: 'next' | 'back' = 'next') =>
 /** Closes the open retro from the phase it is in, so that the next test starts without one. */
 async function finish(facilitator: Office): Promise<void> {
   const phases: Phase[] = ['waiting', 'writing', 'reveal', 'discussion', 'closing'];
-  for (const from of phases.slice(phases.indexOf(retro(facilitator).phase as Phase))) {await move(facilitator, from);}
+  // The phase in the state may be a patch behind the last answer, so every move is asked and those that do not apply are refused.
+  for (const from of phases) {await move(facilitator, from);}
   await retroAsk(facilitator, 'closeRetro');
   await vi.waitFor(() => expect(retro(facilitator).id).toBe(''));
 }

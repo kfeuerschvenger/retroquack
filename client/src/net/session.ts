@@ -1,13 +1,14 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
-  OfficeRoomState, REFUSAL, ROOM_NAME,
-  type Character, type ClientMessageType, type Emote, type FacilitatorAnswer, type FeedbackAnswer, type FeedbackPage, type FeedbackRequest, type MarksUpdate, type Payload, type Phase, type Point, type ReadyMark, type Region, type RetroAction, type RetroAnswer, type RichDocument, type ServerMessages, type VoteAnswer, type VoteStart,
+  CHAIR_RIDE_INTERVAL_MS, COFFEE_INTERVAL_MS, DUCK_RELEASE_INTERVAL_MS, OfficeRoomState, REFUSAL, ROOM_NAME,
+  type Character, type ClientMessageType, type Emote, type FacilitatorAnswer, type FeedbackAnswer, type FeedbackPage, type FeedbackRequest, type MarksUpdate, type Payload, type Phase, type Point, type ReadyMark, type Region, type RetroAction, type RetroAnswer, type RichDocument, type ServerMessages, type ThrowKind, type VoteAnswer, type VoteStart,
 } from '@retroquack/shared';
 import { ArchiveBook } from './ArchiveBook.ts';
 import { recallVoted, rememberVoted } from './ballot.ts';
 import { NoteBook } from './NoteBook.ts';
 import { request } from './request.ts';
 import type { Send } from './send.ts';
+import { Wait } from './Wait.ts';
 
 /** Why someone could not enter, or had to leave. */
 export type Problem = 'wrongKey' | 'tooManyAttempts' | 'invalid' | 'full' | 'unreachable' | 'lost';
@@ -65,6 +66,13 @@ export class OfficeSession {
   /** The id of the last anonymous vote that this browser answered. It says that the answer counted and nothing about which one it was. */
   private votedIn: string | null = recallVoted();
   private readonly votedListeners = new Set<() => void>();
+  /** The wait before this connection may release a duck again. */
+  readonly duckWait = new Wait(() => this.serverNow(), DUCK_RELEASE_INTERVAL_MS);
+  /** The wait before this connection may drink another cup. */
+  readonly coffeeWait = new Wait(() => this.serverNow(), COFFEE_INTERVAL_MS);
+
+  /** The wait before this connection may get on the chair again. */
+  readonly rideWait = new Wait(() => this.serverNow(), CHAIR_RIDE_INTERVAL_MS);
 
   constructor(room: OfficeRoom) {
     this.room = room;
@@ -72,11 +80,14 @@ export class OfficeSession {
     // The library reconnects only after a few seconds of good connection, which would expel someone who loses the network right after entering.
     room.reconnection.minUptime = 0;
     // Messages can arrive while the office is still loading, and they mean nothing until it is there.
-    for (const type of ['correct', 'emote', 'duck', 'gong', 'facilitatorAnswer', 'retroAnswer', 'feedbackAnswer', 'feedbackList'] satisfies (keyof ServerMessages)[]) {room.onMessage(type, () => {});}
+    for (const type of ['correct', 'emote', 'duck', 'gong', 'bump', 'thrown', 'facilitatorAnswer', 'retroAnswer', 'feedbackAnswer', 'feedbackList'] satisfies (keyof ServerMessages)[]) {room.onMessage(type, () => {});}
     room.onMessage('voteAnswer', (answer: ServerMessages['voteAnswer']) => {
       // An answer that counted, and one that was refused because this connection had already answered, both mean that the vote has this person's answer.
       if (answer.id !== undefined && (answer.ok || answer.reason === 'already')) {this.markVoted(answer.id);}
     });
+    room.onMessage('duckReleased', () => this.duckWait.start());
+    room.onMessage('coffeeServed', () => this.coffeeWait.start());
+    room.onMessage('rideStarted', () => this.rideWait.start());
     room.onMessage('clock', ({ now }: ServerMessages['clock']) => this.measureClock(now));
     room.onMessage('notes', (update: ServerMessages['notes']) => this.notes.applyNotes(update));
     room.onMessage('imageTicket', ({ ticket }: ServerMessages['imageTicket']) => this.notes.applyTicket(ticket));
@@ -107,6 +118,11 @@ export class OfficeSession {
 
   /** The time of the server now, in milliseconds since the epoch, which every countdown is drawn from. */
   serverNow = (): number => Date.now() + this.clockOffset;
+
+  /** Whether the server has answered the clock at least once. Before that, `serverNow` is only the clock of this browser. */
+  get clockSynced(): boolean {
+    return Number.isFinite(this.bestRoundTrip);
+  }
 
   private askForClock(): void {
     this.clockSentAt = Date.now();
@@ -161,8 +177,28 @@ export class OfficeSession {
     this.send('character', character);
   }
 
-  pokeDuck(): void {
-    this.send('pokeDuck', {});
+  pokeDuck(id: string): void {
+    this.send('pokeDuck', { id });
+  }
+
+  /** Asks to let a duck out of the crate. The wait before the next one starts when the server says that it did. */
+  releaseDuck(): void {
+    this.send('releaseDuck', {});
+  }
+
+  /** Asks for a cup of coffee. The wait before the next one starts when the server says that it was served. */
+  drinkCoffee(): void {
+    this.send('drinkCoffee', {});
+  }
+
+  /** Asks to get on the chair or off it. The shared state is the answer. */
+  ride(on: boolean): void {
+    this.send('ride', { on });
+  }
+
+  /** Asks to throw something at a point of the floor. Everybody hears of a throw that the server lets through. */
+  throwAt(kind: ThrowKind, { x, y }: Point): void {
+    this.send('throw', { kind, x, y });
   }
 
   /** The facilitator turns focus mode on or off. The shared state is the answer. */

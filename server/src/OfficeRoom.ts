@@ -1,9 +1,10 @@
 import { CloseCode, Room, type AuthContext, type Client } from '@colyseus/core';
-import { ChaosState, DUCK_START, DuckState, entrySchema, Floor, FLOOR_BOUNDS, MAX_PEOPLE, OBSTACLES, OfficeRoomState, PATCH_INTERVAL_MS, Person, PLAYER_START, RECONNECTION_SECONDS, RetroState, type Point } from '@retroquack/shared';
+import { CHAIR_HOME, ChairState, ChaosState, entrySchema, Floor, FLOOR_BOUNDS, MAX_PEOPLE, OBSTACLES, OfficeRoomState, PATCH_INTERVAL_MS, Person, PLAYER_START, RECONNECTION_SECONDS, RetroState, type Point } from '@retroquack/shared';
 import { Archive } from './Archive.ts';
 import { authenticate, SHARED_ADDRESS } from './authenticate.ts';
 import { ChaosDesk } from './ChaosDesk.ts';
-import { DuckBrain } from './DuckBrain.ts';
+import { CoffeeBar } from './CoffeeBar.ts';
+import { DuckPond } from './DuckPond.ts';
 import { FacilitatorRole } from './FacilitatorRole.ts';
 import { FeedbackDesk } from './FeedbackDesk.ts';
 import { actionHandlers } from './handlers/actions.ts';
@@ -23,7 +24,9 @@ import { NoteBoard } from './NoteBoard.ts';
 import type { OfficeDeps } from './OfficeDeps.ts';
 import { RetroDesk } from './RetroDesk.ts';
 import { RetroDirector } from './RetroDirector.ts';
+import { RollingChair } from './RollingChair.ts';
 import { Throttles } from './Throttles.ts';
+import { Throwables } from './Throwables.ts';
 import { VoteBooth } from './VoteBooth.ts';
 
 const TICK_MS = 50;
@@ -35,7 +38,7 @@ const MESSAGES_PER_SECOND = 40;
 const LOST_CODES: ReadonlySet<number> = new Set([CloseCode.NO_STATUS_RECEIVED, CloseCode.ABNORMAL_CLOSURE, CloseCode.MAY_TRY_RECONNECT]);
 
 /**
- * The shared office: who is in it, where they are, and the duck. The room keeps the lifecycle of Colyseus and the wiring of its services, and every feature lives outside it: each one has a service, and a module of handlers for its messages. It is built from the dependencies of one office, which `officeRoom` binds.
+ * The shared office: who is in it, where they are, and the ducks. The room keeps the lifecycle of Colyseus and the wiring of its services, and every feature lives outside it: each one has a service, and a module of handlers for its messages. It is built from the dependencies of one office, which `officeRoom` binds.
  */
 export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   override maxClients = MAX_PEOPLE;
@@ -51,18 +54,20 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   private readonly floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
   private readonly guests = new Map<string, Guest>();
   private readonly throttles: Throttles;
-  private readonly duck: DuckBrain;
+  private readonly ducks: DuckPond;
   private readonly director: RetroDirector;
   private readonly notes: NoteBoard;
   private readonly votes: VoteBooth;
   private readonly role: FacilitatorRole;
   private readonly chaos: ChaosDesk;
+  private readonly coffee: CoffeeBar;
+  private readonly chair: RollingChair;
+  private readonly throwables: Throwables;
 
   constructor(deps: OfficeDeps) {
     super();
     this.deps = deps;
     this.throttles = new Throttles(() => deps.now());
-    this.duck = new DuckBrain(this.floor, DUCK_START, (event) => this.broadcast('duck', event));
     const { state } = this;
     const context = { retroId: () => state.retro.id, phase: () => this.director.phase };
     const addressOf = (session: string) => this.guests.get(session)?.address;
@@ -88,6 +93,10 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
       { has: (hash) => deps.images?.store.has(hash) ?? false },
     );
     this.chaos = new ChaosDesk(state, () => this.director.phase, () => deps.now());
+    this.ducks = new DuckPond({ state, floor: this.floor, chaos: this.chaos, now: () => deps.now(), emit: (event) => this.broadcast('duck', event) });
+    this.coffee = new CoffeeBar({ state, chaos: this.chaos, now: () => deps.now() });
+    this.chair = new RollingChair({ state, chaos: this.chaos, now: () => deps.now(), positionOf: (session) => this.guests.get(session)?.guard.position, bump: (id) => this.broadcast('bump', { id }) });
+    this.throwables = new Throwables({ state, chaos: this.chaos, now: () => deps.now(), positionOf: (session) => this.guests.get(session)?.guard.position });
     this.role = new FacilitatorRole(state, deps, this.director, this.votes, { peers: () => this.clients, addressOf, vacated: () => this.chaos.endFocus() });
     const retro = new RetroDesk(deps, this.role, this.director, this.notes, this.votes);
     const features: RoomContext = {
@@ -96,7 +105,10 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
       guests: this.guests,
       throttles: this.throttles,
       chaos: this.chaos,
-      duck: this.duck,
+      ducks: this.ducks,
+      coffee: this.coffee,
+      chair: this.chair,
+      throwables: this.throwables,
       director: this.director,
       retro,
       notes: this.notes,
@@ -122,9 +134,9 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
 
   override onCreate(): void {
     this.state.facilitator = '';
-    this.state.duck = new DuckState({ ...DUCK_START });
     this.state.chaos = new ChaosState({ focus: false, event: '', eventEndsAt: 0, restEndsAt: 0 });
     this.state.retro = new RetroState({ id: '', title: '', subtitle: '', titleDoc: '', subtitleDoc: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '', vote: '' });
+    this.state.chair = new ChairState({ rider: '', ...CHAIR_HOME });
     // A retro left open by a previous run resumes in the phase and with the timer that it had.
     this.director.load();
     this.setTimestep((elapsed) => this.tick(elapsed / 1000), TICK_MS);
@@ -145,6 +157,8 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     if (!LOST_CODES.has(code ?? CloseCode.NO_STATUS_RECEIVED)) {return;}
     const person = this.state.people.get(client.sessionId);
     if (person) {person.online = false;}
+    // Nobody steers the chair of a lost connection, so it is free for the others at once.
+    this.chair.leave(client.sessionId);
     this.director.recount();
     this.allowReconnection(client, RECONNECTION_SECONDS);
   }
@@ -163,6 +177,8 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
 
   override onLeave(client: Client): void {
     // This runs once the reconnection window is over too, so a lost connection keeps the role for as long as it keeps its place.
+    this.coffee.wearOff(client.sessionId);
+    this.chair.leave(client.sessionId);
     this.state.people.delete(client.sessionId);
     this.guests.delete(client.sessionId);
     this.throttles.leave(client.sessionId);
@@ -174,10 +190,9 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
 
   private tick(seconds: number): void {
     this.chaos.tick();
-    this.duck.update(seconds);
-    const { x, y } = this.duck.position;
-    this.state.duck.x = Math.round(x);
-    this.state.duck.y = Math.round(y);
+    this.ducks.tick(seconds);
+    this.coffee.tick();
+    this.chair.tick();
   }
 
   private spawnPoint(): Point {

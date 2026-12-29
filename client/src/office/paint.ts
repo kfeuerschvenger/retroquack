@@ -12,8 +12,8 @@ const { frame: FRAME, columns: COLUMNS, animations: ANIMATIONS } = CATALOGUE;
 const ROWS = Object.keys(ANIMATIONS).length * DIRECTIONS.length;
 export const SHEET: Area = { x: 0, y: 0, width: COLUMNS * FRAME, height: ROWS * FRAME };
 
-/** The animations that the office plays, in the order of the rows of its sheets. The others (running, sitting) are never drawn there, so their rows are left out. */
-export const OFFICE_ANIMATIONS = ['idle', 'walk', 'emote'] as const satisfies readonly Animation[];
+/** The animations that the office plays, in the order of the rows of its sheets. Sitting is for the rider of the chair. Running is never drawn there, so its rows are left out. */
+export const OFFICE_ANIMATIONS = ['idle', 'walk', 'emote', 'sit'] as const satisfies readonly Animation[];
 const OFFICE_ROWS = OFFICE_ANIMATIONS.length * DIRECTIONS.length;
 /** The size of the sheet of a person in the office. */
 export const OFFICE_SHEET: Area = { x: 0, y: 0, width: COLUMNS * FRAME, height: OFFICE_ROWS * FRAME };
@@ -152,7 +152,7 @@ export function paintCharacter(look: Look, area: Area = SHEET): Promise<HTMLCanv
 
 type Place = (pen: CanvasRenderingContext2D, image: CanvasImageSource) => void;
 
-/** Draws a character for the office: only the rows of `OFFICE_ANIMATIONS`, one after the other, which is 12 of the 20 rows of a whole sheet. Frames are found with `officeFrameIndex`. */
+/** Draws a character for the office: only the rows of `OFFICE_ANIMATIONS`, one after the other, which is 16 of the 20 rows of a whole sheet. Frames are found with `officeFrameIndex`. */
 export function paintOfficeCharacter(look: Look): Promise<HTMLCanvasElement> {
   const place: Place = (pen, image) => {
     for (const [block, animation] of OFFICE_ANIMATIONS.entries()) {

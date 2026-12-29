@@ -63,6 +63,35 @@ def test_the_lamp_of_the_helmet_is_seen_from_every_side_but_behind():
     assert helmets["right"].tobytes() == helmets["left"].transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes()
 
 
+def test_the_goose_sheet_has_six_frames_in_four_directions_and_stands_taller_than_the_duck():
+    goose, duck = SPRITES["goose"], SPRITES["duck"]
+    assert goose.size == (6 * 48, 4 * 48)
+
+    def height(sheet, frame):
+        top, bottom = sheet.crop((0, 2 * frame, frame, 3 * frame)).getbbox()[1::2]
+        return bottom - top
+
+    assert height(goose, 48) > height(duck, 32)
+
+
+def test_the_charge_of_the_goose_differs_from_its_honk():
+    goose = SPRITES["goose"]
+    charge, honk = goose.crop((0, 144, 48, 192)), goose.crop((192, 144, 240, 192))
+    assert charge.tobytes() != honk.tobytes()
+
+
+def test_the_chair_has_a_picture_for_each_way_that_its_rider_faces():
+    pictures = [SPRITES[f"chair-{facing}"] for facing in ("down", "up", "left", "right")]
+    assert {picture.size for picture in pictures} == {SPRITES["chair-back"].size}
+    assert len({picture.tobytes() for picture in pictures}) == 4
+
+
+def test_each_throwable_and_its_splat_are_their_own_picture():
+    pictures = [SPRITES[name] for name in ("paper-ball", "tomato", "splat-paper", "splat-tomato")]
+    assert len({picture.tobytes() for picture in pictures}) == 4
+    assert (0xD2, 0x4B, 0x47, 255) in [colour for _, colour in SPRITES["splat-tomato"].getcolors(1 << 20)]
+
+
 def test_drawing_twice_gives_the_same_result():
     again = drawings()
     assert all(again[name].tobytes() == image.tobytes() for name, image in SPRITES.items())

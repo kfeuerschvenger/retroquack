@@ -11,18 +11,23 @@ const GAP = 24;
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
+/** The classes that show or hide the label and, in aim mode, let a click through it. */
+const visibility = (shown: boolean, aiming: boolean) => `${shown ? 'opacity-100' : 'pointer-events-none opacity-0'} ${aiming ? 'pointer-events-none' : ''}`;
+
 /**
  * The label over an object that opens a window. It is a real button that is always in the tab order, which is how someone without a mouse reaches the object from anywhere.
  *
  * The object moves on screen with the camera, which is every frame while a person walks. The button follows it through its own style, outside React, and only while it can be seen: an invisible label cannot be pointed at, and it is put in place before it shows or takes the focus.
  */
-export function ObjectLabel({ bridge, id, locked = false, refusal = null }: Readonly<{ bridge: OfficeBridge; id: ObjectId; locked?: boolean; refusal?: string | null }>) {
+export function ObjectLabel({ bridge, id, locked = false, refusal = null, action }: Readonly<{ bridge: OfficeBridge; id: ObjectId; locked?: boolean; refusal?: string | null; action?: string }>) {
   const present = useSyncExternalStore(bridge.subscribe, () => bridge.getState().objects[id] !== undefined);
   const mode = useSyncExternalStore(bridge.subscribe, () => {
     const { highlight } = bridge.getState();
     return highlight?.id === id ? highlight.by : 'off';
   });
   const shown = mode !== 'off';
+  // In aim mode a click goes through the label to the floor under it.
+  const aiming = useSyncExternalStore(bridge.subscribe, () => bridge.getState().aim !== null);
   const button = useRef<HTMLButtonElement>(null);
 
   const follow = useCallback(() => {
@@ -40,7 +45,7 @@ export function ObjectLabel({ bridge, id, locked = false, refusal = null }: Read
   }, [bridge, follow, shown, present]);
 
   if (!present) {return null;}
-  const { name, action, restricted } = declarationOf(id).label;
+  const { name, action: usual, restricted } = declarationOf(id).label;
   // Why using it would do nothing, which takes the place of what it does.
   const reason = locked ? restricted : refusal;
   const blocked = locked || refusal !== null;
@@ -58,10 +63,10 @@ export function ObjectLabel({ bridge, id, locked = false, refusal = null }: Read
       }}
       onBlur={() => bridge.emit('focusObject', null)}
       style={{ left: 0, top: 0 }}
-      className={`object-label ${shown ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+      className={`object-label ${visibility(shown, aiming)}`}
     >
       <strong className="font-pixel text-base">{name}</strong>
-      <span>{reason ?? action}</span>
+      <span>{reason ?? action ?? usual}</span>
       {!blocked && <kbd>{es.objects[mode === 'pointer' ? 'pointer' : 'key']}</kbd>}
     </button>
   );

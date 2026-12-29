@@ -3,6 +3,9 @@ import type { OfficeBridge } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { readFocus } from '../net/useFocus.ts';
 import { es } from '../ui/es.ts';
+import { chairRefusal, chairUse } from './chair.ts';
+import { coffeeRefusal, coffeeState } from './coffee.ts';
+import { crateState, releaseRefusal } from './duckCrate.ts';
 import { buttonState, redButtonRefusal } from './redButton.ts';
 
 /** What an object that does something other than open a window can reach. */
@@ -29,8 +32,12 @@ export interface ObjectDeclaration {
   /** Whether using it would do something now. An object that would not neither glows nor asks for attention. Without this it always would. */
   ready?: (session: OfficeSession) => boolean;
   attention: Attention;
+  /** The person has to be next to it. Using it from farther away walks there instead. */
+  atHand?: boolean;
   /** How far in front of the things at its height it is drawn, for an object that lies on a piece of furniture. Those have no shadow of their own. */
   lift?: number;
+  /** The width of its shadow, when it is not the usual one. */
+  shadow?: number;
   /** Which side of the object the arrow of a pending object sits on. An object at the top of the wall has no room above it. */
   arrow?: 'above' | 'below';
 }
@@ -43,6 +50,27 @@ function strikeGong({ session }: ObjectContext): void {
 /** The server picks the event, and refuses the press when the label already says why. */
 function pressRedButton({ session }: ObjectContext): void {
   session.pressRedButton();
+}
+
+const crateRefusal = (session: OfficeSession): string | null => releaseRefusal(crateState(session.state, session.duckWait.get()), session.serverNow());
+
+/** A release that the label refuses is not sent, so that it starts no wait. */
+function releaseDuck({ session }: ObjectContext): void {
+  if (crateRefusal(session) === null) {session.releaseDuck();}
+}
+
+const coffeeRefused = (session: OfficeSession): boolean => coffeeRefusal(coffeeState(session), session.serverNow()) !== null;
+
+/** A cup that the label refuses is not asked for. */
+function drinkCoffee({ session }: ObjectContext): void {
+  if (!coffeeRefused(session)) {session.drinkCoffee();}
+}
+
+const chairRefused = (session: OfficeSession): boolean => chairRefusal(chairUse(session), session.serverNow()) !== null;
+
+/** The rider gets off, and somebody else gets on when the label says that they can. */
+function rideChair({ session }: ObjectContext): void {
+  if (!chairRefused(session)) {session.ride(chairUse(session).rider !== session.id);}
 }
 
 /**
@@ -67,6 +95,30 @@ export const OFFICE_OBJECTS = {
     use: { kind: 'action', run: pressRedButton },
     ready: (session: OfficeSession) => redButtonRefusal(buttonState(session.state), session.serverNow()) === null,
     attention: 'untilUsed',
+  },
+  duckCrate: {
+    sprites: { closed: 'duck-crate' },
+    label: es.objects.duckCrate,
+    use: { kind: 'action', run: releaseDuck },
+    ready: (session: OfficeSession) => crateRefusal(session) === null,
+    attention: 'untilUsed',
+  },
+  coffee: {
+    sprites: { closed: 'coffee-counter' },
+    label: es.objects.coffee,
+    use: { kind: 'action', run: drinkCoffee },
+    ready: (session: OfficeSession) => !coffeeRefused(session),
+    attention: 'untilUsed',
+    shadow: 98,
+  },
+  chair: {
+    sprites: { closed: 'chair-down' },
+    label: es.objects.chair,
+    use: { kind: 'action', run: rideChair },
+    ready: (session: OfficeSession) => !chairRefused(session),
+    attention: 'untilUsed',
+    atHand: true,
+    shadow: 30,
   },
 } as const satisfies Record<PlaceId, ObjectDeclaration>;
 
