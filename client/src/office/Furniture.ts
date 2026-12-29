@@ -42,10 +42,15 @@ function glowTarget(highlighted: boolean, wave: number, pending: boolean): numbe
 /** An object that people use, with a window or without. It glows when it can be used, and pulses under an arrow until its first use, so that nobody has to guess. */
 export class Furniture {
   readonly id: ObjectId;
-  readonly spot: Point;
+  spot: Point;
   hovered = false;
   private used = false;
-  private readonly at: Point;
+  private at: Point;
+  /** How far over the floor it is drawn. */
+  private height = 0;
+  /** Room over it that its label and arrow leave free, for who sits on it. */
+  private headroom = 0;
+  private readonly shadow?: Phaser.GameObjects.Image;
   private readonly sprites: Options['sprites'];
   private readonly below: boolean;
   private readonly image: Phaser.GameObjects.Image;
@@ -60,11 +65,10 @@ export class Furniture {
     this.sprites = sprites;
     this.below = arrow === 'below';
     this.spot = spot;
-    if (lift === undefined) {scene.add.image(at.x, at.y - 1, shadowTexture(scene, shadow)).setDepth(1);}
+    if (lift === undefined) {this.shadow = scene.add.image(at.x, at.y - 1, shadowTexture(scene, shadow)).setDepth(1);}
     const depth = at.y + (lift ?? 0);
     this.image = scene.add.image(at.x, at.y, sprites.closed).setOrigin(0.5, 1).setDepth(depth).setInteractive({ useHandCursor: true });
-    createGlow(scene, `${id}-glow`, sprites.closed, this.image.width, this.image.height);
-    this.glow = scene.add.image(at.x, at.y - this.image.height / 2, `${id}-glow`, 0).setDepth(depth - 0.5).setAlpha(0);
+    this.glow = scene.add.image(at.x, at.y - this.image.height / 2, this.glowOf(sprites.closed), 0).setDepth(depth - 0.5).setAlpha(0);
     this.arrow = scene.add.image(at.x, 0, 'arrow').setOrigin(0.5, this.below ? 0 : 1).setFlipY(this.below).setDepth(ARROW_DEPTH);
     this.image.on('pointerover', () => (this.hovered = true));
     this.image.on('pointerout', () => (this.hovered = false));
@@ -72,6 +76,28 @@ export class Furniture {
       event.stopPropagation();
       onUse();
     });
+  }
+
+  /** The texture of the glow around one of its pictures, which is built the first time it is asked for. */
+  private glowOf(picture: string): string {
+    const key = `${this.id}-glow-${picture}`;
+    if (!this.scene.textures.exists(key)) {createGlow(this.scene, key, picture, this.image.width, this.image.height);}
+    return key;
+  }
+
+  /** Puts an object that moves at a place, showing a picture. Where to stand to use it goes along. It does nothing when nothing changed, so it can run on every frame. */
+  moveTo({ x, y }: Point, picture: string, height: number, headroom: number): void {
+    this.headroom = headroom;
+    if (x === this.at.x && y === this.at.y && height === this.height && picture === this.image.texture.key) {return;}
+    this.spot = { x: x + this.spot.x - this.at.x, y: y + this.spot.y - this.at.y };
+    this.at = { x, y };
+    this.height = height;
+    // Half a pixel behind, so that who sits on it is drawn over it.
+    const depth = y - 0.5;
+    this.shadow?.setPosition(x, y - 1);
+    this.image.setTexture(picture).setPosition(x, y - height).setDepth(depth);
+    this.glow.setTexture(this.glowOf(picture), 0).setPosition(x, y - height - this.image.height / 2).setDepth(depth - 0.5);
+    this.arrow.setX(x);
   }
 
   open(): void {
@@ -103,7 +129,7 @@ export class Furniture {
   /** Updates the glow. The wave goes from 0 to 1 and moves the pulse and the arrow. A pending object pulses under its arrow, and `pending` is whether it still has something to show. */
   update(highlighted: boolean, wave: number, pending: boolean): void {
     const bounce = Math.round(wave * ARROW_BOUNCE);
-    this.arrow.setVisible(pending && !highlighted).setY(this.below ? this.at.y + ARROW_BASE_GAP + bounce : this.at.y - this.image.height - 8 - bounce);
+    this.arrow.setVisible(pending && !highlighted).setY(this.below ? this.at.y + ARROW_BASE_GAP + bounce : this.at.y - this.image.height - this.headroom - 8 - bounce);
     this.glow.setAlpha(Phaser.Math.Linear(this.glow.alpha, glowTarget(highlighted, wave, pending), GLOW_EASING));
   }
 
@@ -114,7 +140,7 @@ export class Furniture {
     const round = (value: number) => Math.round(value * 10) / 10;
     return {
       x: round((this.at.x - this.image.width / 2 - worldView.x) * scale),
-      y: round((this.at.y - this.image.height - worldView.y) * scale),
+      y: round((this.at.y - this.image.height - this.headroom - worldView.y) * scale),
       width: round(this.image.width * scale),
       height: round(this.image.height * scale),
     };

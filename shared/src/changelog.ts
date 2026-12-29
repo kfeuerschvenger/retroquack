@@ -64,7 +64,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
       'El facilitador puede activar el modo foco tocando el gong, que suena para todos.',
       'Hay un botón rojo que no hay que presionar: dispara una fiesta disco, un apagón con cascos mineros o gravedad baja.',
       'El panel del facilitador agrupa la fase y el temporizador, y el tiempo agregado aparece flotando sobre el reloj.',
-      'Podés elegir cuánto se anima la oficina desde el botón "Animaciones".',
+      'Puedes elegir cuánto se anima la oficina desde el botón "Animaciones".',
     ],
   },
   {

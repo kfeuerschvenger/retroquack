@@ -36,10 +36,12 @@ export const es = {
     redButton: { name: 'Botón rojo', action: 'Pulsarlo para desatar el caos' },
     duckCrate: { name: 'Cajón de patos', action: 'Soltar un pato' },
     coffee: { name: 'Cafetera', action: 'Tomar un café' },
+    chair: { name: 'Silla con ruedas', action: 'Está libre: subirse' },
     key: 'Enter',
     pointer: 'Clic',
   },
   coffee: { cups: (count: number) => `${count} de 3 tazas`, waiting: (clock: string) => `Espera ${clock} para otra taza` },
+  chair: { mine: 'Vas tú: pulsa para bajarte', taken: 'Alguien va en la silla', waiting: (clock: string) => `Espera ${clock} para volver a subirte` },
   sound: { mute: 'Silenciar' },
   motion: { current: (option: string) => `Animaciones: ${option}`, options: { system: 'Sistema', full: 'Siempre', reduced: 'Reducidas' } },
   emotes: {

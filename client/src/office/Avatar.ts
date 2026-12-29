@@ -1,5 +1,6 @@
 import { DEFAULT_LOOK, type Direction, type Emote, type Point } from '@retroquack/shared';
 import Phaser from 'phaser';
+import { SEAT_LIFT, showsDaze, staggerOffset } from './chairLook.ts';
 import type { LampWearer } from './EventShow.ts';
 import { shakeOffset, showsCup } from './coffeeLook.ts';
 import { looksOf, type LookTextures } from './looks.ts';
@@ -38,7 +39,12 @@ export class Avatar {
   direction: Direction = 'down';
   /** The cups of coffee that still work. */
   cups = 0;
-  /** How far to the side the character is drawn while it shakes. */
+  /** Whether this person sits on the chair. */
+  private seated = false;
+  /** When the chair last ran into this person. */
+  private bumpedAt = Number.NEGATIVE_INFINITY;
+  private readonly daze: Phaser.GameObjects.Image;
+  /** How far to the side the character is drawn while it shakes or staggers. */
   private jitter = 0;
   /** Where it stands on the floor, which floating does not change. The camera follows this. */
   readonly ground: Point = { x: 0, y: 0 };
@@ -80,6 +86,7 @@ export class Avatar {
       .setDepth(isMe ? NAME_DEPTH + 1 : NAME_DEPTH);
     this.bubble = scene.add.image(at.x, at.y, 'emote-heart').setOrigin(0.5, 1).setDepth(NAME_DEPTH + 2).setVisible(false);
     this.cup = scene.add.image(at.x, at.y, 'mug').setDepth(NAME_DEPTH).setVisible(false);
+    this.daze = scene.add.image(at.x, at.y, 'daze').setDepth(NAME_DEPTH).setVisible(false);
     this.place(at);
   }
 
@@ -109,10 +116,27 @@ export class Avatar {
     this.draw();
   }
 
-  /** Shows the effect of the coffee at a moment. It runs each frame, and draws again only when something changes. */
-  caffeinate(time: number, reducedMotion: boolean): void {
+  get riding(): boolean {
+    return this.seated;
+  }
+
+  set riding(seated: boolean) {
+    if (seated === this.seated) {return;}
+    this.seated = seated;
+    this.waving = false;
+    this.draw();
+  }
+
+  /** The chair ran into this person. */
+  stagger(time: number): void {
+    this.bumpedAt = time;
+  }
+
+  /** Shows the effect of the coffee and of a bump at a moment. It runs each frame, and draws again only when something changes. */
+  jolt(time: number, reducedMotion: boolean): void {
     this.cup.setVisible(showsCup(this.cups, reducedMotion));
-    const jitter = shakeOffset(this.cups, time, reducedMotion);
+    this.daze.setVisible(showsDaze(this.bumpedAt, time, reducedMotion));
+    const jitter = shakeOffset(this.cups, time, reducedMotion) + staggerOffset(this.bumpedAt, time, reducedMotion);
     if (jitter === this.jitter) {return;}
     this.jitter = jitter;
     this.draw();
@@ -132,17 +156,23 @@ export class Avatar {
     lamp.frame = lamp.dressed ? Number(this.sprite.frame.name) : officeFrameIndex('idle', this.direction, 0);
     // The helmet is on the head, so it shakes with the body.
     lamp.x = this.x + this.jitter;
-    lamp.y = this.y - this.lift;
+    lamp.y = this.feet;
     lamp.depth = this.y;
     lamp.alpha = this.sprite.alpha;
     return lamp;
   }
 
+  /** The height on screen of the feet, over the floor while floating or seated. */
+  private get feet(): number {
+    return this.y - this.lift - (this.seated ? SEAT_LIFT : 0);
+  }
+
   private draw(): void {
     const { x, y } = this.ground;
-    const feet = y - this.lift;
+    const { feet } = this;
     this.sprite.setPosition(x + this.jitter, feet).setDepth(y);
     this.cup.setPosition(x + CUP_OFFSET.x, feet - CUP_OFFSET.y);
+    this.daze.setPosition(x, feet - NAME_HEIGHT - BUBBLE_GAP);
     this.shadow.setPosition(x, y - 1);
     this.tag.setPosition(x, feet - NAME_HEIGHT);
     this.bubble.setPosition(x, feet - NAME_HEIGHT - BUBBLE_GAP);
@@ -152,13 +182,13 @@ export class Avatar {
   animate(walking: boolean, seconds: number): void {
     if (walking) {this.waving = false;}
     if (this.bubbleLeft > 0 && (this.bubbleLeft -= seconds) <= 0) {this.bubble.setVisible(false);}
-    if (!this.waving) {this.play(walking ? 'walk' : 'idle');}
+    if (!this.waving) {this.play(this.stance(walking));}
   }
 
   emote(emote: Emote): void {
     this.bubble.setTexture(`emote-${emote}`).setVisible(true);
     this.bubbleLeft = BUBBLE_SECONDS;
-    if (emote !== 'wave' || !this.texture) {return;}
+    if (emote !== 'wave' || !this.texture || this.seated) {return;}
     this.waving = true;
     this.play('emote', false);
   }
@@ -170,10 +200,15 @@ export class Avatar {
 
   destroy(): void {
     this.stop();
-    for (const part of [this.sprite, this.shadow, this.tag, this.bubble, this.cup]) {part.destroy();}
+    for (const part of [this.sprite, this.shadow, this.tag, this.bubble, this.cup, this.daze]) {part.destroy();}
     if (this.wearing !== null) {this.looks.release(this.wearing);}
     this.wearing = null;
     this.texture = null;
+  }
+
+  private stance(walking: boolean): Action {
+    if (this.seated) {return 'sit';}
+    return walking ? 'walk' : 'idle';
   }
 
   private play(action: Action, keepGoing = true): void {

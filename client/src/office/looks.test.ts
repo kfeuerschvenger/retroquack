@@ -37,8 +37,8 @@ beforeEach(() => {
 });
 
 describe('the sheet of the office', () => {
-  it('holds 12 of the 20 rows, and each frame is the one that the whole sheet has for it', () => {
-    expect(OFFICE_SHEET.height / 64).toBe(12);
+  it('holds 16 of the 20 rows, and each frame is the one that the whole sheet has for it', () => {
+    expect(OFFICE_SHEET.height / 64).toBe(16);
     expect(SHEET.height / 64).toBe(20);
     expect(OFFICE_SHEET.width).toBe(SHEET.width);
     for (const animation of OFFICE_ANIMATIONS) {

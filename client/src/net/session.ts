@@ -1,6 +1,6 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
-  COFFEE_INTERVAL_MS, DUCK_RELEASE_INTERVAL_MS, OfficeRoomState, REFUSAL, ROOM_NAME,
+  CHAIR_RIDE_INTERVAL_MS, COFFEE_INTERVAL_MS, DUCK_RELEASE_INTERVAL_MS, OfficeRoomState, REFUSAL, ROOM_NAME,
   type Character, type ClientMessageType, type Emote, type FacilitatorAnswer, type FeedbackAnswer, type FeedbackPage, type FeedbackRequest, type MarksUpdate, type Payload, type Phase, type Point, type ReadyMark, type Region, type RetroAction, type RetroAnswer, type RichDocument, type ServerMessages, type VoteAnswer, type VoteStart,
 } from '@retroquack/shared';
 import { ArchiveBook } from './ArchiveBook.ts';
@@ -71,19 +71,23 @@ export class OfficeSession {
   /** The wait before this connection may drink another cup. */
   readonly coffeeWait = new Wait(() => this.serverNow(), COFFEE_INTERVAL_MS);
 
+  /** The wait before this connection may get on the chair again. */
+  readonly rideWait = new Wait(() => this.serverNow(), CHAIR_RIDE_INTERVAL_MS);
+
   constructor(room: OfficeRoom) {
     this.room = room;
     this.id = room.sessionId;
     // The library reconnects only after a few seconds of good connection, which would expel someone who loses the network right after entering.
     room.reconnection.minUptime = 0;
     // Messages can arrive while the office is still loading, and they mean nothing until it is there.
-    for (const type of ['correct', 'emote', 'duck', 'gong', 'facilitatorAnswer', 'retroAnswer', 'feedbackAnswer', 'feedbackList'] satisfies (keyof ServerMessages)[]) {room.onMessage(type, () => {});}
+    for (const type of ['correct', 'emote', 'duck', 'gong', 'bump', 'facilitatorAnswer', 'retroAnswer', 'feedbackAnswer', 'feedbackList'] satisfies (keyof ServerMessages)[]) {room.onMessage(type, () => {});}
     room.onMessage('voteAnswer', (answer: ServerMessages['voteAnswer']) => {
       // An answer that counted, and one that was refused because this connection had already answered, both mean that the vote has this person's answer.
       if (answer.id !== undefined && (answer.ok || answer.reason === 'already')) {this.markVoted(answer.id);}
     });
     room.onMessage('duckReleased', () => this.duckWait.start());
     room.onMessage('coffeeServed', () => this.coffeeWait.start());
+    room.onMessage('rideStarted', () => this.rideWait.start());
     room.onMessage('clock', ({ now }: ServerMessages['clock']) => this.measureClock(now));
     room.onMessage('notes', (update: ServerMessages['notes']) => this.notes.applyNotes(update));
     room.onMessage('imageTicket', ({ ticket }: ServerMessages['imageTicket']) => this.notes.applyTicket(ticket));
@@ -185,6 +189,11 @@ export class OfficeSession {
   /** Asks for a cup of coffee. The wait before the next one starts when the server says that it was served. */
   drinkCoffee(): void {
     this.send('drinkCoffee', {});
+  }
+
+  /** Asks to get on the chair or off it. The shared state is the answer. */
+  ride(on: boolean): void {
+    this.send('ride', { on });
   }
 
   /** The facilitator turns focus mode on or off. The shared state is the answer. */

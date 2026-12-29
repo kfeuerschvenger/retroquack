@@ -3,6 +3,7 @@ import type { OfficeBridge } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { readFocus } from '../net/useFocus.ts';
 import { es } from '../ui/es.ts';
+import { chairRefusal, chairUse } from './chair.ts';
 import { coffeeRefusal, coffeeState } from './coffee.ts';
 import { crateState, releaseRefusal } from './duckCrate.ts';
 import { buttonState, redButtonRefusal } from './redButton.ts';
@@ -31,6 +32,8 @@ export interface ObjectDeclaration {
   /** Whether using it would do something now. An object that would not neither glows nor asks for attention. Without this it always would. */
   ready?: (session: OfficeSession) => boolean;
   attention: Attention;
+  /** The person has to be next to it. Using it from farther away walks there instead. */
+  atHand?: boolean;
   /** How far in front of the things at its height it is drawn, for an object that lies on a piece of furniture. Those have no shadow of their own. */
   lift?: number;
   /** The width of its shadow, when it is not the usual one. */
@@ -61,6 +64,13 @@ const coffeeRefused = (session: OfficeSession): boolean => coffeeRefusal(coffeeS
 /** A cup that the label refuses is not asked for. */
 function drinkCoffee({ session }: ObjectContext): void {
   if (!coffeeRefused(session)) {session.drinkCoffee();}
+}
+
+const chairRefused = (session: OfficeSession): boolean => chairRefusal(chairUse(session), session.serverNow()) !== null;
+
+/** The rider gets off, and somebody else gets on when the label says that they can. */
+function rideChair({ session }: ObjectContext): void {
+  if (!chairRefused(session)) {session.ride(chairUse(session).rider !== session.id);}
 }
 
 /**
@@ -100,6 +110,15 @@ export const OFFICE_OBJECTS = {
     ready: (session: OfficeSession) => !coffeeRefused(session),
     attention: 'untilUsed',
     shadow: 98,
+  },
+  chair: {
+    sprites: { closed: 'chair-down' },
+    label: es.objects.chair,
+    use: { kind: 'action', run: rideChair },
+    ready: (session: OfficeSession) => !chairRefused(session),
+    attention: 'untilUsed',
+    atHand: true,
+    shadow: 30,
   },
 } as const satisfies Record<PlaceId, ObjectDeclaration>;
 

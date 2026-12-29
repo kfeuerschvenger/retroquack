@@ -64,6 +64,12 @@ describe('the helmet', () => {
     expect(top('emote', 'down', 2)).toEqual({ x: 100, y: 149 });
   });
 
+  it('follows the head of somebody who sits on the chair', () => {
+    expect(top('sit', 'left', 2)).toEqual({ x: 97, y: 151 });
+    expect(top('sit', 'right', 2)).toEqual({ x: 103, y: 151 });
+    expect(top('sit', 'down', 2)).toEqual({ x: 100, y: 149 });
+  });
+
   it('shines from its lamp, at the height of the forehead and on the side that is faced', () => {
     const lamp = (direction: (typeof DIRECTIONS)[number]) => lampAt(FEET, officeFrameIndex('idle', direction, 0));
     expect(lamp('left').x).toBeLessThan(FEET.x);

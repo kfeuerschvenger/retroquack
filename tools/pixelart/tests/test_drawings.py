@@ -80,6 +80,12 @@ def test_the_charge_of_the_goose_differs_from_its_honk():
     assert charge.tobytes() != honk.tobytes()
 
 
+def test_the_chair_has_a_picture_for_each_way_that_its_rider_faces():
+    pictures = [SPRITES[f"chair-{facing}"] for facing in ("down", "up", "left", "right")]
+    assert {picture.size for picture in pictures} == {SPRITES["chair-back"].size}
+    assert len({picture.tobytes() for picture in pictures}) == 4
+
+
 def test_drawing_twice_gives_the_same_result():
     again = drawings()
     assert all(again[name].tobytes() == image.tobytes() for name, image in SPRITES.items())
