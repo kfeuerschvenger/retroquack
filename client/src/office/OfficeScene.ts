@@ -17,6 +17,7 @@ import { EventShow, type LampWearer, type ShowFrame } from './EventShow.ts';
 import { beaconElapsed, eventView, floatHeight } from './eventView.ts';
 import { Furniture } from './Furniture.ts';
 import { nearestYielding, objectToFace } from './reach.ts';
+import { warmShaders } from './shaderWarmup.ts';
 import { createTexture, daylightTexture, shadowTexture } from './textures.ts';
 import { snapAim, ThrowAim, type AimBody } from './throwAim.ts';
 import { THROW_SPRITES, ThrowView } from './ThrowView.ts';
@@ -152,6 +153,7 @@ export class OfficeScene extends Phaser.Scene {
     this.listen();
     this.syncState();
     this.fitCamera();
+    warmShaders(this, OFFICE_SPRITES);
   }
 
   update(): void {
