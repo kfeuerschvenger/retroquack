@@ -13,6 +13,7 @@ import { useVoted, useZoneStanding } from './net/useVote.ts';
 import { OBJECT_IDS, usableBy, type ObjectId } from './objects/registry.ts';
 import { gongSound } from './sound/gongSound.ts';
 import { BoardButton } from './ui/BoardButton.tsx';
+import { CoffeeLabel } from './ui/CoffeeLabel.tsx';
 import { DuckCrateLabel } from './ui/DuckCrateLabel.tsx';
 import { EmoteBar } from './ui/EmoteBar.tsx';
 import { es } from './ui/es.ts';
@@ -67,6 +68,7 @@ function stopMouseDown(event: MouseEvent<HTMLElement>) {
 function labelOf(id: ObjectId, bridge: OfficeBridge, facilitating: boolean) {
   if (id === 'redButton') {return <RedButtonLabel key={id} bridge={bridge} />;}
   if (id === 'duckCrate') {return <DuckCrateLabel key={id} bridge={bridge} />;}
+  if (id === 'coffee') {return <CoffeeLabel key={id} bridge={bridge} />;}
   return <ObjectLabel key={id} bridge={bridge} id={id} locked={!usableBy(id, facilitating)} />;
 }
 

@@ -9,6 +9,8 @@ export const Person = schema(
     y: t.float32(),
     /** False while the connection is lost and the place is kept. */
     online: t.boolean(),
+    /** The cups of coffee that still work, from 0 to 3. When they wear off is for the server only. */
+    coffee: t.uint8().default(0),
   },
   'Person',
 );

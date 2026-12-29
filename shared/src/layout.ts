@@ -41,6 +41,8 @@ export const PLACES = {
   redButton: { at: { x: 282, y: 387 }, spot: { x: 282, y: 405 }, obstacle: { x: 267, y: 371, width: 30, height: 16 } },
   /** The duck crate stands on the open floor at the lower right, below the meeting table and clear of the vote zones. */
   duckCrate: { at: { x: 860, y: 500 }, spot: { x: 860, y: 518 }, obstacle: { x: 842, y: 484, width: 36, height: 16 } },
+  /** The coffee machine is the counter against the wall, at the right of the water cooler. The counter is furniture with its own obstacle. */
+  coffee: { at: { x: 800, y: 138 }, spot: { x: 800, y: 156 } },
 } as const satisfies Record<string, Place>;
 
 export type PlaceId = keyof typeof PLACES;
@@ -63,7 +65,6 @@ export const PROPS: readonly Prop[] = [
   { sprite: 'papers', x: 94, y: 116, lift: 41 },
   { sprite: 'bookshelf', x: 292, y: 126, shadow: 66 },
   { sprite: 'cooler', x: 690, y: 126, shadow: 28 },
-  { sprite: 'coffee-counter', x: 800, y: 138, shadow: 98 },
   { sprite: 'plant', x: 926, y: 134, shadow: 34 },
   { sprite: 'sofa', x: 450, y: 372, shadow: 112 },
   { sprite: 'low-table', x: 450, y: 424, shadow: 74 },

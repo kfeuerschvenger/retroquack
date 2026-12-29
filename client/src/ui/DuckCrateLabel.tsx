@@ -11,7 +11,7 @@ export function DuckCrateLabel({ bridge }: Readonly<{ bridge: OfficeBridge }>) {
   const { session } = useOffice();
   const { focus, retro } = useRoom();
   const goose = useGoose(session);
-  const waitEndsAt = useSyncExternalStore(session.subscribeDuckWait, session.getDuckWait);
+  const waitEndsAt = useSyncExternalStore(session.duckWait.subscribe, session.duckWait.get);
   // The countdown only ticks while there is a wait left to count.
   useCountdown(waitEndsAt > session.serverNow() ? waitEndsAt : 0, session.serverNow);
   const refusal = releaseRefusal({ focus, goose, phase: retro.phase ?? '', waitEndsAt }, session.serverNow());

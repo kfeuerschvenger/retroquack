@@ -35,9 +35,11 @@ export const es = {
     gong: { name: 'Gong', action: 'Activar o quitar el modo foco', restricted: 'Solo quien facilita puede tocarlo' },
     redButton: { name: 'Botón rojo', action: 'Pulsarlo para desatar el caos' },
     duckCrate: { name: 'Cajón de patos', action: 'Soltar un pato' },
+    coffee: { name: 'Cafetera', action: 'Tomar un café' },
     key: 'Enter',
     pointer: 'Clic',
   },
+  coffee: { cups: (count: number) => `${count} de 3 tazas`, waiting: (clock: string) => `Espera ${clock} para otra taza` },
   sound: { mute: 'Silenciar' },
   motion: { current: (option: string) => `Animaciones: ${option}`, options: { system: 'Sistema', full: 'Siempre', reduced: 'Reducidas' } },
   emotes: {

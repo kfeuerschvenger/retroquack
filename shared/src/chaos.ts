@@ -23,6 +23,21 @@ export const DUCK_RAIN_COUNT = 10;
 /** How long a rain duck stays where it landed before it wanders, which covers its whole fall in every browser. */
 export const DUCK_RAIN_SETTLE_MS = 1500;
 
+/** How often one connection may drink a cup of coffee. */
+export const COFFEE_INTERVAL_MS = 5000;
+/** How long coffee lasts after the last cup. Then the count starts again. */
+export const COFFEE_LASTS_MS = 45_000;
+/** The most cups that count. The last one makes the character shake. */
+export const COFFEE_MAX_CUPS = 3;
+const FIRST_CUP_SPEED = 1.25;
+const MORE_CUPS_SPEED = 1.5;
+/** The walking speed, as a factor of the usual one, by the number of cups. */
+const COFFEE_SPEEDS = [1, FIRST_CUP_SPEED, MORE_CUPS_SPEED, MORE_CUPS_SPEED] as const;
+
+export const coffeeSpeed = (cups: number): number => COFFEE_SPEEDS[Math.min(cups, COFFEE_MAX_CUPS)] ?? 1;
+
+export const coffeeShakes = (cups: number): boolean => cups >= COFFEE_MAX_CUPS;
+
 export function isChaosEvent(value: string): value is ChaosEvent {
   return (CHAOS_EVENTS as readonly string[]).includes(value);
 }

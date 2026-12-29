@@ -1,6 +1,7 @@
 import type { OfficeRoomState, ServerMessages } from '@retroquack/shared';
 import type { Archive } from '../Archive.ts';
 import type { ChaosDesk } from '../ChaosDesk.ts';
+import type { CoffeeBar } from '../CoffeeBar.ts';
 import type { DuckPond } from '../DuckPond.ts';
 import type { FacilitatorRole } from '../FacilitatorRole.ts';
 import type { FeedbackDesk } from '../FeedbackDesk.ts';
@@ -29,6 +30,7 @@ export interface RoomContext {
   readonly throttles: Throttles;
   readonly chaos: ChaosDesk;
   readonly ducks: DuckPond;
+  readonly coffee: CoffeeBar;
   readonly director: RetroDirector;
   readonly retro: RetroDesk;
   readonly notes: NoteBoard;

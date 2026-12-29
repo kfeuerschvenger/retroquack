@@ -3,6 +3,7 @@ import type { OfficeBridge } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { readFocus } from '../net/useFocus.ts';
 import { es } from '../ui/es.ts';
+import { coffeeRefusal, coffeeState } from './coffee.ts';
 import { crateState, releaseRefusal } from './duckCrate.ts';
 import { buttonState, redButtonRefusal } from './redButton.ts';
 
@@ -32,6 +33,8 @@ export interface ObjectDeclaration {
   attention: Attention;
   /** How far in front of the things at its height it is drawn, for an object that lies on a piece of furniture. Those have no shadow of their own. */
   lift?: number;
+  /** The width of its shadow, when it is not the usual one. */
+  shadow?: number;
   /** Which side of the object the arrow of a pending object sits on. An object at the top of the wall has no room above it. */
   arrow?: 'above' | 'below';
 }
@@ -46,11 +49,18 @@ function pressRedButton({ session }: ObjectContext): void {
   session.pressRedButton();
 }
 
-const crateRefusal = (session: OfficeSession): string | null => releaseRefusal(crateState(session.state, session.getDuckWait()), session.serverNow());
+const crateRefusal = (session: OfficeSession): string | null => releaseRefusal(crateState(session.state, session.duckWait.get()), session.serverNow());
 
 /** A release that the label refuses is not sent, so that it starts no wait. */
 function releaseDuck({ session }: ObjectContext): void {
   if (crateRefusal(session) === null) {session.releaseDuck();}
+}
+
+const coffeeRefused = (session: OfficeSession): boolean => coffeeRefusal(coffeeState(session), session.serverNow()) !== null;
+
+/** A cup that the label refuses is not asked for. */
+function drinkCoffee({ session }: ObjectContext): void {
+  if (!coffeeRefused(session)) {session.drinkCoffee();}
 }
 
 /**
@@ -82,6 +92,14 @@ export const OFFICE_OBJECTS = {
     use: { kind: 'action', run: releaseDuck },
     ready: (session: OfficeSession) => crateRefusal(session) === null,
     attention: 'untilUsed',
+  },
+  coffee: {
+    sprites: { closed: 'coffee-counter' },
+    label: es.objects.coffee,
+    use: { kind: 'action', run: drinkCoffee },
+    ready: (session: OfficeSession) => !coffeeRefused(session),
+    attention: 'untilUsed',
+    shadow: 98,
   },
 } as const satisfies Record<PlaceId, ObjectDeclaration>;
 
