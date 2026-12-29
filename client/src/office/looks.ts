@@ -1,19 +1,8 @@
 import { DEFAULT_LOOK, DIRECTIONS, lookSchema, type Look } from '@retroquack/shared';
 import type Phaser from 'phaser';
-import { inTurn, OFFICE_ANIMATIONS, officeFrameIndex, paintOfficeCharacter } from './paint.ts';
+import { OFFICE_ANIMATIONS, OFFICE_PLAYBACK, officeFrameIndex } from './officeSheet.ts';
+import { inTurn, paintOfficeCharacter } from './paint.ts';
 import { addSheet } from './textures.ts';
-
-/** How each animation plays, in the frames of a sheet of the office. */
-const WALK_FRAMES = 8;
-export const STEPS: Record<(typeof OFFICE_ANIMATIONS)[number], readonly number[]> = {
-  idle: [0, 0, 0, 1],
-  // The walk cycle is every frame of the row after the standing one.
-  walk: Array.from({ length: WALK_FRAMES }, (_, index) => index + 1),
-  emote: [0, 1, 2, 2, 1, 2, 2, 2, 0],
-  // The last frame of the row is the one that sits on a chair.
-  sit: [2],
-};
-const RATES = { idle: 3, walk: 11, emote: 5, sit: 1 };
 
 interface Entry {
   key: string;
@@ -68,7 +57,7 @@ export class LookTextures {
   private async paint(text: string, entry: Entry): Promise<string> {
     try {
       const canvas = await paintOfficeCharacter(readLook(text));
-      // Adding the texture and its 16 animations is a piece of work of its own, taken in turn with the drawing of the others. Whoever waits for the look holds it, so it cannot be released before this ends.
+      // Adding the texture and its animations is a piece of work of its own, taken in turn with the drawing of the others. Whoever waits for the look holds it, so it cannot be released before this ends.
       await inTurn(() => {
         addSheet(this.scene, entry.key, canvas);
         this.createAnimations(entry.key);
@@ -82,12 +71,13 @@ export class LookTextures {
 
   private createAnimations(key: string): void {
     for (const animation of OFFICE_ANIMATIONS) {
+      const { steps, frameRate, repeat } = OFFICE_PLAYBACK[animation];
       for (const direction of DIRECTIONS) {
         this.scene.anims.create({
           key: `${key}:${animation}:${direction}`,
-          frames: STEPS[animation].map((step) => ({ key, frame: officeFrameIndex(animation, direction, step) })),
-          frameRate: RATES[animation],
-          repeat: animation === 'emote' ? 0 : -1,
+          frames: steps.map((step) => ({ key, frame: officeFrameIndex(animation, direction, step) })),
+          frameRate,
+          repeat,
         });
       }
     }

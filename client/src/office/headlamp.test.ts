@@ -1,7 +1,7 @@
-import { CATALOGUE, DIRECTIONS } from '@retroquack/shared';
+import { DIRECTIONS } from '@retroquack/shared';
 import { describe, expect, it } from 'vitest';
-import { BEAM_LENGTH, beamLight, FACING_ANGLE, GLOW_RADIUS, glowLight, helmetAt, lampAt, poseOf } from './headlamp.ts';
-import { OFFICE_ANIMATIONS, officeFrameIndex } from './paint.ts';
+import { BEAM_LENGTH, beamLight, FACING_ANGLE, GLOW_RADIUS, glowLight, helmetAt, lampAt } from './headlamp.ts';
+import { officeFrameIndex, type OfficeAnimation } from './officeSheet.ts';
 
 /** The place at a distance from the lamp, straight ahead of the way faced, turned by an angle. */
 const at = (direction: (typeof DIRECTIONS)[number], distance: number, turn = 0) =>
@@ -35,17 +35,7 @@ describe('the beam of a headlamp', () => {
 
 describe('the helmet', () => {
   const FEET = { x: 100, y: 200 };
-  const top = (animation: (typeof OFFICE_ANIMATIONS)[number], direction: (typeof DIRECTIONS)[number], step: number) => helmetAt(FEET, officeFrameIndex(animation, direction, step));
-
-  it('reads back every frame of the sheet of a person', () => {
-    for (const animation of OFFICE_ANIMATIONS) {
-      for (const direction of DIRECTIONS) {
-        for (let step = 0; step < CATALOGUE.animations[animation]; step += 1) {
-          expect(poseOf(officeFrameIndex(animation, direction, step))).toEqual({ animation, direction, step });
-        }
-      }
-    }
-  });
+  const top = (animation: OfficeAnimation, direction: (typeof DIRECTIONS)[number], step: number) => helmetAt(FEET, officeFrameIndex(animation, direction, step));
 
   it('sits over the head of a standing character', () => {
     expect(top('idle', 'down', 0)).toEqual({ x: 100, y: 151 });

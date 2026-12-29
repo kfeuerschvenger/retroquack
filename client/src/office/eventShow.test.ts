@@ -1,7 +1,7 @@
 import { TILE } from '@retroquack/shared';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
-import { officeFrameIndex } from './paint.ts';
+import { officeFrameIndex } from './officeSheet.ts';
 import { EventShow, type ShowFrame, type LampWearer } from './EventShow.ts';
 
 vi.mock('phaser', () => ({ default: { BlendModes: { NORMAL: 0, ERASE: 17 }, Renderer: { Events: { RESTORE_WEBGL: 'restorewebgl' } } } }));
