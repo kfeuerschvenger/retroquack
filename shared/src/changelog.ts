@@ -58,6 +58,17 @@ const released = { dec17: '2026-12-17', dec18: '2026-12-18', dec21: '2026-12-21'
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.16.0',
+    date: '2026-12-29',
+    items: [
+      'Puedes soltar patos desde el cajón. Si ya hay cinco en la oficina, llega un ganso a espantarlos.',
+      'La cafetera sirve café: caminas más rápido con una o dos tazas, y con la tercera tiemblas.',
+      'Hay una silla con ruedas para pasear por la oficina y chocar a los demás.',
+      'Puedes lanzar bolas de papel y tomates de goma desde la barra de reacciones.',
+      'El botón rojo tiene un evento nuevo: la lluvia de patos.',
+    ],
+  },
+  {
     version: '0.15.0',
     date: '2026-12-23',
     items: [
