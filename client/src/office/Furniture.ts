@@ -1,6 +1,7 @@
 import type { Point } from '@retroquack/shared';
 import Phaser from 'phaser';
 import type { ObjectId, ScreenRect } from '../bridge/officeBridge.ts';
+import { setDepthIfChanged } from './depth.ts';
 import { STRIKE_FRAME_MS, strikeSequence } from './strike.ts';
 import { createGlow, shadowTexture } from './textures.ts';
 
@@ -95,8 +96,10 @@ export class Furniture {
     // Half a pixel behind, so that who sits on it is drawn over it.
     const depth = y - 0.5;
     this.shadow?.setPosition(x, y - 1);
-    this.image.setTexture(picture).setPosition(x, y - height).setDepth(depth);
-    this.glow.setTexture(this.glowOf(picture), 0).setPosition(x, y - height - this.image.height / 2).setDepth(depth - 0.5);
+    this.image.setTexture(picture).setPosition(x, y - height);
+    setDepthIfChanged(this.image, depth);
+    this.glow.setTexture(this.glowOf(picture), 0).setPosition(x, y - height - this.image.height / 2);
+    setDepthIfChanged(this.glow, depth - 0.5);
     this.arrow.setX(x);
   }
 

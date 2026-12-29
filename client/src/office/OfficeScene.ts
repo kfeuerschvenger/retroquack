@@ -1,5 +1,5 @@
 import {
-  DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, PLACES, PROPS, readVote, RUG, TILE, voteZones, WALL_HEIGHT, WALL_PROPS, WORLD, frameSeconds, reportRoute, walkKeys, walkPath, travelSpeed,
+  DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, PLACES, PROPS, readVote, voteZones, WALL_HEIGHT, WORLD, frameSeconds, reportRoute, walkKeys, walkPath, travelSpeed,
   type Point, type VoteZone,
 } from '@retroquack/shared';
 import Phaser from 'phaser';
@@ -8,6 +8,7 @@ import type { Highlight, OfficeBridge, ScreenRect } from '../bridge/officeBridge
 import type { OfficeSession } from '../net/session.ts';
 import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, triggerObject, usableNow, type ObjectId } from '../objects/registry.ts';
 import { Avatar } from './Avatar.ts';
+import { addBackdrop } from './backdrop.ts';
 import { ChairView } from './ChairView.ts';
 import { applyMotion, cameraFollow, cameraZoom, screenTop, standingOffset } from './camera.ts';
 import { DuckFlock } from './DuckFlock.ts';
@@ -16,7 +17,7 @@ import { EventShow, type LampWearer, type ShowFrame } from './EventShow.ts';
 import { beaconElapsed, eventView, floatHeight } from './eventView.ts';
 import { Furniture } from './Furniture.ts';
 import { nearestYielding, objectToFace } from './reach.ts';
-import { daylightTexture, shadowTexture } from './textures.ts';
+import { createTexture, daylightTexture, shadowTexture } from './textures.ts';
 import { snapAim, ThrowAim, type AimBody } from './throwAim.ts';
 import { THROW_SPRITES, ThrowView } from './ThrowView.ts';
 import { Track } from './Track.ts';
@@ -54,22 +55,12 @@ const MARKER_WIDTH = 18;
 const MARKER_TINT = hexColour('fff09a');
 const MARKER_ALPHA = 0.8;
 
-/** The floor repeats four tiles. Each is picked from the column and the row with these steps, so that the pattern does not show lines. */
-const VARIANT_COLUMN_STEP = 7;
-const VARIANT_ROW_STEP = 5;
-const VARIANT_MIX_PERIOD = 3;
-
 /** The time that the wave of a pending object takes to go round. */
 const WAVE_PERIOD_MS = 260;
 
 /** A colour written the way CSS writes it, without the hash, as the number that Phaser takes. */
 function hexColour(hex: string): number {
   return Number.parseInt(hex, 16);
-}
-
-/** Which of the four floor tiles a place of the floor shows, counting from 1. */
-function floorVariant(column: number, row: number): number {
-  return 1 + ((column * VARIANT_COLUMN_STEP + row * VARIANT_ROW_STEP + ((column * row) % VARIANT_MIX_PERIOD)) % 4);
 }
 
 type Keys = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
@@ -219,14 +210,7 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private buildRoom(): void {
-    for (let row = WALL_HEIGHT / TILE; row < WORLD.height / TILE; row += 1) {
-      for (let column = 0; column < WORLD.width / TILE; column += 1) {
-        this.add.image(column * TILE, row * TILE, `floor-${floorVariant(column, row)}`).setOrigin(0);
-      }
-    }
-    for (let x = 0; x < WORLD.width; x += TILE) {this.add.image(x, 0, 'wall').setOrigin(0);}
-    this.add.image(RUG.x, RUG.y, 'rug');
-    for (const prop of WALL_PROPS) {this.add.image(prop.x, prop.y, prop.sprite).setOrigin(0.5, 1);}
+    addBackdrop(this);
     for (const prop of PROPS) {
       if (prop.shadow) {this.addShadow(prop, prop.shadow);}
       this.add.image(prop.x, prop.y, prop.sprite).setOrigin(0.5, 1).setDepth(prop.y + (prop.lift ?? 0));
@@ -250,10 +234,7 @@ export class OfficeScene extends Phaser.Scene {
   private buildAtmosphere(): void {
     const daylight = daylightTexture(this, DAYLIGHT_SIZE.width, DAYLIGHT_SIZE.height);
     for (const x of DAYLIGHT) {this.add.image(x, WALL_HEIGHT, daylight).setOrigin(0).setDepth(SHADOW_DEPTH).setBlendMode(Phaser.BlendModes.ADD);}
-    const dust = this.textures.createCanvas('dust', 1, 1);
-    if (!dust) {
-      throw new Error('The texture dust already exists');
-    }
+    const dust = createTexture(this, 'dust', 1, 1);
     dust.context.fillStyle = '#fff6d8';
     dust.context.fillRect(0, 0, 1, 1);
     dust.refresh();
