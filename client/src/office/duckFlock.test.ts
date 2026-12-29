@@ -15,6 +15,7 @@ function picture() {
     y: 0,
     active: true,
     frame: { name: 0 },
+    depth: 0,
     anims: { timeScale: 1 },
     on: vi.fn((event: string, listener: (...args: unknown[]) => void) => {
       listeners.set(event, listener);
@@ -27,7 +28,10 @@ function picture() {
       return made;
     }),
     setOrigin: vi.fn(() => made),
-    setDepth: vi.fn(() => made),
+    setDepth: vi.fn((depth: number) => {
+      made.depth = depth;
+      return made;
+    }),
     setAlpha: vi.fn(() => made),
     setFrame: vi.fn(() => made),
     setInteractive: vi.fn(() => made),
@@ -43,11 +47,16 @@ function fakeScene() {
   const texts: string[] = [];
   const bubbles: ReturnType<typeof picture>[] = [];
   const animations = new Set<string>();
+  const images: ReturnType<typeof picture>[] = [];
   const scene = {
     anims: { exists: (key: string) => animations.has(key), create: vi.fn(({ key }: { key: string }) => animations.add(key)) },
     textures: { exists: () => false },
     add: {
-      image: () => picture(),
+      image: () => {
+        const made = picture();
+        images.push(made);
+        return made;
+      },
       sprite: (x: number, y: number, key: string) => {
         const made = picture();
         made.setPosition(x, y);
@@ -66,7 +75,7 @@ function fakeScene() {
     tweens: { add: vi.fn() },
   };
   const spritesOf = (key: string) => sprites.filter((sprite) => sprite.key === key).map((sprite) => sprite.made);
-  return { scene: scene as unknown as Phaser.Scene, create: scene.anims.create, time: scene.time, spritesOf, texts, bubbles };
+  return { scene: scene as unknown as Phaser.Scene, create: scene.anims.create, time: scene.time, spritesOf, images, texts, bubbles };
 }
 
 const SETTLED = { falling: false, reducedMotion: false };
@@ -155,6 +164,20 @@ describe('the flock', () => {
     expect(duck?.disableInteractive).toHaveBeenCalledOnce();
     flock.sync(stateWith(['resident']), 132, SETTLED);
     expect(duck?.setInteractive).toHaveBeenCalledTimes(2);
+  });
+
+  it('writes the depth of a bird and its glow only when it changes, so that a still floor is not sorted again', () => {
+    const { scene, spritesOf, images } = fakeScene();
+    const flock = new DuckFlock(scene, vi.fn());
+    flock.sync(stateWith(['resident'], true), 0, SETTLED);
+    flock.update(0, 0.016, 0);
+    const glow = images.filter((image) => image.setFrame.mock.calls.length > 0);
+    const sprites = [...spritesOf('duck'), ...spritesOf('goose'), ...glow];
+    const writes = () => sprites.map((sprite) => sprite.setDepth.mock.calls.length);
+    const first = writes();
+    flock.update(16, 0.016, 0);
+    expect(writes()).toEqual(first);
+    expect(sprites.map((sprite) => sprite.depth)).toEqual([200, 632, 199.5]);
   });
 
   it('gives each bird a glow, the goose included', () => {

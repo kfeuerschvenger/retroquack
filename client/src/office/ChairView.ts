@@ -1,5 +1,6 @@
 import type { Direction, Point } from '@retroquack/shared';
 import type Phaser from 'phaser';
+import { setDepthIfChanged } from './depth.ts';
 import type { Furniture } from './Furniture.ts';
 
 /** How far over a chair with a rider its label goes, to stay clear of their head and name. */
@@ -19,6 +20,7 @@ export class ChairView {
   draw(at: Point, rider: Direction | null, height: number): void {
     const facing = rider ?? 'down';
     this.chair.moveTo(at, `chair-${facing}`, height, rider === null ? 0 : RIDER_HEADROOM);
-    this.back.setVisible(rider === 'up').setPosition(at.x, at.y - height).setDepth(at.y + 0.5);
+    this.back.setVisible(rider === 'up').setPosition(at.x, at.y - height);
+    setDepthIfChanged(this.back, at.y + 0.5);
   }
 }

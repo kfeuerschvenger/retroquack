@@ -1,6 +1,7 @@
 import { DIRECTIONS, facing, type Direction, type Point } from '@retroquack/shared';
 import type Phaser from 'phaser';
 import { es } from '../ui/es.ts';
+import { setDepthIfChanged } from './depth.ts';
 import { shadowTexture } from './textures.ts';
 import { Track } from './Track.ts';
 
@@ -67,7 +68,8 @@ export class Goose {
     const moving = dx !== 0 || dy !== 0;
     if (moving) {this.direction = facing(dx, dy, this.direction);}
     this.sprite.play(`goose:${moving ? 'chase' : 'honk'}:${this.direction}`, true);
-    this.sprite.setPosition(next.x, next.y - float).setDepth(next.y);
+    this.sprite.setPosition(next.x, next.y - float);
+    setDepthIfChanged(this.sprite, next.y);
     this.shadow.setPosition(next.x, next.y - 1);
   }
 

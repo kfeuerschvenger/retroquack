@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { SEAT_LIFT, showsDaze, staggerOffset } from './chairLook.ts';
 import type { LampWearer } from './EventShow.ts';
 import { shakeOffset, showsCup } from './coffeeLook.ts';
+import { setDepthIfChanged } from './depth.ts';
 import { looksOf, type LookTextures } from './looks.ts';
 import { isRetryable, officeFrameIndex, type OFFICE_ANIMATIONS } from './paint.ts';
 import { shadowTexture } from './textures.ts';
@@ -177,7 +178,8 @@ export class Avatar {
   private draw(): void {
     const { x, y } = this.ground;
     const { feet } = this;
-    this.sprite.setPosition(x + this.jitter, feet).setDepth(y);
+    this.sprite.setPosition(x + this.jitter, feet);
+    setDepthIfChanged(this.sprite, y);
     this.cup.setPosition(x + CUP_OFFSET.x, feet - CUP_OFFSET.y);
     this.daze.setPosition(x, feet - NAME_HEIGHT - BUBBLE_GAP);
     this.shadow.setPosition(x, y - 1);

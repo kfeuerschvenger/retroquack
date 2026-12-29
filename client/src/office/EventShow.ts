@@ -1,18 +1,11 @@
-import { DIRECTIONS, TILE, WALL_HEIGHT, WORLD, type Direction, type Point } from '@retroquack/shared';
+import { DIRECTIONS, WORLD, type Direction, type Point } from '@retroquack/shared';
 import type Phaser from 'phaser';
+import { setDepthIfChanged } from './depth.ts';
+import { DiscoFloor } from './DiscoFloor.ts';
 import { beaconAngle, beaconDrop, discoStep, lampScale, type EventView } from './eventView.ts';
 import { BEAM_LENGTH, beamLight, GLOW_RADIUS, glowLight, helmetAt, lampAt, poseOf } from './headlamp.ts';
+import { createTexture } from './textures.ts';
 
-/** The colours of the disco floor, from the palette of the office. */
-const DISCO_COLOURS = ['c0507e', '4a86cc', '74b356', 'fcd24a', 'a574cf'].map((hex) => Number.parseInt(hex, 16));
-/** How opaque a lit tile is, and the still tint that replaces the tiles with reduced motion. */
-const TILE_ALPHA = 0.4;
-const STILL_TINT = 0xa574cf;
-const STILL_ALPHA = 0.25;
-/** Over the floor and the rug, under the zones of a vote and every shadow. */
-const TILE_DEPTH = 0.25;
-/** How many colours the pattern moves on from one row to the next, which makes it run in diagonals. */
-const ROW_SHIFT = 2;
 /** How many pictures the mirror ball and the beacon turn through. */
 const TURNS = 2;
 /** Over the dark and every tint. The mirror ball hangs from the top of the screen, as the beacon does. */
@@ -71,10 +64,7 @@ export interface ShowFrame {
 function lightTexture(scene: Phaser.Scene, key: string, radius: number, light: (x: number, y: number) => number): Phaser.Textures.CanvasTexture {
   const half = radius / DARK_SCALE;
   const size = half * 2;
-  const texture = scene.textures.createCanvas(key, size, size);
-  if (!texture) {
-    throw new Error(`The texture ${key} already exists`);
-  }
+  const texture = createTexture(scene, key, size, size);
   const image = texture.context.createImageData(size, size);
   for (let row = 0; row < size; row += 1) {
     for (let column = 0; column < size; column += 1) {
@@ -89,7 +79,7 @@ function lightTexture(scene: Phaser.Scene, key: string, radius: number, light: (
 /** Draws what an event of the red button does to the office, and the beacon that announces it. What it shows at each moment is decided by `eventView.ts` and `headlamp.ts`. */
 export class EventShow {
   private readonly scene: Phaser.Scene;
-  private readonly tiles: Phaser.GameObjects.Graphics;
+  private readonly floor: DiscoFloor;
   private readonly ball: Phaser.GameObjects.Image;
   private readonly dark: Phaser.GameObjects.Image;
   private readonly canvas: Phaser.Textures.CanvasTexture;
@@ -99,20 +89,15 @@ export class EventShow {
   private readonly helmets: Phaser.GameObjects.Image[] = [];
   private readonly lamp: Phaser.GameObjects.Image;
   private readonly rays: Phaser.GameObjects.Graphics;
-  /** What is drawn now, so that the floor and the dark are drawn again only when they change. */
-  private floorKey = '';
+  /** What is drawn now, so that the dark is drawn again only when it changes. */
   private darkKey = '';
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
-    this.tiles = scene.add.graphics().setDepth(TILE_DEPTH);
+    this.floor = new DiscoFloor(scene);
     // What hangs from the ceiling stays in its place on the screen while the camera follows a walk.
     this.ball = scene.add.image(0, 0, 'mirror-ball-1').setOrigin(0.5, 0).setScrollFactor(0).setDepth(BALL_DEPTH).setVisible(false);
-    const canvas = scene.textures.createCanvas('darkness', WORLD.width / DARK_SCALE, WORLD.height / DARK_SCALE);
-    if (!canvas) {
-      throw new Error('The texture darkness already exists');
-    }
-    this.canvas = canvas;
+    this.canvas = createTexture(scene, 'darkness', WORLD.width / DARK_SCALE, WORLD.height / DARK_SCALE);
     this.dark = scene.add.image(0, 0, 'darkness').setOrigin(0).setScale(DARK_SCALE).setDepth(DARK_DEPTH).setVisible(false);
     this.beams = Object.fromEntries(
       DIRECTIONS.map((direction) => [direction, lightTexture(scene, `beam-${direction}`, BEAM_LENGTH, (x, y) => beamLight(x, y, direction))]),
@@ -134,31 +119,17 @@ export class EventShow {
 
   private disco(view: EventView | null, { reducedMotion, top }: ShowFrame): void {
     this.ball.setVisible(view !== null);
-    // Every frame, so that a window that changes size keeps it at the top.
-    if (view) {this.ball.setPosition(top.x, top.y);}
-    // With reduced motion the colours never change.
-    const step = view && !reducedMotion ? discoStep(view) : 0;
-    const key = view ? `${reducedMotion}:${step}` : '';
-    if (key === this.floorKey) {return;}
-    this.floorKey = key;
-    this.tiles.clear();
-    if (!view) {return;}
-    this.ball.setTexture(`mirror-ball-${1 + (step % TURNS)}`);
-    if (reducedMotion) {
-      this.tiles.fillStyle(STILL_TINT, STILL_ALPHA).fillRect(0, WALL_HEIGHT, WORLD.width, WORLD.height - WALL_HEIGHT);
+    if (!view) {
+      this.floor.hide();
       return;
     }
-    this.paintTiles(step);
-  }
-
-  /** Colours the floor tiles for one step of the disco, each row shifted so that the colours run diagonally. */
-  private paintTiles(step: number): void {
-    for (let row = 0; row < (WORLD.height - WALL_HEIGHT) / TILE; row += 1) {
-      for (let column = 0; column < WORLD.width / TILE; column += 1) {
-        const colour = DISCO_COLOURS[(column + row * ROW_SHIFT + step) % DISCO_COLOURS.length] ?? STILL_TINT;
-        this.tiles.fillStyle(colour, TILE_ALPHA).fillRect(column * TILE, WALL_HEIGHT + row * TILE, TILE, TILE);
-      }
-    }
+    // Every frame, so that a window that changes size keeps it at the top.
+    this.ball.setPosition(top.x, top.y);
+    // With reduced motion the ball does not turn and the colours never change.
+    const step = reducedMotion ? 0 : discoStep(view);
+    this.ball.setTexture(`mirror-ball-${1 + (step % TURNS)}`);
+    if (reducedMotion) {this.floor.showStill();}
+    else {this.floor.show(step);}
   }
 
   private blackout(view: EventView | null, { reducedMotion, wearers, glows }: ShowFrame): void {
@@ -204,7 +175,8 @@ export class EventShow {
     for (const wearer of wearers) {
       const helmet = (this.helmets[index] ??= this.scene.add.image(0, 0, 'helmet-down').setOrigin(0.5, 0));
       const { x, y } = helmetAt(wearer, wearer.frame);
-      helmet.setTexture(`helmet-${poseOf(wearer.frame).direction}`).setPosition(x, y).setDepth(wearer.depth + OVER_HEAD).setAlpha(wearer.alpha).setVisible(wearer.dressed);
+      helmet.setTexture(`helmet-${poseOf(wearer.frame).direction}`).setPosition(x, y).setAlpha(wearer.alpha).setVisible(wearer.dressed);
+      setDepthIfChanged(helmet, wearer.depth + OVER_HEAD);
       index += 1;
     }
     for (let spare = wearers.length; spare < this.helmets.length; spare += 1) {this.helmets[spare].setVisible(false);}
