@@ -27,6 +27,8 @@ const RETRY_MS = 10_000;
 const DEFAULT_TEXT = JSON.stringify(DEFAULT_LOOK);
 /** Where the cup of a caffeinated person sits, from the feet. */
 const CUP_OFFSET = { x: 16, y: 40 };
+/** How high over the feet the middle of the body is. */
+const CHEST_HEIGHT = 30;
 /** Names stay above the furniture and below the bubbles. */
 const NAME_DEPTH = 945;
 /** Goes before the name of whoever holds the role of facilitator. */
@@ -98,6 +100,16 @@ export class Avatar {
     return this.ground.y;
   }
 
+  /** The height on screen of the feet, over the floor while floating or seated. */
+  get feet(): number {
+    return this.y - this.lift - (this.seated ? SEAT_LIFT : 0);
+  }
+
+  /** The middle of the body as it is drawn, where a throw leaves its splat. */
+  get chest(): Point {
+    return { x: this.x + this.jitter, y: this.feet - CHEST_HEIGHT };
+  }
+
   /** Applies the shared description. It does nothing when nothing changed, so it can run on every update. */
   describe(name: string, look: string, online: boolean, facilitator: boolean): void {
     const label = facilitator ? `${FACILITATOR_MARK} ${name}` : name;
@@ -160,11 +172,6 @@ export class Avatar {
     lamp.depth = this.y;
     lamp.alpha = this.sprite.alpha;
     return lamp;
-  }
-
-  /** The height on screen of the feet, over the floor while floating or seated. */
-  private get feet(): number {
-    return this.y - this.lift - (this.seated ? SEAT_LIFT : 0);
   }
 
   private draw(): void {

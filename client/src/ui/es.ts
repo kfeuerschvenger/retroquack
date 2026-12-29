@@ -45,13 +45,18 @@ export const es = {
   sound: { mute: 'Silenciar' },
   motion: { current: (option: string) => `Animaciones: ${option}`, options: { system: 'Sistema', full: 'Siempre', reduced: 'Reducidas' } },
   emotes: {
-    label: 'Reacciones',
+    label: 'Reacciones y lanzamientos',
     wave: 'Saludar',
     heart: 'Me encanta',
     laugh: 'Risa',
     surprise: 'Sorpresa',
     question: 'Pregunta',
     idea: 'Idea',
+  },
+  throwables: {
+    paper: 'Lanzar una bola de papel',
+    tomato: 'Lanzar un tomate de goma',
+    aim: 'Haz clic en el piso para lanzar. Pulsa Esc para cancelar.',
   },
   entry: {
     title: 'RetroQuack',

@@ -89,6 +89,19 @@ describe('the office with its interface', () => {
     await waitFor(() => expect(mocks.bridge.inputLocked).toBe(false));
   });
 
+  it('ends the aim of a throw when a window opens, and lets clicks through the labels while aiming', async () => {
+    await mount();
+    const label = () => screen.getByRole('button', { name: new RegExp(es.objects.news.name) });
+    expect(label().classList.contains('pointer-events-none')).toBe(true);
+    act(() => mocks.bridge.update({ highlight: { id: 'news', by: 'pointer' } }));
+    expect(label().classList.contains('pointer-events-none')).toBe(false);
+    act(() => mocks.bridge.update({ aim: 'paper' }));
+    expect(label().classList.contains('pointer-events-none')).toBe(true);
+    act(() => mocks.bridge.emit('open', 'news'));
+    await screen.findByRole('dialog');
+    expect(mocks.bridge.getState().aim).toBeNull();
+  });
+
   it('takes the notes that the server sends through every phase, in the board and out of it, without failing', async () => {
     await mount();
     act(() => {

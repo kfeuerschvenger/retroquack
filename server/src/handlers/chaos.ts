@@ -1,4 +1,4 @@
-import { CHAIR_LEAVE_INTERVAL_MS, CHAIR_RIDE_INTERVAL_MS, COFFEE_INTERVAL_MS, DUCK_RELEASE_INTERVAL_MS, type ServerMessages } from '@retroquack/shared';
+import { CHAIR_LEAVE_INTERVAL_MS, CHAIR_RIDE_INTERVAL_MS, COFFEE_INTERVAL_MS, DUCK_RELEASE_INTERVAL_MS, THROW_INTERVAL_MS, type ServerMessages } from '@retroquack/shared';
 import type { HandlersFor } from '../messageHandlers.ts';
 import type { RoomContext } from './context.ts';
 
@@ -8,17 +8,26 @@ const FOCUS_INTERVAL_MS = 1000;
 const PRESS_INTERVAL_MS = 5000;
 
 /** The messages that ask for something of the office chaos. */
-type ChaosMessages = 'setFocus' | 'pressRedButton' | 'releaseDuck' | 'drinkCoffee' | 'ride';
+type ChaosMessages = 'setFocus' | 'pressRedButton' | 'releaseDuck' | 'drinkCoffee' | 'ride' | 'throw';
 
 /** The handlers of those messages. A refusal is silent, because the shared state already shows what holds. */
-export function chaosHandlers({ announce, chair, chaos, coffee, ducks, role, throttles }: RoomContext): HandlersFor<ChaosMessages> {
+export function chaosHandlers({ announce, chair, chaos, coffee, ducks, role, throttles, throwables }: RoomContext): HandlersFor<ChaosMessages> {
   const focusTurn = throttles.limit('focus', FOCUS_INTERVAL_MS);
   const pressTurn = throttles.limit('redButton', PRESS_INTERVAL_MS);
   const releaseTurn = throttles.limit('releaseDuck', DUCK_RELEASE_INTERVAL_MS);
   const coffeeTurn = throttles.limit('coffee', COFFEE_INTERVAL_MS);
   const rideTurn = throttles.limit('ride', CHAIR_RIDE_INTERVAL_MS);
   const leaveTurn = throttles.limit('rideOff', CHAIR_LEAVE_INTERVAL_MS);
+  const throwTurn = throttles.limit('throw', THROW_INTERVAL_MS);
   return {
+    // A refused throw costs no wait and is not answered.
+    throw: (client, { kind, x, y }) => {
+      if (!throwTurn.ready(client.sessionId)) {return;}
+      const thrown = throwables.launch(client.sessionId, kind, { x, y });
+      if (!thrown) {return;}
+      throwTurn.spend(client.sessionId);
+      announce('thrown', thrown);
+    },
     ride: (client, { on }) => {
       if (!on) {
         if (leaveTurn.take(client.sessionId)) {chair.dismount(client.sessionId);}

@@ -11,6 +11,7 @@ import { useRetro } from './net/useRetro.ts';
 import { useRoster } from './net/useRoster.ts';
 import { useVoted, useZoneStanding } from './net/useVote.ts';
 import { OBJECT_IDS, usableBy, type ObjectId } from './objects/registry.ts';
+import { throwRefusal } from './objects/throwables.ts';
 import { gongSound } from './sound/gongSound.ts';
 import { BoardButton } from './ui/BoardButton.tsx';
 import { ChairLabel } from './ui/ChairLabel.tsx';
@@ -143,7 +144,12 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
   useEffect(() => bridge.update({ newsUnseen: unseen }), [bridge, unseen]);
   // A window that is open keeps the office from moving.
   const windowOpen = open !== null;
-  useEffect(() => (windowOpen ? bridge.holdInput() : undefined), [bridge, windowOpen]);
+  useEffect(() => {
+    if (!windowOpen) {return undefined;}
+    // A window that opens ends the aim, so that the Escape that closes it has nothing else to cancel.
+    bridge.update({ aim: null });
+    return bridge.holdInput();
+  }, [bridge, windowOpen]);
   useEffect(() => {
     if (ended) {onLost();}
   }, [ended, onLost]);
@@ -186,7 +192,7 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
           </a>
           <FacilitatorPanel onOpenFailed={setOpenFailed} />
           <RetroPanel openFailed={openFailed} />
-          {ready && <EmoteBar bridge={bridge} onEmote={emote} />}
+          {ready && <EmoteBar bridge={bridge} onEmote={emote} refusal={throwRefusal(focus, retroPhase ?? '')} />}
           <BoardButton bridge={bridge} />
           <AnimatePresence>{officeHint && <HintCard key={officeHint} id={officeHint} placement="office" onSkip={dismiss} onSkipAll={skipAll} />}</AnimatePresence>
           <TopNotices online={online} ended={ended} boardOpen={open === 'board'} focus={focus} version={version} />

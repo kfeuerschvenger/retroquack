@@ -1,5 +1,6 @@
 import { EMOTES, type Emote } from '@retroquack/shared';
 import { useEffect } from 'react';
+import { ThrowButtons } from './ThrowButtons.tsx';
 import { assetUrl } from '../assetUrl.ts';
 import type { OfficeBridge } from '../bridge/officeBridge.ts';
 import { es } from './es.ts';
@@ -9,8 +10,8 @@ function hasModifier(event: KeyboardEvent): boolean {
   return event.ctrlKey || event.metaKey || event.altKey;
 }
 
-/** The reactions, as buttons and as the number keys. */
-export function EmoteBar({ bridge, onEmote }: Readonly<{ bridge: OfficeBridge; onEmote: (emote: Emote) => void }>) {
+/** The reactions, as buttons and as the number keys, and the throwables. `refusal` says why nothing can be thrown now. */
+export function EmoteBar({ bridge, onEmote, refusal = null }: Readonly<{ bridge: OfficeBridge; onEmote: (emote: Emote) => void; refusal?: string | null }>) {
   useEffect(() => {
     const react = (event: KeyboardEvent) => {
       if (event.repeat || hasModifier(event) || bridge.inputLocked) {return;}
@@ -42,6 +43,7 @@ export function EmoteBar({ bridge, onEmote }: Readonly<{ bridge: OfficeBridge; o
           <kbd>{index + 1}</kbd>
         </button>
       ))}
+      <ThrowButtons bridge={bridge} refusal={refusal} />
     </fieldset>
   );
 }
