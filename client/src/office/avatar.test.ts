@@ -1,10 +1,13 @@
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import { Avatar } from './Avatar.ts';
+import { officeFrameIndex } from './officeSheet.ts';
 
 vi.mock('phaser', () => ({ default: { Animations: { Events: { ANIMATION_COMPLETE: 'animationcomplete' } } } }));
 vi.mock('./looks.ts', () => ({ looksOf: () => ({ acquire: async () => 'look', release: () => {} }) }));
 vi.mock('./textures.ts', () => ({ shadowTexture: () => 'shadow' }));
+const { explode } = vi.hoisted(() => ({ explode: vi.fn() }));
+vi.mock('./Effects.ts', () => ({ effectsOf: () => ({ explode }) }));
 
 /** A picture of the scene that keeps its depth. Every method answers it, so that calls chain. */
 function picture() {
@@ -22,6 +25,7 @@ function picture() {
     setAlpha: () => made,
     setText: () => made,
     play: vi.fn<(key: string, keepGoing?: boolean) => void>(),
+    frame: { name: 0 },
   };
   return made;
 }
@@ -94,5 +98,30 @@ describe('the pose of an avatar', () => {
     expect(frame(false)).toBe('emote');
     expect(frame(true)).toBe('run');
     expect(frame(false)).toBe('idle');
+  });
+});
+
+describe('the dust of an avatar', () => {
+  it('is raised by the foot that lands as it runs', async () => {
+    const { avatar } = await dressed();
+    avatar.cups = 3;
+    explode.mockClear();
+    const landing = officeFrameIndex('run', 'right', 1);
+    const sprite = avatar.sprite as unknown as { frame: { name: number } };
+    avatar.animate(true, 0.016);
+    avatar.place({ x: 103, y: 200 });
+    sprite.frame.name = landing;
+    avatar.animate(true, 0.016);
+    expect(explode).toHaveBeenCalledExactlyOnceWith('step', 94, 200);
+  });
+
+  it('is a cloud when the chair runs into them, and none while they float', async () => {
+    const { avatar } = await dressed();
+    explode.mockClear();
+    avatar.stagger(1000);
+    expect(explode).toHaveBeenCalledExactlyOnceWith('crash', 100, 200);
+    avatar.float(10);
+    avatar.stagger(5000);
+    expect(explode).toHaveBeenCalledOnce();
   });
 });

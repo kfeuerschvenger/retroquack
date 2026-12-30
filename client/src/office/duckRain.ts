@@ -55,5 +55,12 @@ export function arrivalPose(arrival: Arrival | null, time: number, drop: number)
   return { lift: Math.round(BOUNCE_HEIGHT * Math.sin(bounce * Math.PI)), alpha: 1 };
 }
 
+/** Whether a rain duck comes down between two moments of the browser. A gap longer than the fall is a hidden tab, where nobody saw it. */
+export function landsBetween(arrival: Arrival | null, from: number, to: number): boolean {
+  if (arrival?.style !== 'fall' || to - from >= FALL_MS) {return false;}
+  const landing = arrival.since + FALL_MS;
+  return from < landing && to >= landing;
+}
+
 /** How opaque a duck that left at a time still is. Without a time it has not left. */
 export const leaveAlpha = (leftAt: number | null, time: number): number => (leftAt === null ? 1 : Math.max(0, 1 - (time - leftAt) / LEAVE_MS));

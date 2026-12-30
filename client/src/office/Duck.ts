@@ -2,9 +2,11 @@ import { DIRECTIONS, facing, type Direction, type DuckEvent, type Point } from '
 import type Phaser from 'phaser';
 import { es } from '../ui/es.ts';
 import { setDepthIfChanged } from './depth.ts';
-import { arrivalPose, dropHeight, LEAVE_MS, leaveAlpha, type Arrival } from './duckRain.ts';
+import { arrivalPose, dropHeight, landsBetween, LEAVE_MS, leaveAlpha, type Arrival } from './duckRain.ts';
+import { effectsOf } from './Effects.ts';
 import { createGlow, shadowTexture } from './textures.ts';
 import { Track } from './Track.ts';
+import { DuckTrail, type Emit } from './trails.ts';
 
 /** The speed at which the walking animation looks natural, in pixels per second. */
 const STROLL_SPEED = 62;
@@ -63,6 +65,9 @@ export class Duck {
   /** How far over its landing spot the fall starts. */
   private drop = 0;
   private leftAt: number | null = null;
+  private readonly trail = new DuckTrail();
+  private readonly raise: Emit = (burst, x, y) => effectsOf(this.scene).explode(burst, x, y);
+  private drawnAt = Number.NEGATIVE_INFINITY;
 
   constructor(scene: Phaser.Scene, at: Point, onPoke: () => void) {
     this.scene = scene;
@@ -114,8 +119,10 @@ export class Duck {
   }
 
   act({ action }: DuckEvent): void {
-    if (action === 'quack') {this.quack();}
-    else {this.spin();}
+    if (action === 'quack') {
+      this.trail.quacked();
+      this.quack();
+    } else {this.spin();}
   }
 
   /** Makes it show up with a fall from over the view, or a fade, from a time of the browser on. */
@@ -150,6 +157,9 @@ export class Duck {
     const dy = next.y - this.position.y;
     const speed = Math.hypot(dx, dy) / seconds;
     this.position = { x: next.x, y: next.y };
+    this.trail.follow(next.x, next.y, seconds, float > 0, this.raise);
+    if (landsBetween(this.arrival, this.drawnAt, time)) {this.raise('landing', next.x, next.y);}
+    this.drawnAt = time;
     this.busy -= seconds;
     if (this.busy <= 0) {
       const walking = speed > 1;

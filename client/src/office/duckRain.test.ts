@@ -1,6 +1,6 @@
 import { CHAOS_EVENT_MS, DUCK_RAIN_COUNT, DUCK_RAIN_SETTLE_MS } from '@retroquack/shared';
 import { describe, expect, it } from 'vitest';
-import { arrivalPose, dropHeight, fallDelay, LEAVE_MS, leaveAlpha, rainIsFalling } from './duckRain.ts';
+import { arrivalPose, dropHeight, fallDelay, LEAVE_MS, leaveAlpha, rainIsFalling, landsBetween } from './duckRain.ts';
 
 const END = 100_000;
 const START = END - CHAOS_EVENT_MS;
@@ -39,5 +39,21 @@ describe('a duck rain', () => {
 
   it('fades a duck out when it leaves', () => {
     expect([leaveAlpha(null, 50), leaveAlpha(0, LEAVE_MS / 2), leaveAlpha(0, LEAVE_MS * 2)]).toEqual([1, 0.5, 0]);
+  });
+});
+
+describe('the landing of a rain duck', () => {
+  const fall = { since: 1000, style: 'fall' as const };
+
+  it('is the frame in which the fall ends', () => {
+    expect(landsBetween(fall, 1484, 1500)).toBe(true);
+    expect(landsBetween(fall, 1400, 1416)).toBe(false);
+    expect(landsBetween(fall, 1500, 1516)).toBe(false);
+  });
+
+  it('is none for a fade, for a duck that did not arrive, nor after a hidden tab', () => {
+    expect(landsBetween({ since: 1000, style: 'fade' }, 1484, 1500)).toBe(false);
+    expect(landsBetween(null, 1484, 1500)).toBe(false);
+    expect(landsBetween(fall, 900, 30_000)).toBe(false);
   });
 });

@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from build import drawings  # noqa: E402
 from canvas import PALETTE, Canvas  # noqa: E402
 from desk_things import COMPUTERS, MUGS, PAPERS  # noqa: E402
+from effects import feather, puff  # noqa: E402
 from furniture import DESKS  # noqa: E402
 from office import word  # noqa: E402
 from plants import PLANTS  # noqa: E402
@@ -187,9 +188,9 @@ def footing(image):
     return bottom, [x for x in range(image.width) if image.getpixel((x, bottom))[3]]
 
 
-def layout_names(constant):
-    """The names that the layout gives to frames, with the frame of each."""
-    block = re.search(rf"const {constant} = \{{([^}}]*)\}} as const", LAYOUT.read_text(encoding="utf-8"))
+def layout_names(constant, source=LAYOUT):
+    """The names that the client gives to frames, with the frame of each."""
+    block = re.search(rf"const {constant} = \{{([^}}]*)\}} as const", source.read_text(encoding="utf-8"))
     return {name: int(frame) for name, frame in re.findall(r"(\w+): (\d+)", block.group(1))}
 
 
@@ -219,3 +220,37 @@ def test_the_sofa_keeps_its_size_and_its_feet():
 def test_the_laptop_stands_on_the_row_of_the_monitor_that_it_shares_a_sheet_with():
     monitor, laptop = frames("computers", 44)
     assert footing(monitor)[0] == footing(laptop)[0] == 41
+
+
+KINDS = Path(__file__).resolve().parents[3] / "client" / "src" / "office" / "particleKinds.ts"
+
+
+def cell(name, column, row, width, height):
+    """One frame of a sheet of particles."""
+    return SPRITES[name].crop((column * width, row * height, (column + 1) * width, (row + 1) * height)).tobytes()
+
+
+def test_the_sheet_of_puffs_holds_the_sizes_and_steps_that_the_client_names():
+    sizes = layout_names("PUFF", KINDS)
+    steps = int(re.search(r"const PUFF_STEPS = (\d+)", KINDS.read_text(encoding="utf-8")).group(1))
+    assert SPRITES["puffs"].size == (steps * 24, len(sizes) * 16)
+    for size, row in sizes.items():
+        for step in range(steps):
+            assert cell("puffs", step, row, 24, 16) == puff(size, step).image().tobytes(), (size, step)
+
+
+def test_the_sheet_of_feathers_holds_the_colours_and_tilts_that_the_client_names():
+    colours, tilts = layout_names("FEATHER", KINDS), layout_names("TILT", KINDS)
+    assert SPRITES["feathers"].size == (len(tilts) * 16, len(colours) * 12)
+    for colour, row in colours.items():
+        for tilt, column in tilts.items():
+            assert cell("feathers", column, row, 16, 12) == feather(colour, tilt).image().tobytes(), (colour, tilt)
+    assert len({cell("feathers", column, row, 16, 12) for row in colours.values() for column in tilts.values()}) == 6
+
+
+def test_a_puff_stands_on_one_row_as_it_ages_and_thins_out():
+    for row in range(3):
+        cells = [SPRITES["puffs"].crop((x, row * 16, x + 24, (row + 1) * 16)) for x in range(0, 96, 24)]
+        assert {image.getbbox()[3] for image in cells[:3]} == {13}
+        solid = [image.width * image.height - image.getchannel("A").histogram()[0] for image in cells]
+        assert solid[0] > solid[3]
