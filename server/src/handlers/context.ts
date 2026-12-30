@@ -7,8 +7,8 @@ import type { FacilitatorRole } from '../FacilitatorRole.ts';
 import type { FeedbackDesk } from '../FeedbackDesk.ts';
 import type { MoveGuard } from '../MoveGuard.ts';
 import type { NoteBoard } from '../NoteBoard.ts';
+import type { OfficeChairs } from '../OfficeChairs.ts';
 import type { OfficeDeps } from '../OfficeDeps.ts';
-import type { RollingChair } from '../RollingChair.ts';
 import type { RetroDesk } from '../RetroDesk.ts';
 import type { RetroDirector } from '../RetroDirector.ts';
 import type { Throttles } from '../Throttles.ts';
@@ -33,7 +33,7 @@ export interface RoomContext {
   readonly chaos: ChaosDesk;
   readonly ducks: DuckPond;
   readonly coffee: CoffeeBar;
-  readonly chair: RollingChair;
+  readonly chairs: OfficeChairs;
   readonly throwables: Throwables;
   readonly director: RetroDirector;
   readonly retro: RetroDesk;

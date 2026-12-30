@@ -1,7 +1,7 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
   CHAIR_RIDE_INTERVAL_MS, COFFEE_INTERVAL_MS, DUCK_RELEASE_INTERVAL_MS, OfficeRoomState, REFUSAL, ROOM_NAME,
-  type Character, type ClientMessageType, type Emote, type FacilitatorAnswer, type FeedbackAnswer, type FeedbackPage, type FeedbackRequest, type MarksUpdate, type Payload, type Phase, type Point, type ReadyMark, type Region, type RetroAction, type RetroAnswer, type RichDocument, type ServerMessages, type ThrowKind, type VoteAnswer, type VoteStart,
+  type ChairId, type Character, type ClientMessageType, type Emote, type FacilitatorAnswer, type FeedbackAnswer, type FeedbackPage, type FeedbackRequest, type MarksUpdate, type Payload, type Phase, type Point, type ReadyMark, type Region, type RetroAction, type RetroAnswer, type RichDocument, type ServerMessages, type ThrowKind, type VoteAnswer, type VoteStart,
 } from '@retroquack/shared';
 import { ArchiveBook } from './ArchiveBook.ts';
 import { recallVoted, rememberVoted } from './ballot.ts';
@@ -71,7 +71,7 @@ export class OfficeSession {
   /** The wait before this connection may drink another cup. */
   readonly coffeeWait = new Wait(() => this.serverNow(), COFFEE_INTERVAL_MS);
 
-  /** The wait before this connection may get on the chair again. */
+  /** The wait before this connection may get on a chair again. */
   readonly rideWait = new Wait(() => this.serverNow(), CHAIR_RIDE_INTERVAL_MS);
 
   constructor(room: OfficeRoom) {
@@ -191,9 +191,9 @@ export class OfficeSession {
     this.send('drinkCoffee', {});
   }
 
-  /** Asks to get on the chair or off it. The shared state is the answer. */
-  ride(on: boolean): void {
-    this.send('ride', { on });
+  /** Asks to get on a chair or off it. The shared state is the answer. */
+  ride(on: boolean, chair: ChairId): void {
+    this.send('ride', { on, chair });
   }
 
   /** Asks to throw something at a point of the floor. Everybody hears of a throw that the server lets through. */
@@ -354,7 +354,7 @@ export const ENDPOINT = import.meta.env.DEV ? `http://${location.hostname}:2567`
 
 /** Enters the office, and returns once the first state has arrived. */
 export async function enterOffice(key: string, character: Character): Promise<OfficeSession> {
-  const joining = new Client(ENDPOINT).join(ROOM_NAME, { key, character }, OfficeRoomState) as unknown as Promise<OfficeRoom>;
+  const joining = new Client(ENDPOINT).join(ROOM_NAME, { key, character, knowsLaterState: true }, OfficeRoomState) as unknown as Promise<OfficeRoom>;
   try {
     return await inTime(joining.then(firstState));
   } catch (error) {

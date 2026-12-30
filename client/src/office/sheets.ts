@@ -11,4 +11,5 @@ export const OFFICE_SHEETS = {
   papers: { frameWidth: 22, frameHeight: 16 },
   puffs: { frameWidth: 24, frameHeight: 16 },
   feathers: { frameWidth: 16, frameHeight: 12 },
+  chairs: { frameWidth: TILE, frameHeight: TILE },
 } as const;

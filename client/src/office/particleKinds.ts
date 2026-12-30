@@ -122,13 +122,13 @@ export const BURSTS = {
   scuff: [puff({ size: PUFF.small, life: 750 })],
   /** A step of a runner, which lives long enough for a trail of four or five. */
   step: [puff({ size: PUFF.large, life: 900 })],
-  /** What the wheels of the chair leave behind. */
+  /** What the wheels of a chair leave behind. */
   wheel: [puff({ size: PUFF.small, life: 700, rise: 1 })],
   /** A step of a duck that dashes. */
   scamper: [puff({ size: PUFF.small, life: 650 })],
   /** A step of the goose. */
   stomp: [puff({ size: PUFF.large, life: 900, rise: 3 })],
-  /** The chair runs into somebody. It bursts wide to both sides, so that the body of whoever was hit does not cover it. */
+  /** A chair runs into somebody. It bursts wide to both sides, so that the body of whoever was hit does not cover it. */
   crash: [
     puff({ size: PUFF.cloud, life: 1100, y: 8, rise: 1 }),
     puff({ size: PUFF.cloud, life: 1000, x: -17, y: 3, roll: -18, rise: 4 }),

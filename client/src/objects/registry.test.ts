@@ -1,19 +1,19 @@
-import { PLACES } from '@retroquack/shared';
+import { CHAIR_IDS, CHAIRS, isChairId, PLACES } from '@retroquack/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { OfficeBridge } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { WINDOWS } from '../ui/windows.ts';
-import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, runAction, triggerObject, usableBy, usableNow, WINDOW_IDS, type ObjectContext } from './registry.ts';
+import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, runAction, spokenName, triggerObject, usableBy, usableNow, WINDOW_IDS, type ObjectContext } from './registry.ts';
 
 describe('the registry of objects', () => {
   it('declares every place of the layout, in the order in which they are offered', () => {
     expect(OBJECT_IDS).toEqual(Object.keys(PLACES));
-    expect(OBJECT_IDS).toEqual(['board', 'cabinet', 'wardrobe', 'news', 'feedback', 'gong', 'redButton', 'duckCrate', 'coffee', 'chair']);
+    expect(OBJECT_IDS).toEqual(['board', 'cabinet', 'wardrobe', 'news', 'feedback', 'gong', 'redButton', 'duckCrate', 'coffee', 'purpleChair', 'redChair', 'greenChair']);
   });
 
   it('has a window for each object that opens one, and only for those', () => {
     expect(Object.keys(WINDOWS).sort()).toEqual([...WINDOW_IDS].sort());
-    expect(WINDOW_IDS).toEqual(OBJECT_IDS.filter((id) => id !== 'gong' && id !== 'redButton' && id !== 'duckCrate' && id !== 'coffee' && id !== 'chair'));
+    expect(WINDOW_IDS).toEqual(OBJECT_IDS.filter((id) => id !== 'gong' && id !== 'redButton' && id !== 'duckCrate' && id !== 'coffee' && !isChairId(id)));
   });
 
   it('names the pictures that the scene loads, one open picture for each window', () => {
@@ -36,8 +36,22 @@ describe('the registry of objects', () => {
       ['redButton', 'untilUsed'],
       ['duckCrate', 'untilUsed'],
       ['coffee', 'untilUsed'],
-      ['chair', 'untilUsed'],
+      ...CHAIR_IDS.map((id) => [id, 'untilUsed']),
     ]);
+  });
+});
+
+describe('the chairs in the registry', () => {
+  it('are declared from the layout, alike but for their colour and their row of the sheet', () => {
+    const declared = CHAIR_IDS.map(declarationOf);
+    expect(declared.map(({ label }) => label.name)).toEqual(['Silla con ruedas', 'Silla con ruedas', 'Silla con ruedas']);
+    expect(CHAIRS.map(({ id }) => spokenName(id))).toEqual(['Silla con ruedas morada', 'Silla con ruedas roja', 'Silla con ruedas verde']);
+    expect(declared.map(({ sprites }) => sprites.frame)).toEqual([0, 5, 10]);
+    expect(declared.map(({ kind, contact }) => [kind, contact])).toEqual(CHAIR_IDS.map(() => ['chair', true]));
+  });
+
+  it('are a sheet that the office loads as a sheet, and not as a single picture', () => {
+    expect(OBJECT_SPRITES).not.toContain('chairs');
   });
 });
 

@@ -1,5 +1,8 @@
 import { schema, t, type SchemaType } from '@colyseus/schema';
 
+/** What one connection receives of the fields behind `view()`. */
+export { StateView } from '@colyseus/schema';
+
 /** Someone in the office. The look is JSON text, because it changes rarely and always as a whole. */
 export const Person = schema(
   {
@@ -23,7 +26,7 @@ export type DuckState = SchemaType<typeof DuckState>;
 export const GooseState = schema({ present: t.boolean(), x: t.uint16(), y: t.uint16() }, 'GooseState');
 export type GooseState = SchemaType<typeof GooseState>;
 
-/** The rolling chair: the session id of who rides it, or an empty text while it is free, and where it is. */
+/** A rolling chair: the session id of who rides it, or an empty text while it is free, and where it is. */
 export const ChairState = schema({ rider: t.string(), x: t.uint16(), y: t.uint16() }, 'ChairState');
 export type ChairState = SchemaType<typeof ChairState>;
 
@@ -64,6 +67,10 @@ export type ChaosState = SchemaType<typeof ChaosState>;
 
 /**
  * Everything that all the browsers share. `ducks` holds every duck by its id. `facilitator` is the session id of the person who holds the role, or an empty text while it is vacant. It names a connection, never an identity, and it is cleared when that connection ends.
+ *
+ * `chairs` holds every rolling chair by its id. `chair` is the same object as one of them, for pages that know a single chair.
+ *
+ * A page decodes the state by the position of each field, and a field that it does not know garbles what it reads after it, people included. So a field is only added at the end and behind `view()`, which keeps it from every connection that did not ask for it.
  */
-export const OfficeRoomState = schema({ people: t.map(Person), ducks: t.map(DuckState), goose: t.ref(GooseState), facilitator: t.string(), retro: t.ref(RetroState), chaos: t.ref(ChaosState), chair: t.ref(ChairState) }, 'OfficeRoomState');
+export const OfficeRoomState = schema({ people: t.map(Person), ducks: t.map(DuckState), goose: t.ref(GooseState), facilitator: t.string(), retro: t.ref(RetroState), chaos: t.ref(ChaosState), chair: t.ref(ChairState), chairs: t.map(ChairState).view() }, 'OfficeRoomState');
 export type OfficeRoomState = SchemaType<typeof OfficeRoomState>;

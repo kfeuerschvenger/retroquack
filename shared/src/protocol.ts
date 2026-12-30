@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { archiveMessages, type ArchivedBoardAnswer, type ArchiveList } from './archive.ts';
 import { feedbackMessages, type FeedbackAnswer, type FeedbackPage } from './feedback.ts';
+import { CHAIR_IDS } from './layout.ts';
 import { lookSchema } from './look.ts';
 import { noteMessages, type NoteAnswer, type NotesUpdate, type Spotlight } from './notes.ts';
 import { extraMinutesSchema, markSchema, minutesSchema, phaseSchema, regionSchema, sprintSchema } from './retro.ts';
@@ -43,8 +44,8 @@ export const nameSchema = z
 export const characterSchema = z.strictObject({ name: nameSchema, look: lookSchema });
 export type Character = z.output<typeof characterSchema>;
 
-/** What a client sends to enter. */
-export const entrySchema = z.object({ key: z.string().max(KEY_INPUT_MAX), character: characterSchema });
+/** What a client sends to enter. `knowsLaterState` says that the page knows the state added after 0.17.0, such as `chairs`, which a page that does not know it must never receive. */
+export const entrySchema = z.object({ key: z.string().max(KEY_INPUT_MAX), character: characterSchema, knowsLaterState: z.boolean().optional() });
 
 export const EMOTES = ['wave', 'heart', 'laugh', 'surprise', 'question', 'idea'] as const;
 export type Emote = (typeof EMOTES)[number];
@@ -60,8 +61,8 @@ export const clientMessages = {
   releaseDuck: z.strictObject({}),
   /** Anyone drinks a cup at the coffee machine, which makes them walk faster for a while. */
   drinkCoffee: z.strictObject({}),
-  /** Anyone gets on the rolling chair, or the rider gets off it. */
-  ride: z.strictObject({ on: z.boolean() }),
+  /** Anyone gets on a rolling chair, or the rider gets off theirs. Without a chair it is the one of `LEGACY_CHAIR`. A person rides one chair at a time, so getting off needs none. */
+  ride: z.strictObject({ on: z.boolean(), chair: z.enum(CHAIR_IDS).optional() }),
   /** Anyone throws a paper ball or a rubber tomato at a point of the floor. The server decides whether it goes and whom it hits. */
   throw: z.strictObject({ kind: z.enum(THROW_KINDS), x: z.number(), y: z.number() }),
   /** Asks for the role of facilitator, with its key. */
@@ -131,9 +132,9 @@ export interface ServerMessages {
   duckReleased: Record<string, never>;
   /** Only to the person whose cup was served, whose wait for the next one starts then. */
   coffeeServed: Record<string, never>;
-  /** Only to the person who got on the chair, whose wait to get on again starts then. */
+  /** Only to the person who got on a chair, whose wait to get on again starts then. */
   rideStarted: Record<string, never>;
-  /** The chair ran into the person with this id. It happens once, so it is not replayed to whoever joins later. */
+  /** A chair ran into the person with this id. It happens once, so it is not replayed to whoever joins later. */
   bump: { id: string };
   /** Somebody threw something. `hit` is who was at the landing point, or null. It happens once, so it is not replayed to whoever joins later. */
   thrown: { thrower: string; kind: ThrowKind; from: Point; to: Point; hit: string | null };

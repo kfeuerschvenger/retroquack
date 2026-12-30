@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from PIL import Image
 
-from canvas import BLUE, GREEN, INK, METAL, ORANGE, PINK, PURPLE, RED, TEAL, WHITE, WOOD, YELLOW, Canvas
+from canvas import BLUE, GREEN, INK, METAL, ORANGE, PINK, PURPLE, RED, TEAL, WHITE, WOOD, YELLOW, Canvas, strip
 from desk_things import SPRITES as DESK_THINGS
 from furniture import SPRITES as VARIED_FURNITURE
 from plants import SPRITES as PLANTS
@@ -72,7 +72,15 @@ def board(opened: bool) -> Image.Image:
     return c.image()
 
 
-def chair_base(c: Canvas) -> None:
+# Shade, base and light of the seat and the backrest of each chair. The order is that of the rows of the chair
+# sheet, which CHAIRS in shared/src/layout.ts names.
+UPHOLSTERY = {"purple": PURPLE, "red": RED[1:4], "green": GREEN[2:5]}
+FACINGS = ("down", "up", "left", "right")
+# The colour of the chair that also has a file for each of its pictures.
+SINGLE_PICTURES = "purple"
+
+
+def chair_base(c: Canvas, ramp: list[str]) -> None:
     """The wheels, the column and the seat of the office chair, whose top is 13 pixels over the floor."""
     c.rect(14, 22, 4, 5, METAL[2])
     c.rect(14, 22, 1, 5, METAL[4])
@@ -81,40 +89,50 @@ def chair_base(c: Canvas) -> None:
     for x, y in ((4, 27), (24, 27), (14, 28)):
         c.rect(x, y, 4, 3, METAL[0])
         c.px(x + 1, y + 1, METAL[3])
-    c.panel(5, 18, 22, 4, [PURPLE[0], PURPLE[1], PURPLE[2]])
+    c.panel(5, 18, 22, 4, ramp)
 
 
-def chair_backrest(c: Canvas, top: int, height: int) -> None:
+def chair_backrest(c: Canvas, top: int, height: int, ramp: list[str]) -> None:
     """The padded back of the chair seen whole, with rounded corners and a seam across it."""
-    c.panel(4, top, 24, height, [PURPLE[0], PURPLE[1], PURPLE[2]])
+    c.panel(4, top, 24, height, ramp)
     for x, y in ((4, top), (27, top), (4, top + height - 1), (27, top + height - 1)):
         c.px(x, y, None)
-    c.rect(8, top + height // 2, 16, 1, PURPLE[0])
-    c.rect(8, top + height // 2 + 1, 16, 1, PURPLE[2])
+    c.rect(8, top + height // 2, 16, 1, ramp[0])
+    c.rect(8, top + height // 2 + 1, 16, 1, ramp[2])
 
 
-def chair(facing: str) -> Image.Image:
-    """The rolling chair as its rider faces one way, 32x32. Facing away, the backrest is a picture of its own."""
+def chair(colour: str, facing: str) -> Image.Image:
+    """One chair as its rider faces one way, 32x32. Facing away, the backrest is a picture of its own."""
+    ramp = UPHOLSTERY[colour]
     c = Canvas(32, 32)
     if facing == "down":
-        chair_backrest(c, 4, 13)
+        chair_backrest(c, 4, 13, ramp)
         c.rect(14, 17, 4, 1, METAL[1])
     elif facing in ("left", "right"):
         x = 23 if facing == "left" else 5
-        c.panel(x, 4, 4, 13, [PURPLE[0], PURPLE[1], PURPLE[2]])
+        c.panel(x, 4, 4, 13, ramp)
         c.rect(x + 1, 17, 2, 1, METAL[1])
-    chair_base(c)
+    chair_base(c, ramp)
     c.outline()
     return c.image()
 
 
-def chair_back() -> Image.Image:
+def chair_back(colour: str) -> Image.Image:
     """The backrest alone, drawn over a rider who faces away. It leaves the shoulders and the head in view."""
     c = Canvas(32, 32)
-    chair_backrest(c, 8, 10)
+    chair_backrest(c, 8, 10, UPHOLSTERY[colour])
     c.rect(14, 18, 4, 1, METAL[1])
     c.outline()
     return c.image()
+
+
+def chair_sheet() -> Image.Image:
+    """One row for each colour, in the order of UPHOLSTERY: down, up, left, right and the backrest alone."""
+    rows = [strip([*(chair(colour, facing) for facing in FACINGS), chair_back(colour)]) for colour in UPHOLSTERY]
+    sheet = Image.new("RGBA", (rows[0].width, sum(row.height for row in rows)))
+    for index, row in enumerate(rows):
+        sheet.paste(row, (0, index * row.height))
+    return sheet
 
 
 def daze() -> Image.Image:
@@ -683,8 +701,11 @@ SPRITES = {
     "window": window,
     "board-closed": lambda: board(False),
     "board-open": lambda: board(True),
-    **{f"chair-{facing}": lambda facing=facing: chair(facing) for facing in ("down", "up", "left", "right")},
-    "chair-back": chair_back,
+    "chairs": chair_sheet,
+    # The single pictures of the purple chair, which a page of 0.17.0 loads. They go with the release after 0.17.1, as
+    # the rest of what LEGACY_CHAIR of shared/src/chairs.ts says.
+    **{f"chair-{facing}": lambda facing=facing: chair(SINGLE_PICTURES, facing) for facing in FACINGS},
+    "chair-back": lambda: chair_back(SINGLE_PICTURES),
     "daze": daze,
     "paper-ball": paper_ball,
     "tomato": tomato,

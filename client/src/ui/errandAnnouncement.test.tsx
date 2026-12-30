@@ -1,3 +1,4 @@
+import { CHAIRS } from '@retroquack/shared';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { OfficeBridge } from '../bridge/officeBridge.ts';
@@ -18,10 +19,20 @@ describe('the announcement of a walk', () => {
     expect(said()).toBe('');
   });
 
+  it('tells the chairs apart by their colour', () => {
+    const bridge = new OfficeBridge();
+    render(<ErrandAnnouncement bridge={bridge} />);
+    const said = CHAIRS.map(({ id }) => {
+      act(() => bridge.update({ heading: id }));
+      return screen.getByRole('status').textContent;
+    });
+    expect(said).toEqual(['morada', 'roja', 'verde'].map((colour) => es.walkingTo(`Silla con ruedas ${colour}`)));
+  });
+
   it('says why a walk was refused on the way', () => {
     const bridge = new OfficeBridge();
     render(<ErrandAnnouncement bridge={bridge} />);
-    act(() => bridge.update({ refusal: { id: 'chair', reason: es.chair.taken } }));
-    expect(screen.getByRole('status').textContent).toBe(es.refusedOnTheWay(es.objects.chair.name, es.chair.taken));
+    act(() => bridge.update({ refusal: { id: 'redChair', reason: es.chair.taken } }));
+    expect(screen.getByRole('status').textContent).toBe(es.refusedOnTheWay(`${es.objects.chair.name} roja`, es.chair.taken));
   });
 });

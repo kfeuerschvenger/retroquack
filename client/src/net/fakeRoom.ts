@@ -1,3 +1,4 @@
+import { CHAIRS } from '@retroquack/shared';
 import { vi } from 'vitest';
 
 type Listener = (payload: never) => void;
@@ -22,7 +23,7 @@ export class FakeRoom {
     facilitator: '',
     goose: { present: false, x: 0, y: 0 },
     chaos: { focus: false, event: '', eventEndsAt: 0, restEndsAt: 0 },
-    chair: { rider: '', x: 0, y: 0 },
+    chairs: new Map(CHAIRS.map(({ id }) => [id, { rider: '', x: 0, y: 0 }])),
     retro: { id: '', title: '', subtitle: '', titleDoc: '', subtitleDoc: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '', vote: '' },
   };
   reconnection = { minUptime: 5000 };

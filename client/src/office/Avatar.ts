@@ -48,9 +48,9 @@ export class Avatar {
   direction: Direction = 'down';
   /** The cups of coffee that still work. */
   cups = 0;
-  /** Whether this person sits on the chair. */
+  /** Whether this person sits on a chair. */
   private seated = false;
-  /** When the chair last ran into this person. */
+  /** When a chair last ran into this person. */
   private bumpedAt = Number.NEGATIVE_INFINITY;
   private readonly daze: Phaser.GameObjects.Image;
   /** How far to the side the character is drawn while it shakes or staggers. */
@@ -154,7 +154,7 @@ export class Avatar {
     this.draw();
   }
 
-  /** The chair ran into this person. */
+  /** A chair ran into this person. */
   stagger(time: number): void {
     this.bumpedAt = time;
     if (this.lift === 0) {this.raise('crash', this.x, this.y);}

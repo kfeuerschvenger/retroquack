@@ -1,5 +1,5 @@
-import { PLACES, PLAYER_START, type Point } from '@retroquack/shared';
-import { describe, expect, it, vi } from 'vitest';
+import { CHAIRS, isChairId, PLACES, PLAYER_START, type ChairId, type Point } from '@retroquack/shared';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { OfficeBridge } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { es } from '../ui/es.ts';
@@ -25,7 +25,9 @@ interface Wiring {
   keys: Record<string, { isDown: boolean }>;
   throwAim: { takeClick: () => boolean };
   flock: object;
-  chair: object;
+  chairViews: object[];
+  colleagues: Map<string, { avatar: object }>;
+  drawChairs: () => void;
   throws: object;
   game: object;
   time: object;
@@ -42,9 +44,9 @@ interface Wiring {
 }
 
 /** An object as the scene sees it, with the facing of the real one. */
-function furnitureOf(id: 'cabinet' | 'chair') {
+function furnitureOf(id: 'cabinet' | ChairId) {
   const { at, spot } = PLACES[id];
-  return { id, at, spot, hovered: false, wasUsed: false, open: vi.fn(), offer: vi.fn(), update: vi.fn(), facingPoint: Furniture.prototype.facingPoint };
+  return { id, at, spot, kind: isChairId(id) ? 'chair' : undefined, hovered: false, wasUsed: false, open: vi.fn(), offer: vi.fn(), update: vi.fn(), facingPoint: Furniture.prototype.facingPoint };
 }
 
 function office() {
@@ -53,7 +55,7 @@ function office() {
   const bridge = new OfficeBridge();
   const opened = vi.fn();
   bridge.on('open', opened);
-  const state = { chair: { rider: '', ...PLACES.chair.spot }, chaos: { focus: false, event: '', eventEndsAt: 0 } };
+  const state = { chairs: new Map(CHAIRS.map(({ id, home }) => [id, { rider: '', ...home }])), chaos: { focus: false, event: '', eventEndsAt: 0 } };
   const pokeDuck = vi.fn();
   const session = {
     id: 'me',
@@ -76,9 +78,9 @@ function office() {
   const me: Wiring['me'] = { ...PLAYER_START, direction: 'down', cups: 0, riding: false, jolt: vi.fn(), place: ({ x, y }) => Object.assign(me, { x, y }), animate: vi.fn(), float: vi.fn(), stop: vi.fn() };
   const duck: Point = { x: 0, y: 0 };
   scene.me = me;
-  scene.furniture = [furnitureOf('cabinet'), furnitureOf('chair')];
+  scene.furniture = [furnitureOf('cabinet'), ...CHAIRS.map(({ id }) => furnitureOf(id))];
   scene.flock = { update: vi.fn(), pokeableAt: () => duck };
-  scene.chair = { draw: vi.fn() };
+  scene.chairViews = [];
   scene.throws = { showAim: vi.fn(), update: vi.fn() };
   scene.game = { loop: { rawDelta: FRAME_MS } };
   scene.time = { now: 0 };
@@ -147,15 +149,69 @@ describe('the walk to an object in the office', () => {
     expect(bridge.getState().heading).toBeNull();
   });
 
-  it('says why and shows the label of a chair that somebody takes on the way', () => {
+  it.each(CHAIRS)('says why and shows the label of the $id that somebody takes on the way', ({ id }) => {
     const { bridge, state, frames } = office();
-    bridge.emit('use', 'chair');
+    bridge.emit('use', id);
     frames(5);
-    state.chair.rider = 'other';
+    Object.assign(state.chairs.get(id) ?? {}, { rider: 'other' });
     frames(1);
-    expect(bridge.getState().refusal).toEqual({ id: 'chair', reason: es.chair.taken });
+    expect(bridge.getState().refusal).toEqual({ id, reason: es.chair.taken });
     frames(1);
-    expect(bridge.getState().highlight?.id).toBe('chair');
+    expect(bridge.getState().highlight?.id).toBe(id);
+  });
+
+  it('goes on while somebody takes another chair', () => {
+    const { bridge, state, frames } = office();
+    bridge.emit('use', 'redChair');
+    frames(5);
+    Object.assign(state.chairs.get('greenChair') ?? {}, { rider: 'other' });
+    frames(1);
+    expect([bridge.getState().heading, bridge.getState().refusal]).toEqual(['redChair', null]);
+  });
+});
+
+describe('the chairs in the office', () => {
+  /** Draws nothing but the arrows, and says which objects were asked to show one. */
+  const arrows = ({ scene, frames }: Office) => {
+    frames(1);
+    return scene.furniture.filter((item) => (item as { update: Mock }).update.mock.lastCall?.[2]).map((item) => (item as { id: string }).id);
+  };
+
+  it('show one arrow among them, on a free one, and none once any was used', () => {
+    const made = office();
+    expect(arrows(made)).toEqual(['cabinet', 'purpleChair']);
+    Object.assign(made.state.chairs.get('purpleChair') ?? {}, { rider: 'other' });
+    expect(arrows(made)).toEqual(['cabinet', 'redChair']);
+    (made.scene.furniture[3] as { wasUsed: boolean }).wasUsed = true;
+    expect(arrows(made)).toEqual(['cabinet']);
+  });
+
+  it('leave their own to the rider who passes a free one', () => {
+    const made = office();
+    const near = PLACES.redChair.spot;
+    made.scene.me.place({ x: near.x, y: near.y });
+    made.scene.me.riding = true;
+    Object.assign(made.state.chairs.get('purpleChair') ?? {}, { rider: 'me' });
+    Object.assign(made.scene.furniture[1] as object, { spot: { x: near.x + 1, y: near.y } });
+    made.frames(1);
+    expect(made.bridge.getState().highlight?.id).toBe('redChair');
+    Object.assign(made.scene.furniture[1] as object, { spot: { x: near.x, y: near.y } });
+    made.frames(1);
+    expect(made.bridge.getState().highlight?.id).toBe('purpleChair');
+  });
+});
+
+describe('the drawing of the chairs', () => {
+  it('gives each chair its own rider, and leaves a free one where it stands', () => {
+    const { scene, state } = office();
+    const views = CHAIRS.map(({ id }) => ({ id, view: { draw: vi.fn() } }));
+    const other = { x: 300, y: 300, direction: 'left' };
+    scene.chairViews = views;
+    scene.colleagues = new Map([['other', { avatar: other }]]);
+    Object.assign(state.chairs.get('purpleChair') ?? {}, { rider: 'me' });
+    Object.assign(state.chairs.get('greenChair') ?? {}, { rider: 'other' });
+    scene.drawChairs();
+    expect(views.map(({ view }) => view.draw.mock.lastCall)).toEqual([[scene.me, scene.me.direction, 0], [state.chairs.get('redChair'), null, 0], [other, 'left', 0]]);
   });
 });
 

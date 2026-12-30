@@ -10,7 +10,7 @@ const spot = { x: 3, y: 4 };
 
 function use(id: ObjectId, rider = '') {
   const ride = vi.fn();
-  const session = { id: 'me', facilitator: '', ride, serverNow: () => 0, rideWait: { get: () => 0 }, state: { chaos: { focus: false }, chair: { rider } } } as unknown as OfficeSession;
+  const session = { id: 'me', facilitator: '', ride, serverNow: () => 0, rideWait: { get: () => 0 }, state: { chaos: { focus: false }, chairs: new Map([['redChair', { rider }]]) } } as unknown as OfficeSession;
   const bridge = new OfficeBridge();
   const opened = vi.fn();
   bridge.on('open', opened);
@@ -33,7 +33,7 @@ describe('an object as a thing to walk to', () => {
   });
 
   it('needs contact when it is got on, even from within reach', () => {
-    const { target } = use('chair');
+    const { target } = use('redChair');
     expect([target.reach, target.near, target.stop]).toEqual([REACH, CONTACT_DISTANCE, CONTACT_DISTANCE]);
   });
 
@@ -46,22 +46,31 @@ describe('an object as a thing to walk to', () => {
   });
 
   it('counts it as used and runs its action, without a turn to what the person gets on', () => {
-    const { target, face, item, ride } = use('chair');
+    const { target, face, item, ride } = use('redChair');
     target.use();
     expect(face).not.toHaveBeenCalled();
     expect(item.open).toHaveBeenCalledOnce();
-    expect(ride).toHaveBeenCalledExactlyOnceWith(true);
+    expect(ride).toHaveBeenCalledExactlyOnceWith(true, 'redChair');
   });
 
-  it('is no longer there once somebody else takes the chair, and the rider still has theirs', () => {
-    const taken = use('chair', 'other');
+  it('is no longer there once somebody else takes that chair, and the rider still has theirs', () => {
+    const taken = use('redChair', 'other');
     expect(taken.target.spot()).toBeNull();
     expect(taken.target.ready()).toBe(false);
     expect(taken.target.why?.()).toBe(es.chair.taken);
-    expect(use('chair').target.why?.()).toBeNull();
+    expect(use('redChair').target.why?.()).toBeNull();
     taken.target.use();
     expect([taken.face.mock.calls.length, taken.item.open.mock.calls.length, taken.ride.mock.calls.length]).toEqual([0, 0, 0]);
-    expect(use('chair', 'me').target.spot()).toBe(spot);
+    expect(use('redChair', 'me').target.spot()).toBe(spot);
+  });
+
+  it('follows only the rider of its own chair', () => {
+    const green = use('greenChair', 'other');
+    expect(green.target.spot()).toBe(spot);
+    expect(green.target.why?.()).toBeNull();
+    // A server that says nothing of that chair gets no message that names it.
+    green.target.use();
+    expect(green.ride).not.toHaveBeenCalled();
   });
 });
 
