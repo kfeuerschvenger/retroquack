@@ -3,7 +3,7 @@ import type { OfficeBridge } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { readFocus } from '../net/useFocus.ts';
 import { es } from '../ui/es.ts';
-import { chairRefusal, chairTaken, chairUse } from './chair.ts';
+import { CHAIR_OBJECTS } from './chair.ts';
 import { coffeeRefusal, coffeeState } from './coffee.ts';
 import { crateState, releaseRefusal } from './duckCrate.ts';
 import { buttonState, redButtonRefusal } from './redButton.ts';
@@ -22,10 +22,12 @@ export type Attention = 'untilUsed' | 'newsUnseen' | 'never';
 
 /** Everything the office knows about an object that people use, apart from where it stands, which `PLACES` of the shared layout says because the server needs it too. */
 export interface ObjectDeclaration {
-  /** The names of its pictures. An object that opens a window shows `open` while the window is out. */
-  sprites: { closed: string; open?: string; strike?: readonly string[] };
-  /** What the label over it says. The words are in `es.objects`. `restricted` is what it says to a person who may not use it. */
-  label: { name: string; action: string; restricted?: string };
+  /** The names of its pictures. An object that opens a window shows `open` while the window is out. With a `frame`, `closed` is a sheet that the office loads, and the object is one frame of it. */
+  sprites: { closed: string; open?: string; strike?: readonly string[]; frame?: number };
+  /** What the label over it says. The words are in `es.objects`. `restricted` is what it says to a person who may not use it. `detail` tells objects of one name apart, and is only said aloud. */
+  label: { name: string; action: string; restricted?: string; detail?: string };
+  /** Objects of one kind ask for attention as one: using any of them is enough, and one of them shows it. */
+  kind?: 'chair';
   /** Only the facilitator may use it. For everybody else it neither glows nor asks for attention. */
   facilitatorOnly?: boolean;
   use: ObjectUse;
@@ -68,15 +70,8 @@ function drinkCoffee({ session }: ObjectContext): void {
   if (!coffeeRefused(session)) {session.drinkCoffee();}
 }
 
-const chairRefused = (session: OfficeSession): boolean => chairRefusal(chairUse(session), session.serverNow()) !== null;
-
-/** The rider gets off, and somebody else gets on when the label says that they can. */
-function rideChair({ session }: ObjectContext): void {
-  if (!chairRefused(session)) {session.ride(chairUse(session).rider !== session.id);}
-}
-
 /**
- * The objects of the office, one declaration each, in the order in which they are offered to somebody who stands between two. A place of the shared layout without a declaration here, or the other way around, does not compile. An object needs its place in `shared/src/layout.ts`, its words in `es.objects`, its declaration here, and, if it opens a window, a line in `ui/windows.ts` and the module of the window.
+ * The objects of the office, one declaration each, in the order in which they are offered to somebody who stands between two. A place of the shared layout without a declaration here, or the other way around, does not compile. The chairs come from `chair.ts`, one for each chair of the layout. An object needs its place in `shared/src/layout.ts`, its words in `es.objects`, its declaration here, and, if it opens a window, a line in `ui/windows.ts` and the module of the window.
  */
 export const OFFICE_OBJECTS = {
   board: { sprites: { closed: 'board-closed', open: 'board-open' }, label: es.objects.board, use: { kind: 'window' }, attention: 'untilUsed', lift: 0, arrow: 'below' },
@@ -113,16 +108,7 @@ export const OFFICE_OBJECTS = {
     attention: 'untilUsed',
     shadow: 98,
   },
-  chair: {
-    sprites: { closed: 'chair-down' },
-    label: es.objects.chair,
-    use: { kind: 'action', run: rideChair },
-    ready: (session: OfficeSession) => !chairRefused(session),
-    attention: 'untilUsed',
-    contact: true,
-    taken: (session: OfficeSession) => (chairTaken(chairUse(session)) ? chairRefusal(chairUse(session), session.serverNow()) : null),
-    shadow: 30,
-  },
+  ...CHAIR_OBJECTS,
 } as const satisfies Record<PlaceId, ObjectDeclaration>;
 
 export type ObjectId = PlaceId;
@@ -141,11 +127,17 @@ export function isWindowObject(id: ObjectId): id is WindowId {
 /** The declaration of an object, with the optional parts that some declarations leave out. */
 export const declarationOf = (id: ObjectId): ObjectDeclaration => OFFICE_OBJECTS[id];
 
-/** Every picture that the objects need, so that the scene loads what the declarations name and nothing is listed twice. */
+/** Every single picture that the objects need, so that the scene loads what the declarations name and nothing is listed twice. The sheets are loaded as sheets. */
 export const OBJECT_SPRITES: readonly string[] = OBJECT_IDS.flatMap((id) => {
-  const { closed, open, strike = [] } = declarationOf(id).sprites;
-  return [closed, ...(open ? [open] : []), ...strike];
+  const { closed, open, strike = [], frame } = declarationOf(id).sprites;
+  return frame === undefined ? [closed, ...(open ? [open] : []), ...strike] : [];
 });
+
+/** What a screen reader calls an object, which tells apart those that share a name. */
+export function spokenName(id: ObjectId): string {
+  const { name, detail } = declarationOf(id).label;
+  return detail ? `${name} ${detail}` : name;
+}
 
 /** Whether a person may use an object, which depends on whether they facilitate. */
 export const usableBy = (id: ObjectId, facilitating: boolean): boolean => facilitating || !declarationOf(id).facilitatorOnly;

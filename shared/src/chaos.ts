@@ -38,15 +38,15 @@ export const coffeeSpeed = (cups: number): number => COFFEE_SPEEDS[Math.min(cups
 
 export const coffeeShakes = (cups: number): boolean => cups >= COFFEE_MAX_CUPS;
 
-/** How much faster than usual the rider of the chair moves. */
+/** How much faster than usual the rider of a chair moves. */
 export const CHAIR_SPEED = 1.4;
 /** The longest one ride lasts. */
 export const CHAIR_RIDE_MS = 60_000;
-/** How often one connection may get on the chair, which gives the others a turn after a ride ends. */
+/** How often one connection may get on a chair, which gives the others a turn after a ride ends. */
 export const CHAIR_RIDE_INTERVAL_MS = 5000;
 /** How often one connection may ask to get off. */
 export const CHAIR_LEAVE_INTERVAL_MS = 500;
-/** How far from the chair, as the server sees it, a person may be to get on. It is more than the reach of the browser, which runs a little ahead. */
+/** How far from a chair, as the server sees it, a person may be to get on. It is more than the reach of the browser, which runs a little ahead. */
 export const CHAIR_REACH = 80;
 /** How long a chair that was left in a bad place stays there before it goes home. */
 export const CHAIR_IDLE_HOME_MS = 60_000;

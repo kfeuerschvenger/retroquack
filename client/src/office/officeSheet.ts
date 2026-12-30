@@ -31,7 +31,7 @@ const FLIGHT_FRAME_RATE = 14;
 export const FLIGHT_PACE = FLIGHT_FRAME_RATE / HOVER_FRAME_RATE;
 
 /**
- * How the office plays each animation that it shows. The sheet of a person holds the frames named here and no others, so an animation or a frame that is added here is painted as well. Sitting is for the rider of the chair, and the flap for whoever has wings, so it is the last one and only their sheets hold it.
+ * How the office plays each animation that it shows. The sheet of a person holds the frames named here and no others, so an animation or a frame that is added here is painted as well. Sitting is for the rider of a chair, and the flap for whoever has wings, so it is the last one and only their sheets hold it.
  */
 export const OFFICE_PLAYBACK = {
   idle: { steps: [0, 0, 0, 1], frameRate: 3, repeat: -1 },

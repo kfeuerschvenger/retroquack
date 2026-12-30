@@ -14,7 +14,7 @@ from canvas import PALETTE, Canvas  # noqa: E402
 from desk_things import COMPUTERS, MUGS, PAPERS  # noqa: E402
 from effects import feather, puff  # noqa: E402
 from furniture import DESKS  # noqa: E402
-from office import word  # noqa: E402
+from office import UPHOLSTERY, chair, word  # noqa: E402
 from plants import PLANTS  # noqa: E402
 from room import crack, dark_board, knot, nailed_plank, picture_trace, scratch, socket  # noqa: E402
 
@@ -86,10 +86,32 @@ def test_the_charge_of_the_goose_differs_from_its_honk():
     assert charge.tobytes() != honk.tobytes()
 
 
-def test_the_chair_has_a_picture_for_each_way_that_its_rider_faces():
-    pictures = [SPRITES[f"chair-{facing}"] for facing in ("down", "up", "left", "right")]
-    assert {picture.size for picture in pictures} == {SPRITES["chair-back"].size}
-    assert len({picture.tobytes() for picture in pictures}) == 4
+def chair_rows():
+    sheet = SPRITES["chairs"]
+    return [
+        [sheet.crop((x, y, x + 32, y + 32)) for x in range(0, sheet.width, 32)] for y in range(0, sheet.height, 32)
+    ]
+
+
+def test_each_chair_has_its_own_picture_for_each_way_that_its_rider_faces_and_its_backrest():
+    rows = chair_rows()
+    assert SPRITES["chairs"].size == (5 * 32, len(UPHOLSTERY) * 32)
+    assert len({picture.tobytes() for row in rows for picture in row}) == 5 * len(UPHOLSTERY)
+
+
+def test_the_chairs_differ_in_their_upholstery_alone_and_also_in_greyscale():
+    rows = chair_rows()
+    shapes = [[picture.getchannel("A").tobytes() for picture in row] for row in rows]
+    assert shapes.count(shapes[0]) == len(rows)
+    assert len({row[0].convert("L").tobytes() for row in rows}) == len(rows)
+
+
+def test_the_rows_of_the_chair_sheet_are_in_the_order_in_which_the_layout_names_the_chairs():
+    layout = (Path(__file__).resolve().parents[3] / "shared" / "src" / "layout.ts").read_text(encoding="utf-8")
+    named = re.findall(r"id: '(\w+)Chair', row: (\d+)", layout)
+    assert named == [(colour, str(row)) for row, colour in enumerate(UPHOLSTERY)]
+    for colour, row in zip(UPHOLSTERY, chair_rows()):
+        assert row[0].tobytes() == chair(colour, "down").tobytes()
 
 
 def test_each_throwable_and_its_splat_are_their_own_picture():
@@ -254,3 +276,9 @@ def test_a_puff_stands_on_one_row_as_it_ages_and_thins_out():
         assert {image.getbbox()[3] for image in cells[:3]} == {13}
         solid = [image.width * image.height - image.getchannel("A").histogram()[0] for image in cells]
         assert solid[0] > solid[3]
+
+
+def test_the_single_pictures_of_a_chair_are_the_purple_row_of_the_sheet():
+    # A page of 0.17.0 loads them.
+    names = [*(f"chair-{facing}" for facing in ("down", "up", "left", "right")), "chair-back"]
+    assert [SPRITES[name].tobytes() for name in names] == [picture.tobytes() for picture in chair_rows()[0]]

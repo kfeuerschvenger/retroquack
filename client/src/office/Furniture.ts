@@ -22,12 +22,14 @@ interface Options {
   /** Where a character stands to use it. */
   spot: Point;
   /** The names of its pictures. Without an open one, using it does not change how it looks. */
-  sprites: { closed: string; open?: string; strike?: readonly string[] };
+  sprites: { closed: string; open?: string; strike?: readonly string[]; frame?: number };
   onUse: () => void;
   /** How far in front of the things at its height it is drawn, for an object that lies on a piece of furniture. Those have no shadow of their own. */
   lift?: number;
   /** The width of its shadow, when it is not the usual one. */
   shadow?: number;
+  /** Which objects it asks for attention with, when not by itself. */
+  kind?: string;
   /** Which side of the object the arrow of a pending object sits on. An object at the top of the wall has no room above it. */
   arrow?: 'above' | 'below';
 }
@@ -43,6 +45,7 @@ function glowTarget(highlighted: boolean, wave: number, pending: boolean): numbe
 /** An object that people use, with a window or without. It glows when it can be used, and pulses under an arrow until its first use, so that nobody has to guess. */
 export class Furniture {
   readonly id: ObjectId;
+  readonly kind: string | undefined;
   spot: Point;
   hovered = false;
   private used = false;
@@ -51,6 +54,8 @@ export class Furniture {
   private height = 0;
   /** Room over it that its label and arrow leave free, for who sits on it. */
   private headroom = 0;
+  /** The frame on show, for an object that is drawn from a sheet. */
+  private frame: number | undefined;
   private readonly shadow?: Phaser.GameObjects.Image;
   private readonly sprites: Options['sprites'];
   private readonly below: boolean;
@@ -59,17 +64,19 @@ export class Furniture {
   private readonly arrow: Phaser.GameObjects.Image;
   private readonly scene: Phaser.Scene;
 
-  constructor(scene: Phaser.Scene, { id, at, spot, sprites, onUse, lift, arrow, shadow = SHADOW_WIDTH }: Options) {
+  constructor(scene: Phaser.Scene, { id, at, spot, sprites, onUse, lift, arrow, kind, shadow = SHADOW_WIDTH }: Options) {
     this.scene = scene;
     this.id = id;
+    this.kind = kind;
     this.at = at;
     this.sprites = sprites;
     this.below = arrow === 'below';
     this.spot = spot;
+    this.frame = sprites.frame;
     if (lift === undefined) {this.shadow = scene.add.image(at.x, at.y - 1, shadowTexture(scene, shadow)).setDepth(1);}
     const depth = at.y + (lift ?? 0);
-    this.image = scene.add.image(at.x, at.y, sprites.closed).setOrigin(0.5, 1).setDepth(depth).setInteractive({ useHandCursor: true });
-    this.glow = scene.add.image(at.x, at.y - this.image.height / 2, this.glowOf(sprites.closed), 0).setDepth(depth - 0.5).setAlpha(0);
+    this.image = scene.add.image(at.x, at.y, sprites.closed, sprites.frame).setOrigin(0.5, 1).setDepth(depth).setInteractive({ useHandCursor: true });
+    this.glow = scene.add.image(at.x, at.y - this.image.height / 2, this.glowOf(sprites.closed), sprites.frame ?? 0).setDepth(depth - 0.5).setAlpha(0);
     this.arrow = scene.add.image(at.x, 0, 'arrow').setOrigin(0.5, this.below ? 0 : 1).setFlipY(this.below).setDepth(ARROW_DEPTH);
     this.image.on('pointerover', () => (this.hovered = true));
     this.image.on('pointerout', () => (this.hovered = false));
@@ -79,26 +86,27 @@ export class Furniture {
     });
   }
 
-  /** The texture of the glow around one of its pictures, which is built the first time it is asked for. */
+  /** The texture of the glow around one of its pictures, which is built the first time it is asked for. Objects that share a picture share its glow, and the glow of a sheet has its frames. */
   private glowOf(picture: string): string {
-    const key = `${this.id}-glow-${picture}`;
+    const key = `glow-${picture}`;
     if (!this.scene.textures.exists(key)) {createGlow(this.scene, key, picture, this.image.width, this.image.height);}
     return key;
   }
 
-  /** Puts an object that moves at a place, showing a picture. Where to stand to use it goes along. It does nothing when nothing changed, so it can run on every frame. */
-  moveTo({ x, y }: Point, picture: string, height: number, headroom: number): void {
+  /** Puts an object that moves at a place, showing a frame of its sheet. Where to stand to use it goes along. It does nothing when nothing changed, so it can run on every frame. */
+  moveTo({ x, y }: Point, frame: number, height: number, headroom: number): void {
     this.headroom = headroom;
-    if (x === this.at.x && y === this.at.y && height === this.height && picture === this.image.texture.key) {return;}
+    if (x === this.at.x && y === this.at.y && height === this.height && frame === this.frame) {return;}
     this.spot = { x: x + this.spot.x - this.at.x, y: y + this.spot.y - this.at.y };
     this.at = { x, y };
     this.height = height;
+    this.frame = frame;
     // Half a pixel behind, so that who sits on it is drawn over it.
     const depth = y - 0.5;
     this.shadow?.setPosition(x, y - 1);
-    this.image.setTexture(picture).setPosition(x, y - height);
+    this.image.setFrame(frame).setPosition(x, y - height);
     setDepthIfChanged(this.image, depth);
-    this.glow.setTexture(this.glowOf(picture), 0).setPosition(x, y - height - this.image.height / 2);
+    this.glow.setFrame(frame).setPosition(x, y - height - this.image.height / 2);
     setDepthIfChanged(this.glow, depth - 0.5);
     this.arrow.setX(x);
   }

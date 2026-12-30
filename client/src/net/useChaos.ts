@@ -1,4 +1,4 @@
-import type { OfficeRoomState } from '@retroquack/shared';
+import { chairRiddenBy, type ChairId, type OfficeRoomState } from '@retroquack/shared';
 import { useCallback, useSyncExternalStore } from 'react';
 import type { OfficeSession } from './session.ts';
 
@@ -18,10 +18,17 @@ export function useCups(session: OfficeSession): number {
   return useShared(session, read);
 }
 
-const readRider = (state: OfficeRoomState): string => state.chair?.rider ?? '';
+/** The session id of who rides a chair, or an empty text while it is free. */
+export function useRider(session: OfficeSession, chair: ChairId): string {
+  const read = useCallback((state: OfficeRoomState): string => state.chairs?.get(chair)?.rider ?? '', [chair]);
+  return useShared(session, read);
+}
 
-/** The session id of who rides the chair, or an empty text while it is free. */
-export const useRider = (session: OfficeSession): string => useShared(session, readRider);
+/** The chair that this person rides, or an empty text while they walk. */
+export function useRiddenChair(session: OfficeSession): string {
+  const read = useCallback((state: OfficeRoomState): string => chairRiddenBy(state.chairs, session.id) ?? '', [session]);
+  return useShared(session, read);
+}
 
 /** The name of the running event, or an empty text without one. */
 export const useChaosEvent = (session: OfficeSession): string => useShared(session, readEvent);

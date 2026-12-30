@@ -1,4 +1,4 @@
-import { Floor, FLOOR_BOUNDS, OBSTACLES, PLACES, PLAYER_START, walkPath, WALK_SPEED, type Point } from '@retroquack/shared';
+import { Floor, FLOOR_BOUNDS, isChairId, OBSTACLES, PLACES, PLAYER_START, walkPath, WALK_SPEED, type Point } from '@retroquack/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { OBJECT_IDS } from '../objects/registry.ts';
 import { Errand, REPLAN_MS, REPLAN_SHIFT, TOLD_MS, type Target, type Walker } from './errand.ts';
@@ -297,7 +297,7 @@ describe('a thing that is taken on the way', () => {
 
   function taken() {
     const walking = person();
-    const chair = thing(FAR, { key: 'chair', object: 'chair', why: () => reason });
+    const chair = thing(FAR, { key: 'redChair', object: 'redChair', why: () => reason });
     walking.seek(chair.target);
     walking.frames(5);
     chair.at.spot = null;
@@ -307,7 +307,7 @@ describe('a thing that is taken on the way', () => {
 
   it('says why once, and stops saying it after a moment', () => {
     const { walker, frames } = taken();
-    expect(walker.tell.mock.calls).toEqual([[{ id: 'chair', reason }]]);
+    expect(walker.tell.mock.calls).toEqual([[{ id: 'redChair', reason }]]);
     frames(TOLD_MS / FRAME_MS - 1);
     expect(walker.tell).toHaveBeenCalledOnce();
     frames(2);
@@ -349,8 +349,8 @@ describe('letting a walk go', () => {
 });
 
 describe('a thing that is got on', () => {
-  const home = PLACES.chair.spot;
-  const contact = { key: 'chair', near: CONTACT_DISTANCE, stop: CONTACT_DISTANCE };
+  const home = PLACES.purpleChair.spot;
+  const contact = { key: 'redChair', near: CONTACT_DISTANCE, stop: CONTACT_DISTANCE };
   const beside = { x: home.x + REACH - 8, y: home.y };
 
   it('takes the last steps from within reach, up to contact', () => {
@@ -402,7 +402,7 @@ describe('every object of the office', () => {
 
   it.each(OBJECT_IDS)('can be walked right up to from the entrance and from the corners: %s', (id) => {
     const { spot } = PLACES[id];
-    const stop = id === 'chair' ? CONTACT_DISTANCE : STAND_DISTANCE;
+    const stop = isChairId(id) ? CONTACT_DISTANCE : STAND_DISTANCE;
     for (const from of starts) {
       const path = stopWithin(from, floor.findPath(from, spot), spot, stop - 1);
       expect(path, `from ${from.x},${from.y}`).not.toBeNull();

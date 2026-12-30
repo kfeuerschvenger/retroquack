@@ -1,4 +1,4 @@
-import { isPrivateWriting, type Character, type Emote, type VoteView } from '@retroquack/shared';
+import { isChairId, isPrivateWriting, type Character, type Emote, type VoteView } from '@retroquack/shared';
 import { AnimatePresence } from 'motion/react';
 import { lazy, Suspense, type ComponentProps, type MouseEvent, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { OfficeBridge } from './bridge/officeBridge.ts';
@@ -72,7 +72,7 @@ function labelOf(id: ObjectId, bridge: OfficeBridge, facilitating: boolean) {
   if (id === 'redButton') {return <RedButtonLabel key={id} bridge={bridge} />;}
   if (id === 'duckCrate') {return <DuckCrateLabel key={id} bridge={bridge} />;}
   if (id === 'coffee') {return <CoffeeLabel key={id} bridge={bridge} />;}
-  if (id === 'chair') {return <ChairLabel key={id} bridge={bridge} />;}
+  if (isChairId(id)) {return <ChairLabel key={id} bridge={bridge} chair={id} />;}
   return <ObjectLabel key={id} bridge={bridge} id={id} locked={!usableBy(id, facilitating)} />;
 }
 

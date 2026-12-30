@@ -1,3 +1,5 @@
+import type { ChairId } from '@retroquack/shared';
+
 const OFFICE_UNREACHABLE = 'No se pudo hablar con la oficina. Prueba otra vez.';
 const NOT_FACILITATOR = 'Ya no tienes el rol de facilitación.';
 const NO_RETRO_OPEN = 'No hay una retro abierta.';
@@ -43,7 +45,7 @@ export const es = {
   walkingTo: (name: string) => `Caminando hacia: ${name}`,
   refusedOnTheWay: (name: string, reason: string) => `${name}: ${reason}`,
   coffee: { cups: (count: number) => `${count} de 3 tazas`, waiting: (clock: string) => `Espera ${clock} para otra taza` },
-  chair: { mine: 'Vas tú: pulsa para bajarte', taken: 'Alguien va en la silla', waiting: (clock: string) => `Espera ${clock} para volver a subirte` },
+  chair: { mine: 'Vas tú: pulsa para bajarte', taken: 'Alguien va en la silla', another: 'Ya vas en otra silla', waiting: (clock: string) => `Espera ${clock} para volver a subirte`, colours: { purpleChair: 'morada', redChair: 'roja', greenChair: 'verde' } satisfies Record<ChairId, string> },
   sound: { mute: 'Silenciar' },
   motion: { current: (option: string) => `Animaciones: ${option}`, options: { system: 'Sistema', full: 'Siempre', reduced: 'Reducidas' } },
   emotes: {

@@ -1,5 +1,5 @@
 import type { Client } from '@colyseus/core';
-import { travelSpeed, type Character, type Person, type Point, type ServerMessages } from '@retroquack/shared';
+import { chairRiddenBy, travelSpeed, type Character, type Person, type Point, type ServerMessages } from '@retroquack/shared';
 import type { HandlersFor } from '../messageHandlers.ts';
 import type { Guest, RoomContext } from './context.ts';
 
@@ -35,7 +35,7 @@ export function presenceHandlers(ctx: RoomContext): HandlersFor<PresenceMessages
     const person = ctx.state.people.get(client.sessionId);
     const guest = ctx.guests.get(client.sessionId);
     if (!person || !guest) {return;}
-    if (guest.guard.accept(target, ctx.deps.now(), travelSpeed(person.coffee, ctx.state.chair?.rider === client.sessionId))) {
+    if (guest.guard.accept(target, ctx.deps.now(), travelSpeed(person.coffee, chairRiddenBy(ctx.state.chairs, client.sessionId) !== undefined))) {
       person.x = target.x;
       person.y = target.y;
     } else {

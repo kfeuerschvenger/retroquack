@@ -17,7 +17,7 @@ const BEHIND = { x: 9, y: 5 };
 /** A duck is half as long as a person, so what it raises is born closer to its feet. */
 const DUCK_BEHIND = 7;
 const FOOT_APART = 9;
-/** The distance between two puffs of the wheels of the chair, of a dashing duck and of the goose, and between two feathers of the goose. */
+/** The distance between two puffs of the wheels of a chair, of a dashing duck and of the goose, and between two feathers of the goose. */
 const WHEEL_SPACING = 10;
 const DUCK_SPACING = 9;
 const GOOSE_SPACING = 24;
@@ -110,7 +110,7 @@ function footOf({ animation, direction, step }: OfficeFrame): number {
   return step === other ? -1 : 0;
 }
 
-/** Walkers raise nothing, one coffee a puff every two steps, more a puff on each step, and the chair a trail from its wheels. */
+/** Walkers raise nothing, one coffee a puff every two steps, more a puff on each step, and a chair a trail from its wheels. */
 export class PersonTrail {
   private readonly odometer = new Odometer();
   private readonly wheels = new Spacing(WHEEL_SPACING);

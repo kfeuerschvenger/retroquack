@@ -25,8 +25,23 @@ export interface Place {
   obstacle?: Obstacle;
 }
 
-/** Where the rolling chair starts, and where it goes back to when it was left in a bad place. */
-export const CHAIR_HOME: Point = { x: 130, y: 190 };
+/**
+ * The rolling chairs, by the upper, the middle and the lower desk. The server, the protocol, the registry of objects and the scene all build theirs from this list, so another chair is one line here, one ramp in `UPHOLSTERY` of `tools/pixelart/office.py` and its colour in `es.chair.colours` of the client. `row` is its row in the chair sheet, and `home` is where it starts and where it goes back to when it was left in the way.
+ */
+export const CHAIRS = [
+  { id: 'purpleChair', row: 0, home: { x: 130, y: 190 } },
+  { id: 'redChair', row: 1, home: { x: 146, y: 386 } },
+  { id: 'greenChair', row: 2, home: { x: 150, y: 556 } },
+] as const;
+
+export type Chair = (typeof CHAIRS)[number];
+export type ChairId = Chair['id'];
+export const CHAIR_IDS: readonly ChairId[] = CHAIRS.map(({ id }) => id);
+
+export const isChairId = (value: string): value is ChairId => (CHAIR_IDS as readonly string[]).includes(value);
+
+/** A chair moves, so it takes no floor and its place is only where it starts. */
+const CHAIR_PLACES = Object.fromEntries(CHAIRS.map(({ id, home }) => [id, { at: home, spot: home }])) as Record<ChairId, Place>;
 
 /**
  * Every object that people use: where it is, where to stand to use it, and what it takes of the floor. It is the one place that the layout, the path finding and the interface read, so an object that is added here is on the floor, walkable around and reachable.
@@ -48,8 +63,7 @@ export const PLACES = {
   duckCrate: { at: { x: 860, y: 500 }, spot: { x: 860, y: 518 }, obstacle: { x: 842, y: 484, width: 36, height: 16 } },
   /** The coffee machine is the counter against the wall, at the right of the water cooler. The counter is furniture with its own obstacle. A character stands in front of the machine, which is on the left of the counter. */
   coffee: { at: { x: 800, y: 138 }, spot: { x: 782, y: 156 } },
-  /** The rolling chair by the upper left desk. It moves, so it takes no floor and these are only where it starts. */
-  chair: { at: CHAIR_HOME, spot: CHAIR_HOME },
+  ...CHAIR_PLACES,
 } as const satisfies Record<string, Place>;
 
 export type PlaceId = keyof typeof PLACES;
