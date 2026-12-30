@@ -1,22 +1,11 @@
 import { CATALOGUE, DIRECTIONS, paintedLayers, type Animation, type Direction, type Look, type Ramp } from '@retroquack/shared';
 import { assetUrl } from '../assetUrl.ts';
-
-export interface Area {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+import type { Area } from './area.ts';
+import { OFFICE_FRAMES, OFFICE_SHEET, officeFrameArea } from './officeSheet.ts';
 
 const { frame: FRAME, columns: COLUMNS, animations: ANIMATIONS } = CATALOGUE;
 const ROWS = Object.keys(ANIMATIONS).length * DIRECTIONS.length;
 export const SHEET: Area = { x: 0, y: 0, width: COLUMNS * FRAME, height: ROWS * FRAME };
-
-/** The animations that the office plays, in the order of the rows of its sheets. Sitting is for the rider of the chair. Running is never drawn there, so its rows are left out. */
-export const OFFICE_ANIMATIONS = ['idle', 'walk', 'emote', 'sit'] as const satisfies readonly Animation[];
-const OFFICE_ROWS = OFFICE_ANIMATIONS.length * DIRECTIONS.length;
-/** The size of the sheet of a person in the office. */
-export const OFFICE_SHEET: Area = { x: 0, y: 0, width: COLUMNS * FRAME, height: OFFICE_ROWS * FRAME };
 
 /**
  * The files of the layers, as they were downloaded. A decoded sheet takes 2.9 MB, and a PNG of one takes about 17 KB, so the files are what stays: the whole catalogue is about 4 MB, which bounds the map, and each sheet is decoded when a layer needs it and released at once.
@@ -119,12 +108,6 @@ export function inTurn<T>(job: () => T | Promise<T>): Promise<T> {
   return done;
 }
 
-/** The position of a frame in the sheet of the office, which holds only the animations of `OFFICE_ANIMATIONS`. */
-export function officeFrameIndex(animation: (typeof OFFICE_ANIMATIONS)[number], direction: Direction, step: number): number {
-  if (step >= ANIMATIONS[animation]) {throw new Error(`Unknown frame: ${animation} ${step}`);}
-  return (OFFICE_ANIMATIONS.indexOf(animation) * DIRECTIONS.length + DIRECTIONS.indexOf(direction)) * COLUMNS + step;
-}
-
 /** The position of an animation frame in a sheet, counted from left to right and top to bottom. */
 export function frameIndex(animation: Animation, direction: Direction, step: number): number {
   const block = Object.keys(ANIMATIONS).indexOf(animation);
@@ -152,12 +135,13 @@ export function paintCharacter(look: Look, area: Area = SHEET): Promise<HTMLCanv
 
 type Place = (pen: CanvasRenderingContext2D, image: CanvasImageSource) => void;
 
-/** Draws a character for the office: only the rows of `OFFICE_ANIMATIONS`, one after the other, which is 16 of the 20 rows of a whole sheet. Frames are found with `officeFrameIndex`. */
+/** Draws a character for the office: only the frames of `OFFICE_FRAMES`, each one moved from its place in a whole sheet to the place of its number. */
 export function paintOfficeCharacter(look: Look): Promise<HTMLCanvasElement> {
   const place: Place = (pen, image) => {
-    for (const [block, animation] of OFFICE_ANIMATIONS.entries()) {
-      const source = animationArea(animation);
-      pen.drawImage(image, source.x, source.y, source.width, source.height, 0, block * source.height, source.width, source.height);
+    for (const [index, { animation, direction, step }] of OFFICE_FRAMES.entries()) {
+      const from = frameArea(animation, direction, step);
+      const to = officeFrameArea(index);
+      pen.drawImage(image, from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height);
     }
   };
   return compose(look, OFFICE_SHEET, place, true);

@@ -2,7 +2,8 @@ import { DEFAULT_LOOK, DIRECTIONS } from '@retroquack/shared';
 import type Phaser from 'phaser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LookTextures } from './looks.ts';
-import { frameArea, frameIndex, inTurn, OFFICE_ANIMATIONS, OFFICE_SHEET, officeFrameIndex, SHEET } from './paint.ts';
+import { OFFICE_ANIMATIONS, poseOf } from './officeSheet.ts';
+import { inTurn } from './paint.ts';
 
 const painted = vi.hoisted(() => ({ calls: 0, fail: false }));
 vi.mock('./paint.ts', async (original) => ({
@@ -19,10 +20,17 @@ vi.mock('./textures.ts', () => ({
   shadowTexture: () => 'shadow',
 }));
 
+interface Created {
+  key: string;
+  frames: { frame: number }[];
+  frameRate: number;
+  repeat: number;
+}
+
 function scene() {
-  const animations = new Set<string>();
+  const animations = new Map<string, Created>();
   const fake = {
-    anims: { create: ({ key }: { key: string }) => animations.add(key), remove: (key: string) => animations.delete(key) },
+    anims: { create: (animation: Created) => animations.set(animation.key, animation), remove: (key: string) => animations.delete(key) },
     textures: { exists: (key: string) => added.keys.has(key), remove: (key: string) => added.keys.delete(key) },
   };
   return { fake: fake as unknown as Phaser.Scene, animations };
@@ -34,25 +42,6 @@ beforeEach(() => {
   painted.calls = 0;
   painted.fail = false;
   added.keys.clear();
-});
-
-describe('the sheet of the office', () => {
-  it('holds 16 of the 20 rows, and each frame is the one that the whole sheet has for it', () => {
-    expect(OFFICE_SHEET.height / 64).toBe(16);
-    expect(SHEET.height / 64).toBe(20);
-    expect(OFFICE_SHEET.width).toBe(SHEET.width);
-    for (const animation of OFFICE_ANIMATIONS) {
-      const block = OFFICE_ANIMATIONS.indexOf(animation);
-      for (const direction of DIRECTIONS) {
-        const inOffice = officeFrameIndex(animation, direction, 1);
-        // The same column, and a row inside the sheet of the office that comes from the row of the whole sheet through the block it was copied to.
-        expect(inOffice % 9).toBe(frameIndex(animation, direction, 1) % 9);
-        expect(Math.floor(inOffice / 9)).toBe(block * 4 + DIRECTIONS.indexOf(direction));
-        expect(frameArea(animation, direction, 1).x).toBe((inOffice % 9) * 64);
-      }
-    }
-    expect(() => officeFrameIndex('idle', 'down', 2)).toThrow();
-  });
 });
 
 describe('inTurn', () => {
@@ -110,6 +99,21 @@ describe('the textures of the looks', () => {
     looks.release(look('a'));
     expect(added.keys.size).toBe(0);
     expect(animations.size).toBe(0);
+  });
+
+  it.each([
+    ['idle', [0, 0, 0, 1], 3, -1],
+    ['walk', [1, 2, 3, 4, 5, 6, 7, 8], 11, -1],
+    ['emote', [0, 1, 2, 2, 1, 2, 2, 2, 0], 5, 0],
+    ['sit', [2], 1, -1],
+  ] as const)('plays %s through its steps, at its rate, in every direction', async (animation, steps, frameRate, repeat) => {
+    const { fake, animations } = scene();
+    const key = await new LookTextures(fake).acquire(look('a'));
+    for (const direction of DIRECTIONS) {
+      const created = animations.get(`${key}:${animation}:${direction}`);
+      expect(created).toMatchObject({ frameRate, repeat });
+      expect(created?.frames.map(({ frame }) => poseOf(frame))).toEqual(steps.map((step) => ({ animation, direction, step })));
+    }
   });
 
   it('gives another look another texture, and paints a look again once nobody has it', async () => {

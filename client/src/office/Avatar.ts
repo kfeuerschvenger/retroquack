@@ -5,7 +5,8 @@ import type { LampWearer } from './EventShow.ts';
 import { shakeOffset, showsCup } from './coffeeLook.ts';
 import { setDepthIfChanged } from './depth.ts';
 import { looksOf, type LookTextures } from './looks.ts';
-import { isRetryable, officeFrameIndex, type OFFICE_ANIMATIONS } from './paint.ts';
+import { officeFrameIndex, type OfficeAnimation } from './officeSheet.ts';
+import { isRetryable } from './paint.ts';
 import { shadowTexture } from './textures.ts';
 
 /** The height of a character frame, and the row of it where the feet touch the floor. */
@@ -34,7 +35,6 @@ const CHEST_HEIGHT = 30;
 const NAME_DEPTH = 945;
 /** Goes before the name of whoever holds the role of facilitator. */
 const FACILITATOR_MARK = '\u2605';
-type Action = (typeof OFFICE_ANIMATIONS)[number];
 
 /** A person in the office: the character, its shadow, its name and its emotes. */
 export class Avatar {
@@ -215,12 +215,12 @@ export class Avatar {
     this.texture = null;
   }
 
-  private stance(walking: boolean): Action {
+  private stance(walking: boolean): OfficeAnimation {
     if (this.seated) {return 'sit';}
     return walking ? 'walk' : 'idle';
   }
 
-  private play(action: Action, keepGoing = true): void {
+  private play(action: OfficeAnimation, keepGoing = true): void {
     if (this.texture) {this.sprite.play(`${this.texture}:${action}:${this.direction}`, keepGoing);}
   }
 

@@ -4,7 +4,8 @@ import { Darkness } from './Darkness.ts';
 import { setDepthIfChanged } from './depth.ts';
 import { DiscoFloor } from './DiscoFloor.ts';
 import { beaconAngle, beaconDrop, discoStep, lampScale, type EventView } from './eventView.ts';
-import { helmetAt, poseOf } from './headlamp.ts';
+import { helmetAt } from './headlamp.ts';
+import { poseOf } from './officeSheet.ts';
 
 /** How many pictures the mirror ball and the beacon turn through. */
 const TURNS = 2;

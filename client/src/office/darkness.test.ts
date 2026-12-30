@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import { Darkness, type LampCarrier } from './Darkness.ts';
 import { lampAt } from './headlamp.ts';
-import { officeFrameIndex } from './paint.ts';
+import { officeFrameIndex } from './officeSheet.ts';
 
 vi.mock('phaser', () => ({ default: { BlendModes: { NORMAL: 0, ERASE: 17 }, Renderer: { Events: { RESTORE_WEBGL: 'restorewebgl' } } } }));
 

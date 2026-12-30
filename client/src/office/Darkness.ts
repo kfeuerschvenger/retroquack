@@ -1,6 +1,7 @@
 import { DIRECTIONS, WORLD, type Direction, type Point } from '@retroquack/shared';
 import Phaser from 'phaser';
-import { BEAM_LENGTH, beamLight, GLOW_RADIUS, glowLight, lampAt, poseOf } from './headlamp.ts';
+import { BEAM_LENGTH, beamLight, GLOW_RADIUS, glowLight, lampAt } from './headlamp.ts';
+import { poseOf } from './officeSheet.ts';
 import { createTexture } from './textures.ts';
 
 /** The dark covers the office, names and bubbles included. */

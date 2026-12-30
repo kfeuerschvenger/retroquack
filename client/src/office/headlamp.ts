@@ -1,10 +1,8 @@
-import { CATALOGUE, DIRECTIONS, type Direction, type Point } from '@retroquack/shared';
-import { OFFICE_ANIMATIONS } from './paint.ts';
+import { CATALOGUE, type Direction, type Point } from '@retroquack/shared';
+import { poseOf, type OfficeAnimation } from './officeSheet.ts';
 
 /** Where a character points its headlamp, in radians from the right and clockwise, as the screen counts. */
 export const FACING_ANGLE: Readonly<Record<Direction, number>> = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
-
-type OfficeAnimation = (typeof OFFICE_ANIMATIONS)[number];
 
 /** The row of a character frame where the feet touch the floor. */
 const FEET_ROW = 61;
@@ -33,12 +31,6 @@ const BOB: Readonly<Record<OfficeAnimation, Readonly<Record<Direction, readonly 
   // Only the last frame is shown, on the chair.
   sit: { down: [STILL, STILL, RAISED], up: [STILL, STILL, UP_ONE], left: [STILL, STILL, { x: -3, y: 0 }], right: [STILL, STILL, { x: 3, y: 0 }] },
 };
-
-/** What a frame of the sheet of a person in the office shows, by its number. It reads back what `officeFrameIndex` writes. */
-export function poseOf(frame: number): { animation: OfficeAnimation; direction: Direction; step: number } {
-  const row = Math.floor(frame / CATALOGUE.columns);
-  return { animation: OFFICE_ANIMATIONS[Math.floor(row / DIRECTIONS.length)] ?? 'idle', direction: DIRECTIONS[row % DIRECTIONS.length] ?? 'down', step: frame % CATALOGUE.columns };
-}
 
 /** Where the top middle of the helmet goes, for a character with its feet at a place that shows a frame. */
 export function helmetAt(feet: Point, frame: number): Point {

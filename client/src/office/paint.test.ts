@@ -52,8 +52,24 @@ const recoloured = layers.filter((layer) => layer.ramps.length > 0).length;
 const files = new Set(layers.map((layer) => layer.file));
 
 describe('painting a character for the office', () => {
+  it('copies every frame that the office plays from its place in the whole sheet to the place of its number', async () => {
+    const { paintOfficeCharacter, frameArea } = await load();
+    const { OFFICE_FRAMES, officeFrameArea } = await import('./officeSheet.ts');
+    await paintOfficeCharacter(DEFAULT_LOOK);
+    const [scratch] = contexts;
+    const copies = scratch.drawImage.mock.calls.slice(0, OFFICE_FRAMES.length).map(([, ...areas]) => areas);
+    expect(copies).toEqual(
+      OFFICE_FRAMES.map(({ animation, direction, step }, index) => {
+        const from = frameArea(animation, direction, step);
+        const to = officeFrameArea(index);
+        return [from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height];
+      }),
+    );
+  });
+
   it('downloads each sheet once, draws every layer, recolours it in strips and releases each sheet', async () => {
-    const { paintOfficeCharacter, OFFICE_SHEET } = await load();
+    const { paintOfficeCharacter } = await load();
+    const { OFFICE_FRAMES, OFFICE_SHEET } = await import('./officeSheet.ts');
     const canvas = await paintOfficeCharacter(DEFAULT_LOOK);
     expect(canvas.width).toBe(OFFICE_SHEET.width);
     expect(canvas.height).toBe(OFFICE_SHEET.height);
@@ -69,9 +85,9 @@ describe('painting a character for the office', () => {
     // The strips cover the whole sheet, once.
     const rows = scratch.getImageData.mock.calls.slice(0, 4).map(([, top, , height]) => [top, height]);
     expect(rows.reduce((sum, [, height]) => sum + height, 0)).toBe(OFFICE_SHEET.height);
-    expect(rows.map(([top]) => top)).toEqual([0, 256, 512, 768]);
-    // Each layer is placed as the four bands of the animations that the office plays.
-    expect(scratch.drawImage).toHaveBeenCalledTimes(layers.length * 4);
+    expect(rows.map(([top]) => top)).toEqual([0, 112, 224, 336]);
+    // Each layer is placed frame by frame.
+    expect(scratch.drawImage).toHaveBeenCalledTimes(layers.length * OFFICE_FRAMES.length);
   });
 
   it('keeps the files that it downloaded for the next person', async () => {
