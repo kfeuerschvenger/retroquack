@@ -58,6 +58,17 @@ const released = { dec17: '2026-12-17', dec18: '2026-12-18', dec21: '2026-12-21'
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.17.0',
+    date: '2026-12-30',
+    items: [
+      'La oficina se ve menos repetida: el piso, la pared, los escritorios, las plantas y las tazas ahora varían.',
+      'Con dos o más cafés, tu personaje corre.',
+      'Correr, andar en la silla y asustar patos levanta polvo, y los patos y el ganso sueltan plumas.',
+      'En gravedad baja, corres en el aire, y si tu personaje tiene alas, vuela.',
+      'Todo se mueve con más fluidez cuando hay mucha gente o empieza un evento.',
+    ],
+  },
+  {
     version: '0.16.0',
     date: '2026-12-29',
     items: [
