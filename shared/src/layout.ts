@@ -7,6 +7,8 @@ export const WALL_HEIGHT = 96;
 /** A still sprite. `x` is its centre and `y` the line where it touches the floor, which also sets its depth. */
 export interface Prop extends Point {
   sprite: string;
+  /** Which picture of the sprite, when its file holds several side by side. */
+  frame?: number;
   /** Added to the depth, for things that rest on top of others. */
   lift?: number;
   /** Width of the soft shadow under it. */
@@ -52,11 +54,20 @@ export const PLACES = {
 
 export type PlaceId = keyof typeof PLACES;
 
+/** The sheet of the marks of a lived-in wall, and its pictures by their order in it. */
+const MARKS = 'wall-marks';
+const MARK = { crack: 0, pictureTrace: 1, socket: 2, scuff: 3, longScuff: 4 } as const;
+
 export const WALL_PROPS: readonly Prop[] = [
   { sprite: 'window', x: 130, y: 74 },
   { sprite: 'clock', x: 530, y: 42 },
   { sprite: 'poster', x: 640, y: 66 },
   { sprite: 'window', x: 800, y: 74 },
+  { sprite: MARKS, frame: MARK.crack, x: 680, y: 34 },
+  { sprite: MARKS, frame: MARK.pictureTrace, x: 722, y: 58 },
+  { sprite: MARKS, frame: MARK.socket, x: 668, y: 84 },
+  { sprite: MARKS, frame: MARK.scuff, x: 618, y: 96 },
+  { sprite: MARKS, frame: MARK.longScuff, x: 66, y: 96 },
 ];
 
 /** The left edge of the daylight that each window throws on the floor. */
