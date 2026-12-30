@@ -156,16 +156,16 @@ describe('the gong in the interface', () => {
 
   it('says who may ring it and does nothing for anybody else', async () => {
     const bridge = new OfficeBridge();
-    const acted = vi.fn();
-    bridge.on('act', acted);
+    const used = vi.fn();
+    bridge.on('use', used);
     bridge.update({ objects: { gong: { x: 0, y: 0, width: 36, height: 52 } } });
     const { rerender } = render(<ObjectLabel bridge={bridge} id="gong" locked />);
     const label = screen.getByRole('button', { name: new RegExp(es.objects.gong.restricted) });
     expect(label.getAttribute('aria-disabled')).toBe('true');
     await userEvent.click(label, { pointerEventsCheck: 0 });
-    expect(acted).not.toHaveBeenCalled();
+    expect(used).not.toHaveBeenCalled();
     rerender(<ObjectLabel bridge={bridge} id="gong" />);
     await userEvent.click(screen.getByRole('button', { name: new RegExp(es.objects.gong.action) }), { pointerEventsCheck: 0 });
-    expect(acted).toHaveBeenCalledWith('gong');
+    expect(used).toHaveBeenCalledWith('gong');
   });
 });

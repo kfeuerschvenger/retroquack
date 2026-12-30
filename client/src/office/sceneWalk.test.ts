@@ -1,0 +1,184 @@
+import { PLACES, PLAYER_START, type Point } from '@retroquack/shared';
+import { describe, expect, it, vi } from 'vitest';
+import { OfficeBridge } from '../bridge/officeBridge.ts';
+import type { OfficeSession } from '../net/session.ts';
+import { es } from '../ui/es.ts';
+import { Furniture } from './Furniture.ts';
+import { OfficeScene } from './OfficeScene.ts';
+
+vi.mock('phaser', () => {
+  const events = { Events: { RESIZE: 'resize', RENDER: 'render', SHUTDOWN: 'shutdown', DESTROY: 'destroy' } };
+  return { default: { Scene: class {}, Input: { Keyboard: { KeyCodes: {} } }, Scale: events, Scenes: events, TintModes: {}, BlendModes: {}, Math: {}, GameObjects: {} } };
+});
+vi.mock('./textures.ts', () => ({ createGlow: vi.fn(), createTexture: vi.fn(), daylightTexture: vi.fn(), shadowTexture: () => 'shadow' }));
+
+const FRAME_MS = 20;
+/** Long enough to cross the office. */
+const WHOLE_WALK = 600;
+
+/** The parts of the scene that walking to an object goes through, which the test reaches without building the office. */
+interface Wiring {
+  me: Point & { direction: string; cups: number; riding: boolean; jolt: () => void; place: (at: Point) => void; animate: () => void; float: () => void; stop: () => void };
+  furniture: object[];
+  errand: unknown;
+  path: Point[];
+  keys: Record<string, { isDown: boolean }>;
+  throwAim: { takeClick: () => boolean };
+  flock: object;
+  chair: object;
+  throws: object;
+  game: object;
+  time: object;
+  input: object;
+  add: object;
+  scale: object;
+  events: object;
+  tweens: object;
+  buildErrand: () => unknown;
+  listen: () => void;
+  moveMe: (seconds: number) => void;
+  update: () => void;
+  pokeDuck: (id: string) => void;
+}
+
+/** An object as the scene sees it, with the facing of the real one. */
+function furnitureOf(id: 'cabinet' | 'chair') {
+  const { at, spot } = PLACES[id];
+  return { id, at, spot, hovered: false, wasUsed: false, open: vi.fn(), offer: vi.fn(), update: vi.fn(), facingPoint: Furniture.prototype.facingPoint };
+}
+
+function office() {
+  const handlers = new Map<string, (payload?: unknown) => void>();
+  const on = (name: string, handler: (payload?: unknown) => void) => handlers.set(name, handler);
+  const bridge = new OfficeBridge();
+  const opened = vi.fn();
+  bridge.on('open', opened);
+  const state = { chair: { rider: '', ...PLACES.chair.spot }, chaos: { focus: false, event: '', eventEndsAt: 0 } };
+  const pokeDuck = vi.fn();
+  const session = {
+    id: 'me',
+    facilitator: '',
+    state,
+    pokeDuck,
+    move: vi.fn(),
+    serverNow: () => 0,
+    rideWait: { get: () => 0 },
+    getConnection: () => ({ online: true }),
+    onState: () => () => {},
+    on: (name: string, handler: (payload?: unknown) => void) => {
+      on(name, handler);
+      return () => {};
+    },
+  } as unknown as OfficeSession;
+  const scene = new OfficeScene(bridge, session, false) as unknown as Wiring;
+  const keys = Object.fromEntries(['up', 'down', 'left', 'right', 'w', 'a', 's', 'd'].map((name) => [name, { isDown: false }]));
+  const image = { setTint: () => image, setTintMode: () => image, setDepth: () => image, setAlpha: () => image, setPosition: () => image };
+  const me: Wiring['me'] = { ...PLAYER_START, direction: 'down', cups: 0, riding: false, jolt: vi.fn(), place: ({ x, y }) => Object.assign(me, { x, y }), animate: vi.fn(), float: vi.fn(), stop: vi.fn() };
+  const duck: Point = { x: 0, y: 0 };
+  scene.me = me;
+  scene.furniture = [furnitureOf('cabinet'), furnitureOf('chair')];
+  scene.flock = { update: vi.fn(), pokeableAt: () => duck };
+  scene.chair = { draw: vi.fn() };
+  scene.throws = { showAim: vi.fn(), update: vi.fn() };
+  scene.game = { loop: { rawDelta: FRAME_MS } };
+  scene.time = { now: 0 };
+  scene.input = { keyboard: { addKeys: () => keys, on: (name: string, handler: () => void) => on(name, handler) }, on };
+  scene.add = { image: () => image };
+  scene.scale = { on: vi.fn() };
+  // The end of the scene is heard with the scene as its context, as Phaser binds it.
+  scene.events = { on: vi.fn(), once: (name: string, handler: () => void, context: object) => on(name, handler.bind(context)) };
+  scene.throwAim = { takeClick: () => false };
+  scene.tweens = { add: vi.fn(), killTweensOf: vi.fn() };
+  scene.errand = scene.buildErrand();
+  scene.listen();
+  const frames = (count = WHOLE_WALK) => {
+    for (let frame = 0; frame < count; frame += 1) {scene.update();}
+  };
+  return { scene, bridge, keys, opened, state, duck, pokeDuck, frames, fire: (name: string, payload?: unknown) => handlers.get(name)?.(payload) };
+}
+
+/** An office whose person is on their way to the cabinet. */
+function walking() {
+  const made = office();
+  made.bridge.emit('use', 'cabinet');
+  return made;
+}
+
+type Office = ReturnType<typeof office>;
+
+describe('the walk to an object in the office', () => {
+  it('starts when an object is used from afar, and names it', () => {
+    const { scene, bridge, opened } = walking();
+    expect(scene.path).not.toEqual([]);
+    expect(bridge.getState().heading).toBe('cabinet');
+    expect(opened).not.toHaveBeenCalled();
+  });
+
+  it('opens the window once on arrival, with the person turned to the object', () => {
+    const { scene, opened, frames } = walking();
+    expect(scene.me.direction).toBe('down');
+    frames();
+    expect(opened).toHaveBeenCalledExactlyOnceWith('cabinet');
+    expect(scene.me.direction).toBe('up');
+  });
+
+  it.each([
+    ['a movement key', ({ scene, keys }: Office) => {
+      keys.left.isDown = true;
+      scene.moveMe(0);
+    }],
+    ['Escape', ({ fire }: Office) => fire('keydown-ESC')],
+    ['a correction by the server', ({ fire }: Office) => fire('correct', PLAYER_START)],
+    ['the end of the scene', ({ fire }: Office) => fire('shutdown')],
+    ['a window that the interface opens', ({ bridge }: Office) => bridge.emit('open', 'cabinet')],
+  ])('ends with %s', (_cause, happen) => {
+    const made = walking();
+    happen(made);
+    expect(made.scene.path).toEqual([]);
+    expect(made.bridge.getState().heading).toBeNull();
+  });
+
+  it('gives way to a click on the floor, which Escape leaves alone', () => {
+    const { scene, bridge, fire } = walking();
+    const floor = { x: 450, y: 560 };
+    fire('pointerdown', { worldX: floor.x, worldY: floor.y });
+    fire('keydown-ESC');
+    expect(scene.path.at(-1)).toEqual(floor);
+    expect(bridge.getState().heading).toBeNull();
+  });
+
+  it('says why and shows the label of a chair that somebody takes on the way', () => {
+    const { bridge, state, frames } = office();
+    bridge.emit('use', 'chair');
+    frames(5);
+    state.chair.rider = 'other';
+    frames(1);
+    expect(bridge.getState().refusal).toEqual({ id: 'chair', reason: es.chair.taken });
+    frames(1);
+    expect(bridge.getState().highlight?.id).toBe('chair');
+  });
+});
+
+describe('turning in the office', () => {
+  it('is towards an object next to the person when the interface opens its window, and not to one far off', () => {
+    const { scene, bridge } = office();
+    scene.me.direction = 'left';
+    bridge.emit('open', 'cabinet');
+    expect(scene.me.direction).toBe('left');
+    scene.me.place({ x: PLACES.cabinet.spot.x, y: PLACES.cabinet.spot.y });
+    bridge.emit('open', 'cabinet');
+    expect(scene.me.direction).toBe('up');
+  });
+
+  it('is towards a duck that is poked, after the walk to it when it is far', () => {
+    const { scene, duck, pokeDuck, frames } = office();
+    Object.assign(duck, { x: PLAYER_START.x + 60, y: PLAYER_START.y });
+    scene.pokeDuck('resident');
+    expect([pokeDuck.mock.calls, scene.me.direction]).toEqual([[['resident']], 'right']);
+    Object.assign(duck, { x: PLAYER_START.x - 300, y: PLAYER_START.y });
+    scene.pokeDuck('resident');
+    expect(pokeDuck).toHaveBeenCalledOnce();
+    frames();
+    expect([pokeDuck.mock.calls.length, scene.me.direction]).toEqual([2, 'left']);
+  });
+});

@@ -77,7 +77,7 @@ describe('the label of the coffee machine', () => {
     const room = new FakeRoom();
     const session = new OfficeSession(room as never);
     const bridge = new OfficeBridge();
-    bridge.on('act', (id) => runAction(id, { session, bridge }));
+    bridge.on('use', (id) => runAction(id, { session, bridge }));
     bridge.update({ objects: { coffee: { x: 10, y: 10, width: 40, height: 40 } } });
     render(
       <OfficeContext.Provider value={{ session } as unknown as OfficeContextValue}>

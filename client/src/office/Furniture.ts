@@ -103,6 +103,11 @@ export class Furniture {
     this.arrow.setX(x);
   }
 
+  /** The point that somebody who stands at a place turns to. In front of it they look straight up, wherever along it they stand, since a slight turn reads as looking at something else. */
+  facingPoint(from: Point): Point {
+    return from.y > this.at.y ? { x: from.x, y: this.at.y } : this.at;
+  }
+
   open(): void {
     this.used = true;
     if (this.sprites.open) {this.image.setTexture(this.sprites.open);}

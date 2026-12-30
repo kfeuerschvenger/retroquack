@@ -1,15 +1,14 @@
 import { CHAIR_RIDE_INTERVAL_MS } from '@retroquack/shared';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { OfficeBridge } from '../bridge/officeBridge.ts';
 import { FakeRoom } from '../net/fakeRoom.ts';
 import { OfficeSession } from '../net/session.ts';
 import { chairRefusal } from '../objects/chair.ts';
 import { runAction } from '../objects/registry.ts';
 import { showsDaze, STAGGER_MS, staggerOffset } from '../office/chairLook.ts';
-import { nearestYielding, objectToFace, REACH } from '../office/reach.ts';
-import { useInPlace } from '../office/useInPlace.ts';
+import { nearestYielding } from '../office/reach.ts';
 import { ChairLabel } from './ChairLabel.tsx';
 import { es } from './es.ts';
 import { OfficeContext, RoomContext, type OfficeContextValue, type RoomContextValue } from './OfficeContext.tsx';
@@ -52,48 +51,12 @@ describe('a ridden chair within reach', () => {
   });
 });
 
-describe('a still person with a window open', () => {
-  const chair = { id: 'chair', spot: { x: 0, y: 0 } };
-  const board = { id: 'board', spot: { x: 30, y: 0 } };
-
-  it('never turns to a chair that is ridden', () => {
-    expect(objectToFace([chair], { x: 0, y: 0 }, true)).toBeUndefined();
-    expect(objectToFace([board, chair], { x: 0, y: 0 }, true)).toBe(board);
-    expect(objectToFace([chair], { x: 0, y: 0 }, false)).toBe(chair);
-  });
-});
-
-describe('using the chair from the office', () => {
-  const use = (distance: number, online = true) => {
-    const ride = vi.fn();
-    const walkTo = vi.fn();
-    const open = vi.fn();
-    const session = { id: 'me', ride, serverNow: () => 0, rideWait: { get: () => 0 }, state: { chaos: { focus: false }, chair: { rider: '' } }, getConnection: () => ({ online }) } as unknown as OfficeSession;
-    useInPlace('chair', { item: { spot: { x: distance, y: 0 }, open }, at: { x: 0, y: 0 }, walkTo }, { session, bridge: new OfficeBridge() });
-    return { ride, walkTo, open };
-  };
-
-  it('walks to a chair that is out of reach, without asking for it', () => {
-    const { ride, walkTo, open } = use(REACH);
-    expect(walkTo).toHaveBeenCalledExactlyOnceWith({ x: REACH, y: 0 });
-    expect(ride).not.toHaveBeenCalled();
-    expect(open).not.toHaveBeenCalled();
-    expect(use(REACH, false).walkTo).not.toHaveBeenCalled();
-  });
-
-  it('gets on a chair that is at hand', () => {
-    const { ride, walkTo } = use(REACH - 1);
-    expect(ride).toHaveBeenCalledExactlyOnceWith(true);
-    expect(walkTo).not.toHaveBeenCalled();
-  });
-});
-
 describe('the label of the chair', () => {
   it('tells whether it is free, ridden by somebody or by this person, without a live region', async () => {
     const room = new FakeRoom();
     const session = new OfficeSession(room as never);
     const bridge = new OfficeBridge();
-    bridge.on('act', (id) => runAction(id, { session, bridge }));
+    bridge.on('use', (id) => runAction(id, { session, bridge }));
     bridge.update({ objects: { chair: { x: 10, y: 10, width: 32, height: 32 } } });
     render(
       <OfficeContext.Provider value={{ session } as unknown as OfficeContextValue}>

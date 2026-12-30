@@ -142,6 +142,11 @@ export class Duck {
     return this.leftAt !== null && time - this.leftAt >= LEAVE_MS;
   }
 
+  /** Where it stands on the floor, as it is drawn. */
+  get floor(): Point {
+    return this.position;
+  }
+
   /** The point of the body that a light is centred on. */
   get middle(): Point {
     this.centre.x = this.sprite.x;

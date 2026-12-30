@@ -3,7 +3,7 @@ import type { OfficeBridge } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { readFocus } from '../net/useFocus.ts';
 import { es } from '../ui/es.ts';
-import { chairRefusal, chairUse } from './chair.ts';
+import { chairRefusal, chairTaken, chairUse } from './chair.ts';
 import { coffeeRefusal, coffeeState } from './coffee.ts';
 import { crateState, releaseRefusal } from './duckCrate.ts';
 import { buttonState, redButtonRefusal } from './redButton.ts';
@@ -32,8 +32,10 @@ export interface ObjectDeclaration {
   /** Whether using it would do something now. An object that would not neither glows nor asks for attention. Without this it always would. */
   ready?: (session: OfficeSession) => boolean;
   attention: Attention;
-  /** The person has to be next to it. Using it from farther away walks there instead. */
-  atHand?: boolean;
+  /** Using it needs contact, as getting on it does, so a walk goes all the way to it, even from within reach. */
+  contact?: boolean;
+  /** What its label says once somebody else has taken it away, so that there is no point in walking on to it, or null while nobody has. */
+  taken?: (session: OfficeSession) => string | null;
   /** How far in front of the things at its height it is drawn, for an object that lies on a piece of furniture. Those have no shadow of their own. */
   lift?: number;
   /** The width of its shadow, when it is not the usual one. */
@@ -117,7 +119,8 @@ export const OFFICE_OBJECTS = {
     use: { kind: 'action', run: rideChair },
     ready: (session: OfficeSession) => !chairRefused(session),
     attention: 'untilUsed',
-    atHand: true,
+    contact: true,
+    taken: (session: OfficeSession) => (chairTaken(chairUse(session)) ? chairRefusal(chairUse(session), session.serverNow()) : null),
     shadow: 30,
   },
 } as const satisfies Record<PlaceId, ObjectDeclaration>;
@@ -128,8 +131,6 @@ export const OBJECT_IDS = Object.keys(OFFICE_OBJECTS) as ObjectId[];
 type UseOf<K extends ObjectId> = (typeof OFFICE_OBJECTS)[K]['use']['kind'];
 /** The objects that open a window. */
 export type WindowId = { [K in ObjectId]: UseOf<K> extends 'window' ? K : never }[ObjectId];
-/** The objects that run an action. */
-export type ActionId = Exclude<ObjectId, WindowId>;
 
 export const WINDOW_IDS = OBJECT_IDS.filter(isWindowObject);
 
@@ -164,13 +165,9 @@ function usageOf(objects: Declarations, id: ObjectId): ObjectUse {
   return declaration.use;
 }
 
-/** Asks the office to use an object: its window opens, or its action runs. It is what a click on its label, a click on the object itself and the use key all do. */
-export function triggerObject(bridge: OfficeBridge, id: ObjectId, objects: Declarations = OFFICE_OBJECTS): void {
-  if (usageOf(objects, id).kind === 'window') {
-    bridge.emit('open', id as WindowId);
-  } else {
-    bridge.emit('act', id as ActionId);
-  }
+/** Asks the office to use an object, which walks to it first when it is far. It is what a click on its label, a click on the object itself and the use key all do. */
+export function triggerObject(bridge: OfficeBridge, id: ObjectId): void {
+  bridge.emit('use', id);
 }
 
 /** Runs the action of an object. A window object has none. */
