@@ -64,6 +64,10 @@ describe('the helmet', () => {
     });
   });
 
+  it.each(DIRECTIONS)('stays over the still head through every step of a flap, facing %s', (direction) => {
+    for (const step of OFFICE_PLAYBACK.flap.steps) {expect(top('flap', direction, step)).toEqual(top('idle', direction, 0));}
+  });
+
   it('follows the head that leans in a wave', () => {
     expect(top('emote', 'left', 2)).toEqual({ x: 106, y: 149 });
     expect(top('emote', 'right', 2)).toEqual({ x: 94, y: 149 });

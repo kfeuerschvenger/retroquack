@@ -53,9 +53,12 @@ describe('the preview of a character', () => {
     timer.mockRestore();
   });
 
-  it('does not offer the run', () => {
+  it.each([
+    ['somebody without wings', DEFAULT_LOOK],
+    ['somebody with wings', { ...DEFAULT_LOOK, wear: { ...DEFAULT_LOOK.wear, extra: { piece: 'wings', dye: 'light' } } }],
+  ])('offers %s neither the run nor the flap', (_who, look) => {
     const { turn, animations: moves } = editorTexts;
-    render(<CharacterPreview look={DEFAULT_LOOK} />);
+    render(<CharacterPreview look={look} />);
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([turn, moves.idle, moves.walk, moves.sit, moves.emote]);
   });
 });

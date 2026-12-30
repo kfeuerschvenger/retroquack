@@ -1,5 +1,5 @@
 import { CATALOGUE, type Direction, type Point } from '@retroquack/shared';
-import { poseOf, type OfficeAnimation } from './officeSheet.ts';
+import { FLAP_POSES, poseOf, type OfficeAnimation } from './officeSheet.ts';
 
 /** Where a character points its headlamp, in radians from the right and clockwise, as the screen counts. */
 export const FACING_ANGLE: Readonly<Record<Direction, number>> = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
@@ -13,6 +13,8 @@ const HELMET_WIDTH = 28;
 const LAMP: Readonly<Record<Direction, Point>> = { down: { x: 14, y: 9 }, up: { x: 14, y: 4 }, left: { x: 2, y: 9 }, right: { x: 26, y: 9 } };
 
 const STILL: Point = { x: 0, y: 0 };
+/** Whoever flies holds the first idle frame of their body, so the head stays where it is through every pose. */
+const FLYING: readonly Point[] = Object.values(FLAP_POSES).map(() => STILL);
 const UP_ONE: Point = { x: 0, y: -1 };
 const DOWN_ONE: Point = { x: 0, y: 1 };
 const RAISED: Point = { x: 0, y: -2 };
@@ -40,6 +42,7 @@ const BOB: Readonly<Record<OfficeAnimation, Readonly<Record<Direction, readonly 
   emote: { down: [STILL, STILL, RAISED], up: [STILL, STILL, RAISED], left: [STILL, STILL, { x: 6, y: -2 }], right: [STILL, STILL, { x: -6, y: -2 }] },
   // Only the last frame is shown, on the chair.
   sit: { down: [STILL, STILL, RAISED], up: [STILL, STILL, UP_ONE], left: [STILL, STILL, { x: -3, y: 0 }], right: [STILL, STILL, { x: 3, y: 0 }] },
+  flap: { down: FLYING, up: FLYING, left: FLYING, right: FLYING },
 };
 
 /** Where the top middle of the helmet goes, for a character with its feet at a place that shows a frame. */

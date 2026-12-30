@@ -1,14 +1,14 @@
-import { CATALOGUE, DIRECTIONS, paintedLayers, type Animation, type Direction, type Look, type Ramp } from '@retroquack/shared';
+import { CATALOGUE, DIRECTIONS, paintedLayers, type Animation, type Direction, type Look, type PaintedLayer, type Ramp } from '@retroquack/shared';
 import { assetUrl } from '../assetUrl.ts';
 import type { Area } from './area.ts';
-import { OFFICE_FRAMES, OFFICE_SHEET, officeFrameArea } from './officeSheet.ts';
+import { officeFrameArea, officeFrames, officeSheetArea, type OfficeFrame } from './officeSheet.ts';
 
 const { frame: FRAME, columns: COLUMNS, animations: ANIMATIONS } = CATALOGUE;
 const ROWS = Object.keys(ANIMATIONS).length * DIRECTIONS.length;
 export const SHEET: Area = { x: 0, y: 0, width: COLUMNS * FRAME, height: ROWS * FRAME };
 
 /**
- * The files of the layers, as they were downloaded. A decoded sheet takes 2.9 MB, and a PNG of one takes about 17 KB, so the files are what stays: the whole catalogue is about 4 MB, which bounds the map, and each sheet is decoded when a layer needs it and released at once.
+ * The files of the layers, as they were downloaded. A decoded sheet takes 2.9 MB, or 3.5 MB with the flap rows of wings, and a PNG of one takes about 17 KB, so the files are what stays: the whole catalogue is about 4 MB, which bounds the map, and each sheet is decoded when a layer needs it and released at once.
  */
 const sheets = new Map<string, Promise<Blob>>();
 
@@ -121,6 +121,13 @@ export function frameArea(animation: Animation, direction: Direction, step: numb
   return { x: (index % COLUMNS) * FRAME, y: Math.floor(index / COLUMNS) * FRAME, width: FRAME, height: FRAME };
 }
 
+/** Where a layer has what a frame of the office shows. Wings flap in rows of their own, under the animations, while the rest of the character holds still in its first idle frame, since breathing would move the shoulders under the wings. */
+function sourceArea({ animation, direction, step }: OfficeFrame, flaps: boolean): Area {
+  if (animation !== 'flap') {return frameArea(animation, direction, step);}
+  if (!flaps) {return frameArea('idle', direction, 0);}
+  return { x: step * FRAME, y: SHEET.height + DIRECTIONS.indexOf(direction) * FRAME, width: FRAME, height: FRAME };
+}
+
 /** The four rows of an animation, one for each direction. */
 export function animationArea(animation: Animation): Area {
   return { x: 0, y: frameArea(animation, 'up', 0).y, width: SHEET.width, height: DIRECTIONS.length * FRAME };
@@ -130,21 +137,23 @@ export function animationArea(animation: Animation): Area {
  * Draws a character into a canvas the size of the area. A whole sheet takes long enough to be noticed when several people enter at once, so it pauses after each layer.
  */
 export function paintCharacter(look: Look, area: Area = SHEET): Promise<HTMLCanvasElement> {
-  return compose(look, area, (pen, image) => pen.drawImage(image, -area.x, -area.y), area === SHEET);
+  return compose(paintedLayers(look), area, (pen, image) => pen.drawImage(image, -area.x, -area.y), area === SHEET);
 }
 
-type Place = (pen: CanvasRenderingContext2D, image: CanvasImageSource) => void;
+type Place = (pen: CanvasRenderingContext2D, image: CanvasImageSource, layer: PaintedLayer) => void;
 
-/** Draws a character for the office: only the frames of `OFFICE_FRAMES`, each one moved from its place in a whole sheet to the place of its number. */
+/** Draws a character for the office: only the frames of `officeFrames`, each one moved from its place in a whole sheet to the place of its number. */
 export function paintOfficeCharacter(look: Look): Promise<HTMLCanvasElement> {
-  const place: Place = (pen, image) => {
-    for (const [index, { animation, direction, step }] of OFFICE_FRAMES.entries()) {
-      const from = frameArea(animation, direction, step);
+  const layers = paintedLayers(look);
+  const winged = layers.some((layer) => layer.flap);
+  const place: Place = (pen, image, { flap }) => {
+    for (const [index, frame] of officeFrames(winged).entries()) {
+      const from = sourceArea(frame, Boolean(flap));
       const to = officeFrameArea(index);
       pen.drawImage(image, from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height);
     }
   };
-  return compose(look, OFFICE_SHEET, place, true);
+  return compose(layers, officeSheetArea(winged), place, true);
 }
 
 /** The context of a canvas that is kept in the memory of the page. A canvas of the graphics card would hold a second copy there, besides the texture that the office makes from this one. */
@@ -161,8 +170,7 @@ function inSequence<T>(items: readonly T[], work: (item: T, index: number) => un
   return items.reduce<Promise<void>>((before, item, index) => before.then(() => work(item, index)).then(() => undefined), Promise.resolve());
 }
 
-async function compose(look: Look, area: Area, place: Place, scheduled: boolean): Promise<HTMLCanvasElement> {
-  const layers = paintedLayers(look);
+async function compose(layers: readonly PaintedLayer[], area: Area, place: Place, scheduled: boolean): Promise<HTMLCanvasElement> {
   const files = await Promise.all(layers.map((layer) => loadSheet(layer.file)));
   const result = createCanvas(area);
   const scratch = createCanvas(area);
@@ -172,7 +180,8 @@ async function compose(look: Look, area: Area, place: Place, scheduled: boolean)
   const piece = <T>(job: () => T | Promise<T>): Promise<T> | T => (scheduled ? inTurn(job) : job());
   const stripHeight = Math.ceil(area.height / STRIPS);
   const stripTops = Array.from({ length: Math.ceil(area.height / stripHeight) || 0 }, (_, strip) => strip * stripHeight);
-  await inSequence(layers, async ({ ramps }, index) => {
+  await inSequence(layers, async (layer, index) => {
+    const { ramps } = layer;
     await piece(async () => {
       // The decoding happens off the main thread, so the wait for it takes nothing from the frame. The sheet is released as soon as it is drawn.
       const waiting = performance.now();
@@ -180,7 +189,7 @@ async function compose(look: Look, area: Area, place: Place, scheduled: boolean)
       if (scheduled) {sliceStart += performance.now() - waiting;}
       try {
         pen.clearRect(0, 0, area.width, area.height);
-        place(pen, sheet);
+        place(pen, sheet, layer);
       } finally {
         sheet.close();
       }

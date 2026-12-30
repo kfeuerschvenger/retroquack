@@ -20,6 +20,8 @@ export interface Piece {
   dye?: { material: Material; from: string };
   /** Whether it shows eyes, which take the eye colour of the character. */
   eyes?: boolean;
+  /** Whether its sheets have rows of a wing flap under those of the animations. */
+  flap?: boolean;
 }
 
 interface Catalogue {
