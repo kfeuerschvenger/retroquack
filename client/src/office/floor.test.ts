@@ -2,7 +2,7 @@ import { OBSTACLES, PLACES, PROPS, RUG, TILE, VOTE_OPTIONS_MAX, VOTE_OPTIONS_MIN
 import { describe, expect, it } from 'vitest';
 import { declarationOf, OBJECT_IDS } from '../objects/registry.ts';
 import { COMMON_FRAMES, floorFrame, PIECE, SPECIAL_PIECES } from './floor.ts';
-import { pictureSize } from './pictureSize.ts';
+import { frameSize, pictureSize } from './pictureSize.ts';
 import { OFFICE_SHEETS } from './sheets.ts';
 
 interface Box {
@@ -16,7 +16,7 @@ const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width 
 
 /** What a picture that stands at a point covers, whose `y` is its lower edge. */
 function standing(sprite: string, { x, y }: { x: number; y: number }): Box {
-  const { width, height } = pictureSize(sprite);
+  const { width, height } = frameSize(sprite);
   return { x: x - width / 2, y: y - height, width, height };
 }
 

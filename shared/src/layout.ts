@@ -73,31 +73,46 @@ export const WALL_PROPS: readonly Prop[] = [
 /** The left edge of the daylight that each window throws on the floor. */
 export const DAYLIGHT: readonly number[] = [84, 754];
 
+/** The sheets of what stands on the floor or rests on furniture in variants, and their pictures by their order in each. */
+const DESKS = 'desks';
+const DESK = { tidy: 0, ringed: 1, old: 2 } as const;
+const PLANTS = 'plants';
+const PLANT = { leafy: 0, cactus: 1, longLeaves: 2, dry: 3 } as const;
+const COMPUTERS = 'computers';
+const COMPUTER = { monitor: 0, laptop: 1 } as const;
+const MUGS = 'mugs';
+const MUG = { red: 0, duck: 1, green: 2, purple: 3 } as const;
+/** The mug that people carry after they used the coffee machine. */
+export const CARRIED_MUG = { sprite: MUGS, frame: MUG.red } as const;
+const PAPERS = 'papers';
+const PAPER = { folder: 0, stack: 1, messy: 2 } as const;
+
 export const PROPS: readonly Prop[] = [
-  { sprite: 'plant', x: 30, y: 134, shadow: 34 },
-  { sprite: 'desk', x: 134, y: 154, shadow: 112 },
-  { sprite: 'computer', x: 130, y: 118, lift: 40 },
-  { sprite: 'mug', x: 168, y: 114, lift: 41 },
-  { sprite: 'papers', x: 94, y: 116, lift: 41 },
+  { sprite: PLANTS, frame: PLANT.leafy, x: 30, y: 134, shadow: 34 },
+  { sprite: DESKS, frame: DESK.ringed, x: 134, y: 154, shadow: 112 },
+  { sprite: COMPUTERS, frame: COMPUTER.monitor, x: 130, y: 118, lift: 40 },
+  { sprite: MUGS, frame: MUG.red, x: 168, y: 114, lift: 41 },
+  { sprite: PAPERS, frame: PAPER.messy, x: 94, y: 116, lift: 41 },
   { sprite: 'bookshelf', x: 292, y: 126, shadow: 66 },
   { sprite: 'cooler', x: 690, y: 126, shadow: 28 },
-  { sprite: 'plant', x: 926, y: 134, shadow: 34 },
+  { sprite: PLANTS, frame: PLANT.cactus, x: 926, y: 134, shadow: 34 },
   { sprite: 'sofa', x: 450, y: 372, shadow: 112 },
   { sprite: 'low-table', x: 450, y: 424, shadow: 74 },
-  { sprite: 'mug', x: 432, y: 404, lift: 21 },
-  { sprite: 'papers', x: 468, y: 406, lift: 21 },
-  { sprite: 'desk', x: 150, y: 350, shadow: 112 },
-  { sprite: 'computer', x: 146, y: 314, lift: 40 },
-  { sprite: 'papers', x: 188, y: 312, lift: 41 },
-  { sprite: 'desk', x: 150, y: 520, shadow: 112 },
-  { sprite: 'papers', x: 124, y: 482, lift: 42 },
-  { sprite: 'mug', x: 180, y: 480, lift: 43 },
+  { sprite: MUGS, frame: MUG.duck, x: 432, y: 404, lift: 21 },
+  { sprite: PAPERS, frame: PAPER.stack, x: 468, y: 406, lift: 21 },
+  { sprite: DESKS, frame: DESK.tidy, x: 150, y: 350, shadow: 112 },
+  { sprite: COMPUTERS, frame: COMPUTER.monitor, x: 146, y: 314, lift: 40 },
+  { sprite: PAPERS, frame: PAPER.stack, x: 188, y: 312, lift: 41 },
+  { sprite: DESKS, frame: DESK.old, x: 150, y: 520, shadow: 112 },
+  { sprite: COMPUTERS, frame: COMPUTER.laptop, x: 152, y: 484, lift: 41 },
+  { sprite: PAPERS, frame: PAPER.folder, x: 124, y: 482, lift: 42 },
+  { sprite: MUGS, frame: MUG.purple, x: 180, y: 480, lift: 43 },
   { sprite: 'meeting-table', x: 760, y: 380, shadow: 170 },
-  { sprite: 'papers', x: 706, y: 334, lift: 50 },
-  { sprite: 'papers', x: 812, y: 344, lift: 50 },
-  { sprite: 'mug', x: 832, y: 326, lift: 56 },
-  { sprite: 'plant', x: 30, y: 622, shadow: 34 },
-  { sprite: 'plant', x: 926, y: 622, shadow: 34 },
+  { sprite: PAPERS, frame: PAPER.messy, x: 706, y: 334, lift: 50 },
+  { sprite: PAPERS, frame: PAPER.folder, x: 812, y: 344, lift: 50 },
+  { sprite: MUGS, frame: MUG.green, x: 832, y: 326, lift: 56 },
+  { sprite: PLANTS, frame: PLANT.longLeaves, x: 30, y: 622, shadow: 34 },
+  { sprite: PLANTS, frame: PLANT.dry, x: 926, y: 622, shadow: 34 },
   { sprite: 'bin', x: 244, y: 516, shadow: 26 },
 ];
 
