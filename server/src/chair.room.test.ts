@@ -1,7 +1,7 @@
 import { CloseCode, Room, type Server } from '@colyseus/core';
 import { schema, t } from '@colyseus/schema';
 import { Client, type Room as ClientRoom } from '@colyseus/sdk';
-import { CHAIRS, DEFAULT_LOOK, Floor, FLOOR_BOUNDS, OBSTACLES, OfficeRoomState, ROOM_NAME, type ChairId } from '@retroquack/shared';
+import { CHAIRS, DEFAULT_LOOK, Floor, FLOOR_BOUNDS, OBSTACLES, OfficeRoomState, ROOM_NAME, THROW_FLIGHT_MS, type ChairId, type ServerMessages } from '@retroquack/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createOfficeDeps, startServer } from './createServer.ts';
 import type { OfficeDeps } from './OfficeDeps.ts';
@@ -64,7 +64,7 @@ afterAll(async () => {
 async function join<State>(name: string, State: new () => State, options: object): Promise<ClientRoom<unknown, State>> {
   const client = new Client(`http://localhost:${PORT}`);
   const room = (await client.join(ROOM_NAME, { key: KEY, character: { name, look: DEFAULT_LOOK }, ...options }, State as never)) as unknown as ClientRoom<unknown, State>;
-  for (const type of ['marks', 'clock', 'rideStarted', 'bump', 'correct']) {room.onMessage(type, () => {});}
+  for (const type of ['marks', 'clock', 'rideStarted', 'bump', 'correct', 'thrown']) {room.onMessage(type, () => {});}
   await vi.waitFor(() => expect((room.state as OfficeRoomState).people?.get(room.sessionId)).toBeDefined());
   return room;
 }
@@ -138,6 +138,30 @@ describe('the chairs in the room', () => {
     const seen = ({ state }: Office | OldOffice) => [...state.people].map(([id, { name, x, y }]) => [id, name, x, y]);
     await vi.waitFor(() => expect(seen(old)).toEqual(seen(luis)));
     for (const room of [old, luis, eva]) {await room.leave();}
+  });
+
+  it('keep a page of 0.17.0 in step while throws leave marks, which it never receives', async () => {
+    // The decoder warns about what its schema cannot place, which is the first sign of a field that an old page must not get.
+    const warned = vi.spyOn(console, 'warn');
+    const old: OldOffice = await join('Ana', State017, {});
+    const luis = await enter('Luis');
+    const heard: ServerMessages['thrown'][] = [];
+    old.onMessage('thrown', (thrown: ServerMessages['thrown']) => heard.push(thrown));
+    const person = luis.state.people.get(luis.sessionId);
+    luis.send('throw', { kind: 'tomato', x: Math.round(person?.x ?? 0), y: Math.round(person?.y ?? 0) });
+    await vi.waitFor(() => expect(heard).toHaveLength(1));
+    expect(heard[0]).toMatchObject({ thrower: luis.sessionId, kind: 'tomato' });
+    time += THROW_FLIGHT_MS;
+    await vi.waitFor(() => expect(luis.state.floorMarks?.size).toBeGreaterThan(0));
+    // What it reads after the marks would be garbled by them, so a step taken afterwards is what it must still see.
+    await approach(old, PURPLE);
+    old.send('ride', { on: true });
+    await vi.waitFor(() => expect(old.state.chair?.rider).toBe(old.sessionId));
+    expect('floorMarks' in old.state).toBe(false);
+    await vi.waitFor(() => expect(old.state.people.get(luis.sessionId)?.x).toBe(person?.x));
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
+    for (const room of [old, luis]) {await room.leave();}
   });
 
   it('keep the list of who comes back after a lost connection, and of who shares it', async () => {

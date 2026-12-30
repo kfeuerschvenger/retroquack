@@ -24,8 +24,21 @@ const TIPPING = 0.5;
 const THINNING = { broken: 0.85, last: 0.6 };
 const PUFF_ALPHA = [1, 1, THINNING.broken, THINNING.last];
 
+/** The columns of the sheets of what a throw flings: a round drop and a falling one, and the turns of a flake of paper. */
+export const DROP = { round: 0, falling: 1 } as const;
+export const BIT_TURNS = 4;
+/** How long a drop and a flake are in the air, off the floor and off a body, and how long a flake shows each of its turns. */
+const DROP_MS = 260;
+const SHED_DROP_MS = 320;
+const BIT_MS = 420;
+const BIT_TURN_MS = 60;
+/** The share of its fall after which a drop stretches. */
+const STRETCHED = 0.6;
+/** Scales `share * (1 - share)`, which is a quarter at its most, to the whole height of a jump. */
+const JUMP_PEAK = 4;
+
 /** Where a speck lies: on the floor under everybody, resting on it as a feather, or in the air in front of them. */
-export type Layer = 'dust' | 'restingFeather' | 'fallingFeather';
+export type Layer = 'dust' | 'restingFeather' | 'fallingFeather' | 'juice' | 'scraps';
 
 /** How a speck looks at an age: its frame in its sheet, how far it is from where it was born, and how opaque it is. */
 export interface Pose {
@@ -117,7 +130,41 @@ function feather({ colour, height, aside = 0, lead = 1 }: FeatherFall): Speck {
   };
 }
 
+/** Where a flung speck ends, from the point of the burst, and how high it jumps on the way. */
+interface Way {
+  dx: number;
+  dy: number;
+  high: number;
+}
+
+/** A speck that jumps out of a point and is gone where it comes down. */
+function fling(layer: Layer, lifespan: number, { dx, dy, high }: Way, frame: (share: number) => number): Speck {
+  return {
+    layer,
+    lifespan,
+    pose(share, into) {
+      into.frame = frame(share);
+      into.dx = Math.round(dx * share);
+      into.dy = Math.round(dy * share - JUMP_PEAK * high * share * (1 - share));
+      into.alpha = 1;
+    },
+  };
+}
+
+const drops = (lifespan: number, ways: readonly Way[]): Speck[] => ways.map((way) => fling('juice', lifespan, way, (share) => (share < STRETCHED ? DROP.round : DROP.falling)));
+
+/** Flakes of paper, each of which starts at another turn. */
+const flakes = (ways: readonly Way[]): Speck[] => ways.map((way, index) => fling('scraps', BIT_MS, way, (share) => (index + Math.floor((share * BIT_MS) / BIT_TURN_MS)) % BIT_TURNS));
+
 export const BURSTS = {
+  /** A tomato pops on the floor. */
+  splash: drops(DROP_MS, [{ dx: -17, dy: -3, high: 12 }, { dx: 15, dy: -5, high: 15 }, { dx: -10, dy: 6, high: 8 }, { dx: 19, dy: 4, high: 9 }]),
+  /** Juice that somebody sheds, from their chest down to the floor. */
+  shedJuice: drops(SHED_DROP_MS, [{ dx: -13, dy: 24, high: 9 }, { dx: 12, dy: 22, high: 12 }, { dx: -6, dy: 29, high: 5 }, { dx: 16, dy: 27, high: 6 }]),
+  /** A ball of paper lands on the floor. */
+  scraps: flakes([{ dx: -20, dy: -5, high: 16 }, { dx: -11, dy: 7, high: 10 }, { dx: 9, dy: -9, high: 20 }, { dx: 17, dy: 6, high: 11 }, { dx: -3, dy: 10, high: 7 }]),
+  /** Paper that somebody sheds. */
+  shedScraps: flakes([{ dx: -17, dy: 22, high: 12 }, { dx: -8, dy: 30, high: 6 }, { dx: 8, dy: 19, high: 15 }, { dx: 15, dy: 27, high: 8 }, { dx: -2, dy: 31, high: 4 }]),
   /** A step of somebody who walks on one coffee. */
   scuff: [puff({ size: PUFF.small, life: 750 })],
   /** A step of a runner, which lives long enough for a trail of four or five. */

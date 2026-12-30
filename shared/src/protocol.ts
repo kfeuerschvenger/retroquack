@@ -137,7 +137,7 @@ export interface ServerMessages {
   /** A chair ran into the person with this id. It happens once, so it is not replayed to whoever joins later. */
   bump: { id: string };
   /** Somebody threw something. `hit` is who was at the landing point, or null. It happens once, so it is not replayed to whoever joins later. */
-  thrown: { thrower: string; kind: ThrowKind; from: Point; to: Point; hit: string | null };
+  thrown: { thrower: string; kind: ThrowKind; from: Point; to: Point; hit: string | null; mark: number | null };
   /** The facilitator struck the gong and focus mode turned on. It happens once, so it is not replayed to whoever joins later. */
   gong: Record<string, never>;
   facilitatorAnswer: FacilitatorAnswer;

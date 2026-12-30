@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Avatar } from './Avatar.ts';
 import { officeFrameIndex } from './officeSheet.ts';
 
-vi.mock('phaser', () => ({ default: { Animations: { Events: { ANIMATION_COMPLETE: 'animationcomplete' } } } }));
+vi.mock('phaser', () => ({ default: { Animations: { Events: { ANIMATION_COMPLETE: 'animationcomplete' } }, TintModes: { FILL: 1 } } }));
 vi.mock('./looks.ts', () => ({ looksOf: () => ({ acquire: async (text: string) => text, release: () => {}, winged: (text: string) => text.startsWith('winged') }) }));
 vi.mock('./textures.ts', () => ({ shadowTexture: () => 'shadow' }));
 const { explode } = vi.hoisted(() => ({ explode: vi.fn() }));
@@ -32,6 +32,9 @@ function picture() {
     setPosition: () => made,
     setTexture: () => made,
     setAlpha: () => made,
+    setTint: vi.fn(() => made),
+    setTintMode: vi.fn(() => made),
+    clearTint: vi.fn(() => made),
     setText: () => made,
     play: vi.fn((asked: string | { key: string; startFrame: number }, keepGoing?: boolean) => {
       const config = typeof asked === 'string' ? { key: asked, startFrame: 0 } : asked;
@@ -117,6 +120,40 @@ describe('the pose of an avatar', () => {
     expect(frame(false)).toBe('emote');
     expect(frame(true)).toBe('run');
     expect(frame(false)).toBe('idle');
+  });
+});
+
+describe('an avatar that a throw hits', () => {
+  it('is white for a moment and then as it was, however often it is asked', async () => {
+    const { avatar, sprite } = await dressed();
+    avatar.hit(1000);
+    for (const time of [1000, 1040, 1080, 1100]) {avatar.jolt(time, false);}
+    expect(sprite.setTint).toHaveBeenCalledExactlyOnceWith(0xffffff);
+    expect(sprite.setTintMode).toHaveBeenCalledExactlyOnceWith(1);
+    expect(sprite.clearTint).toHaveBeenCalledOnce();
+  });
+
+  it('gets its colours back at once when reduced motion is turned on meanwhile', async () => {
+    const { avatar, sprite } = await dressed();
+    avatar.hit(1000);
+    avatar.jolt(1000, false);
+    avatar.jolt(1016, true);
+    expect(sprite.clearTint).toHaveBeenCalledOnce();
+    expect(avatar.chest.x).toBe(100);
+  });
+
+  it('shakes one way at a time, with a stagger before the blow and the blow before the coffee', async () => {
+    const { avatar } = await dressed();
+    avatar.cups = 3;
+    const offset = (time: number) => {
+      avatar.jolt(time, false);
+      return Math.abs(avatar.chest.x - 100);
+    };
+    avatar.stagger(1000);
+    avatar.hit(1000);
+    expect([0, 20, 40, 60, 80, 100].map((passed) => offset(1000 + passed))).toEqual([3, 3, 3, 3, 3, 3]);
+    avatar.hit(5000);
+    expect([0, 20, 40, 60, 80, 100].map((passed) => offset(5000 + passed))).toEqual([1, 1, 1, 1, 1, 1]);
   });
 });
 

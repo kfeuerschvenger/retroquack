@@ -1,9 +1,9 @@
 import { CHAIRS, type ChairId } from './layout.ts';
 
 /**
- * The bridge to the pages of 0.17.0, which stay usable while they stay open. Such a page knows a single chair, this one: it reads `chair` of the room state, sends `ride` without naming a chair, loads the single pictures of the purple chair that `tools/pixelart/office.py` still writes, and does not send `knowsLaterState` when it enters, so it receives nothing that is behind `view()`.
+ * The bridge to the pages of 0.17.0, which stay usable while they stay open. Such a page knows a single chair, this one: it reads `chair` of the room state, sends `ride` without naming a chair, loads the single pictures of the purple chair and the splats of the throws that `tools/pixelart/office.py` still writes, and does not send `knowsLaterState` when it enters, so it receives nothing that is behind `view()`.
  *
- * The bridge can go once 0.17.1 is deployed and no page of 0.17.0 is left, which is with the release after 0.17.1: remove this constant, the default of the chair in `ride` and the single pictures, and declare `chair` of the state as `t.ref(ChairState).deprecated(false)`. The field keeps its place there, because a page decodes by position and without it the pages of 0.17.1 would read every later field as another. Without the `false` the server does not start. The view and its flag stay, for the state behind them.
+ * The bridge can go once 0.17.1 is deployed and no page of 0.17.0 is left, which is with the release after 0.17.1: remove this constant, the default of the chair in `ride` and those pictures, and declare `chair` of the state as `t.ref(ChairState).deprecated(false)`. The field keeps its place there, because a page decodes by position and without it the pages of 0.17.1 would read every later field as another. Without the `false` the server does not start. The view and its flag stay, for the state behind them.
  */
 export const LEGACY_CHAIR: ChairId = 'purpleChair';
 

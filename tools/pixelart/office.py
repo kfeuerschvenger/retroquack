@@ -707,8 +707,10 @@ SPRITES = {
     **{f"chair-{facing}": lambda facing=facing: chair(SINGLE_PICTURES, facing) for facing in FACINGS},
     "chair-back": lambda: chair_back(SINGLE_PICTURES),
     "daze": daze,
+    # The buttons of the throws show these two.
     "paper-ball": paper_ball,
     "tomato": tomato,
+    # The splats are for a page of 0.17.0 and go with the single pictures of the chair.
     "splat-tomato": splat_tomato,
     "splat-paper": splat_paper,
     "cabinet-closed": lambda: cabinet(False),

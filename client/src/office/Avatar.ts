@@ -5,6 +5,7 @@ import type { LampWearer } from './EventShow.ts';
 import { shakeOffset, showsCup } from './coffeeLook.ts';
 import { setDepthIfChanged } from './depth.ts';
 import { effectsOf } from './Effects.ts';
+import { HitLook } from './hitLook.ts';
 import { looksOf, type LookTextures } from './looks.ts';
 import { FLAP_POSES, FLIGHT_PACE, officeFrameIndex, poseOf, type OfficeAnimation } from './officeSheet.ts';
 import { isRetryable } from './paint.ts';
@@ -31,12 +32,13 @@ const FLAP: OfficeAnimation = 'flap';
 const OPEN_WINGS = FLAP_POSES.spread;
 /** How long to wait before a failed download starts again. */
 const RETRY_MS = 10_000;
+const WHITE = 0xffffff;
 /** The look that is drawn when the one that a person chose cannot be. */
 const DEFAULT_TEXT = JSON.stringify(DEFAULT_LOOK);
 /** Where the cup of a caffeinated person sits, from the feet. */
 const CUP_OFFSET = { x: 16, y: 40 };
-/** How high over the feet the middle of the body is. */
-const CHEST_HEIGHT = 30;
+/** How high over the feet a throw strikes a body: low enough for the pop of a tomato to leave the face in view. */
+const CHEST_HEIGHT = 22;
 /** Names stay above the furniture and below the bubbles. */
 const NAME_DEPTH = 945;
 /** Goes before the name of whoever holds the role of facilitator. */
@@ -53,6 +55,10 @@ export class Avatar {
   /** When a chair last ran into this person. */
   private bumpedAt = Number.NEGATIVE_INFINITY;
   private readonly daze: Phaser.GameObjects.Image;
+  /** What the throws that hit this person do to them. */
+  private readonly blows = new HitLook();
+  /** Whether the character is drawn white. */
+  private white = false;
   /** How far to the side the character is drawn while it shakes or staggers. */
   private jitter = 0;
   /** Where it stands on the floor, which floating does not change. The camera follows this. */
@@ -120,7 +126,7 @@ export class Avatar {
     return this.y - this.lift - (this.seated ? SEAT_LIFT : 0);
   }
 
-  /** The middle of the body as it is drawn, where a throw leaves its splat. */
+  /** The middle of the body as it is drawn, where a throw strikes. */
   get chest(): Point {
     return { x: this.x + this.jitter, y: this.feet - CHEST_HEIGHT };
   }
@@ -160,14 +166,29 @@ export class Avatar {
     if (this.lift === 0) {this.raise('crash', this.x, this.y);}
   }
 
-  /** Shows the effect of the coffee and of a bump at a moment. It runs each frame, and draws again only when something changes. */
+  /** A throw hit this person. */
+  hit(time: number): void {
+    this.blows.strike(time);
+  }
+
+  /** Shows the effect of the coffee, of a bump and of a throw at a moment. It runs each frame, and draws again only when something changes. */
   jolt(time: number, reducedMotion: boolean): void {
     this.cup.setVisible(showsCup(this.cups, reducedMotion));
     this.daze.setVisible(showsDaze(this.bumpedAt, time, reducedMotion));
-    const jitter = shakeOffset(this.cups, time, reducedMotion) + staggerOffset(this.bumpedAt, time, reducedMotion);
+    this.flash(this.blows.flashing(time, reducedMotion));
+    // One shake at a time, the stronger first, so that two never cancel each other out into a stutter.
+    const jitter = staggerOffset(this.bumpedAt, time, reducedMotion) || this.blows.shake(time, reducedMotion) || shakeOffset(this.cups, time, reducedMotion);
     if (jitter === this.jitter) {return;}
     this.jitter = jitter;
     this.draw();
+  }
+
+  /** Fills the character with white, or gives it back its colours. The Canvas renderer draws no tint, and shows no flash. */
+  private flash(white: boolean): void {
+    if (white === this.white) {return;}
+    this.white = white;
+    if (white) {this.sprite.setTint(WHITE).setTintMode(Phaser.TintModes.FILL);}
+    else {this.sprite.clearTint();}
   }
 
   /** Draws the character, its name and its emotes over the floor, while the shadow stays on it. */

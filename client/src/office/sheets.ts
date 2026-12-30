@@ -12,4 +12,10 @@ export const OFFICE_SHEETS = {
   puffs: { frameWidth: 24, frameHeight: 16 },
   feathers: { frameWidth: 16, frameHeight: 12 },
   chairs: { frameWidth: TILE, frameHeight: TILE },
+  'throw-marks': { frameWidth: 32, frameHeight: 18 },
+  'throw-balls': { frameWidth: 16, frameHeight: 16 },
+  'tomato-pop': { frameWidth: 32, frameHeight: 22 },
+  'juice-drops': { frameWidth: 8, frameHeight: 8 },
+  'paper-bits': { frameWidth: 10, frameHeight: 8 },
+  'flight-shadows': { frameWidth: 10, frameHeight: 6 },
 } as const;
