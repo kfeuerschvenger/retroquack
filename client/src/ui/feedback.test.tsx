@@ -39,12 +39,12 @@ describe('the suggestion box in the office', () => {
   it('has a label that opens it, for the pointer and for the keyboard', async () => {
     const bridge = new OfficeBridge();
     bridge.update({ objects: { feedback: box }, highlight: { id: 'feedback', by: 'key' } });
-    const opened = vi.fn();
-    bridge.on('open', opened);
+    const used = vi.fn();
+    bridge.on('use', used);
     render(<ObjectLabel bridge={bridge} id="feedback" />);
     expect(screen.getByText(es.objects.feedback.name)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: new RegExp(es.objects.feedback.action) }));
-    expect(opened).toHaveBeenCalledWith('feedback');
+    expect(used).toHaveBeenCalledWith('feedback');
   });
 });
 

@@ -40,6 +40,8 @@ export const es = {
     key: 'Enter',
     pointer: 'Clic',
   },
+  walkingTo: (name: string) => `Caminando hacia: ${name}`,
+  refusedOnTheWay: (name: string, reason: string) => `${name}: ${reason}`,
   coffee: { cups: (count: number) => `${count} de 3 tazas`, waiting: (clock: string) => `Espera ${clock} para otra taza` },
   chair: { mine: 'Vas tú: pulsa para bajarte', taken: 'Alguien va en la silla', waiting: (clock: string) => `Espera ${clock} para volver a subirte` },
   sound: { mute: 'Silenciar' },

@@ -28,6 +28,12 @@ export class DuckFlock {
     this.ducks.get(event.id)?.act(event);
   }
 
+  /** Where a duck stands, or null when it is gone or a poke would do nothing. */
+  pokeableAt(id: string): Point | null {
+    const duck = this.ducks.get(id);
+    return duck?.pokeable ? duck.floor : null;
+  }
+
   update(time: number, seconds: number, float: number): void {
     for (const duck of this.ducks.values()) {duck.update(time, seconds, float);}
     for (const duck of this.leaving) {

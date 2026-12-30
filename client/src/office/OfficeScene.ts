@@ -7,24 +7,25 @@ import { assetUrl } from '../assetUrl.ts';
 import type { Highlight, OfficeBridge, ScreenRect } from '../bridge/officeBridge.ts';
 import { voteOf } from '../net/retroTexts.ts';
 import type { OfficeSession } from '../net/session.ts';
-import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, triggerObject, usableNow, type ObjectId } from '../objects/registry.ts';
+import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, triggerObject, usableNow, type ObjectId, type WindowId } from '../objects/registry.ts';
 import { Avatar } from './Avatar.ts';
 import { addBackdrop } from './backdrop.ts';
 import { ChairView } from './ChairView.ts';
 import { applyMotion, cameraFollow, cameraZoom, screenTop, standingOffset } from './camera.ts';
 import { DuckFlock } from './DuckFlock.ts';
+import { Errand } from './errand.ts';
 import { rainIsFalling } from './duckRain.ts';
 import { EventShow, type LampWearer, type ShowFrame } from './EventShow.ts';
 import { beaconElapsed, eventView, floatHeight } from './eventView.ts';
 import { Furniture } from './Furniture.ts';
-import { nearestYielding, objectToFace } from './reach.ts';
+import { isWithin, nearestYielding, REACH } from './reach.ts';
 import { warmShaders } from './shaderWarmup.ts';
 import { OFFICE_SHEETS } from './sheets.ts';
 import { createTexture, daylightTexture, shadowTexture } from './textures.ts';
+import { duckTarget, objectTarget } from './targets.ts';
 import { snapAim, ThrowAim, type AimBody } from './throwAim.ts';
 import { THROW_SPRITES, ThrowView } from './ThrowView.ts';
 import { Track } from './Track.ts';
-import { useInPlace } from './useInPlace.ts';
 
 const SHADOW_DEPTH = 1;
 const OFFICE_SPRITES = [
@@ -100,6 +101,7 @@ export class OfficeScene extends Phaser.Scene {
   private readonly frame: ShowFrame = { view: null, beacon: null, reducedMotion: false, wearers: this.wearers, glows: this.glows, top: { x: 0, y: 0 } };
   private keys!: Keys;
   private path: Point[] = [];
+  private errand!: Errand;
   private lastSent: Point = { x: 0, y: 0 };
   /** The stretches walked since the last report, which the server checks when the straight line to the end would cut a corner. */
   private trail: Point[] = [];
@@ -149,7 +151,8 @@ export class OfficeScene extends Phaser.Scene {
       now: () => performance.now(),
       throwAt: (kind, target) => this.session.throwAt(kind, target),
     });
-    this.flock = new DuckFlock(this, (duck) => this.throwAim.clickTarget(() => this.session.pokeDuck(duck)));
+    this.errand = this.buildErrand();
+    this.flock = new DuckFlock(this, (duck) => this.throwAim.clickTarget(() => this.pokeDuck(duck)));
     this.throws = new ThrowView(this);
     this.buildAtmosphere();
     this.show = new EventShow(this);
@@ -179,6 +182,8 @@ export class OfficeScene extends Phaser.Scene {
     this.drawChair();
     this.drawThrows(now);
     this.updateFurniture();
+    // Last, so that it reads where the ducks and the chair are drawn in this frame.
+    this.errand.step(now);
   }
 
   /** Draws the running event of the red button. It only changes what is seen: everybody stands and walks where they did. Without an event it draws nothing and allocates nothing, past the one time that puts the office back. */
@@ -280,6 +285,8 @@ export class OfficeScene extends Phaser.Scene {
     };
     keyboard.on('keydown-ENTER', use);
     keyboard.on('keydown-E', use);
+    // A window or a dialog that takes Escape prevents its default, which Phaser then leaves alone, and no walk goes on behind one.
+    keyboard.on('keydown-ESC', () => this.errand.letGo());
 
     this.marker = this.add.image(0, 0, shadowTexture(this, MARKER_WIDTH)).setTint(MARKER_TINT).setTintMode(Phaser.TintModes.FILL).setDepth(2).setAlpha(0);
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
@@ -298,12 +305,8 @@ export class OfficeScene extends Phaser.Scene {
       this.bridge.update({ objects, zones });
     });
     this.unsubscribe = [
-      this.bridge.on('open', (id) => {
-        this.find(id).open();
-        this.walkTo(this.find(id).spot);
-      }),
-      // An object without a window does its own thing where it stands. It counts as used, so that it stops asking for attention.
-      this.bridge.on('act', (id) => useInPlace(id, { item: this.find(id), at: this.me, walkTo: (point) => this.walkTo(point) }, { session: this.session, bridge: this.bridge })),
+      this.bridge.on('use', (id) => this.use(id)),
+      this.bridge.on('open', (id) => this.showOpen(id)),
       this.bridge.on('filed', (id) => this.find(id).close()),
       this.bridge.on('walkTo', (point) => {
         if (this.session.getConnection().online) {this.walkTo(point);}
@@ -311,7 +314,7 @@ export class OfficeScene extends Phaser.Scene {
       this.bridge.on('focusObject', (id) => (this.focused = id)),
       this.session.onState(() => this.syncState()),
       this.session.on('correct', (point) => {
-        this.path = [];
+        this.errand.cancel();
         this.trail = [];
         this.lastSent = point;
         this.me.place(point);
@@ -370,6 +373,7 @@ export class OfficeScene extends Phaser.Scene {
       stop();
     }
     this.unsubscribe = [];
+    this.errand.cancel();
     this.me.stop();
     for (const { avatar } of this.colleagues.values()) {avatar.stop();}
   }
@@ -428,10 +432,57 @@ export class OfficeScene extends Phaser.Scene {
     return !this.bridge.inputLocked && this.session.getConnection().online;
   }
 
+  private buildErrand(): Errand {
+    return new Errand({
+      at: this.me,
+      free: () => this.canMove(),
+      aiming: () => this.bridge.getState().aim !== null,
+      endAim: () => this.bridge.update({ aim: null }),
+      route: (to) => this.floor.findPath(this.me, to),
+      walking: () => this.path.length > 0,
+      follow: (path) => (this.path = path),
+      halt: () => (this.path = []),
+      mark: (point) => this.showMarker(point),
+      heading: (heading) => this.bridge.update({ heading }),
+      tell: (refusal) => this.bridge.update({ refusal }),
+    });
+  }
+
+  private use(id: ObjectId): void {
+    const item = this.find(id);
+    const face = () => this.turnTo(item.facingPoint(this.me));
+    this.errand.seek(objectTarget(id, { item, face }, { session: this.session, bridge: this.bridge }), performance.now());
+  }
+
+  private pokeDuck(id: string): void {
+    const poke = (at: Point) => {
+      this.turnTo(at);
+      this.session.pokeDuck(id);
+    };
+    this.errand.seek(duckTarget(id, () => this.flock.pokeableAt(id), poke), performance.now());
+  }
+
+  /** A window that opens ends any walk. The board button also opens one from here, so whoever is next to the object turns to it. */
+  private showOpen(id: WindowId): void {
+    this.errand.cancel();
+    const item = this.find(id);
+    item.open();
+    if (isWithin(this.me, item.spot, REACH)) {this.turnTo(item.facingPoint(this.me));}
+  }
+
+  private turnTo({ x, y }: Point): void {
+    this.me.direction = facing(x - this.me.x, y - this.me.y, this.me.direction);
+  }
+
+  /** Walks to a place of the floor, which takes the place of a walk to a thing. */
   private walkTo(target: Point): void {
+    this.errand.cancel();
     this.path = this.floor.findPath(this.me, target);
     const goal = this.path.at(-1);
-    if (!goal) {return;}
+    if (goal) {this.showMarker(goal);}
+  }
+
+  private showMarker(goal: Point): void {
     this.tweens.killTweensOf(this.marker);
     this.marker.setPosition(goal.x, goal.y).setAlpha(MARKER_ALPHA);
     this.tweens.add({ targets: this.marker, alpha: 0, duration: 700 });
@@ -449,7 +500,7 @@ export class OfficeScene extends Phaser.Scene {
     const stride = seconds * travelSpeed(me.cups, me.riding);
     let next: Point = before;
     if (dx !== 0 || dy !== 0) {
-      this.path = [];
+      this.errand.cancel();
       next = walkKeys(this.floor, before, dx, dy, stride, this.trail);
     } else if (this.path.length > 0 && this.session.getConnection().online) {
       const walk = walkPath(before, this.path, stride, this.trail);
@@ -460,7 +511,6 @@ export class OfficeScene extends Phaser.Scene {
     }
     const moved = next.x !== before.x || next.y !== before.y;
     me.direction = facing(dx, dy, me.direction);
-    if (!moved && this.bridge.inputLocked && objectToFace(this.furniture, me, Boolean(this.session.state.chair?.rider))) {me.direction = 'up';}
     me.place(next);
     me.animate(moved, seconds, this.reducedMotion);
     if (moved) {this.bridge.update({ hasMoved: true });}
@@ -486,7 +536,8 @@ export class OfficeScene extends Phaser.Scene {
   private highlighted(): Highlight | null {
     if (this.bridge.inputLocked) {return null;}
     const hovered = this.furniture.find((item) => item.hovered)?.id;
-    const reachable = this.focused ?? this.nearFurniture()?.id;
+    // An object that was refused on the way shows its label, which says why.
+    const reachable = this.bridge.getState().refusal?.id ?? this.focused ?? this.nearFurniture()?.id;
     if (hovered && hovered !== reachable) {return { id: hovered, by: 'pointer' };}
     return reachable ? { id: reachable, by: 'key' } : null;
   }

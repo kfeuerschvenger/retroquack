@@ -46,8 +46,8 @@ export const PLACES = {
   redButton: { at: { x: 282, y: 387 }, spot: { x: 282, y: 405 }, obstacle: { x: 267, y: 371, width: 30, height: 16 } },
   /** The duck crate stands on the open floor at the lower right, below the meeting table and clear of the vote zones. */
   duckCrate: { at: { x: 860, y: 500 }, spot: { x: 860, y: 518 }, obstacle: { x: 842, y: 484, width: 36, height: 16 } },
-  /** The coffee machine is the counter against the wall, at the right of the water cooler. The counter is furniture with its own obstacle. */
-  coffee: { at: { x: 800, y: 138 }, spot: { x: 800, y: 156 } },
+  /** The coffee machine is the counter against the wall, at the right of the water cooler. The counter is furniture with its own obstacle. A character stands in front of the machine, which is on the left of the counter. */
+  coffee: { at: { x: 800, y: 138 }, spot: { x: 782, y: 156 } },
   /** The rolling chair by the upper left desk. It moves, so it takes no floor and these are only where it starts. */
   chair: { at: CHAIR_HOME, spot: CHAIR_HOME },
 } as const satisfies Record<string, Place>;

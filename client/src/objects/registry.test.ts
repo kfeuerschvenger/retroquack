@@ -42,31 +42,24 @@ describe('the registry of objects', () => {
 });
 
 describe('using an object', () => {
-  it('opens the window of an object that has one', () => {
+  it('asks the office for every object alike, whether it opens a window or not', () => {
     const bridge = new OfficeBridge();
+    const used = vi.fn();
     const opened = vi.fn();
-    const acted = vi.fn();
+    bridge.on('use', used);
     bridge.on('open', opened);
-    bridge.on('act', acted);
     triggerObject(bridge, 'feedback');
-    expect(opened).toHaveBeenCalledWith('feedback');
-    expect(acted).not.toHaveBeenCalled();
+    triggerObject(bridge, 'redButton');
+    expect(used.mock.calls).toEqual([['feedback'], ['redButton']]);
+    expect(opened).not.toHaveBeenCalled();
   });
 
-  it('runs the action of an object that has none, without opening anything', () => {
+  it('runs the action of an object that has one, and nothing for a window object', () => {
     // A red button that plays a sound is one declaration, and the office needs nothing else to use it.
     const press = vi.fn();
     const objects = { board: { use: { kind: 'window' } }, redButton: { use: { kind: 'action', run: press } } } as const;
-    const bridge = new OfficeBridge();
-    const opened = vi.fn();
-    const acted = vi.fn();
-    bridge.on('open', opened);
-    bridge.on('act', acted);
-    triggerObject(bridge, 'redButton' as never, objects);
-    expect(opened).not.toHaveBeenCalled();
-    expect(acted).toHaveBeenCalledWith('redButton');
-    const context = { session: {} as OfficeSession, bridge } satisfies ObjectContext;
-    runAction('redButton' as never, context, objects);
+    const context = { session: {} as OfficeSession, bridge: new OfficeBridge() } satisfies ObjectContext;
+    runAction('redButton', context, objects);
     expect(press).toHaveBeenCalledWith(context);
     runAction('board', context, objects);
     expect(press).toHaveBeenCalledOnce();

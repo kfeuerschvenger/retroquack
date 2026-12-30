@@ -66,6 +66,14 @@ describe('an object that moves', () => {
   });
 });
 
+describe('what somebody turns to at an object', () => {
+  it('is straight ahead from anywhere in front of it, and the object itself from behind', () => {
+    const chair = chairOn(fakeScene().scene);
+    expect(chair.facingPoint({ x: PARKED.x + 40, y: PARKED.y + 1 })).toEqual({ x: PARKED.x + 40, y: PARKED.y });
+    expect(chair.facingPoint({ x: PARKED.x + 40, y: PARKED.y - 1 })).toEqual(PARKED);
+  });
+});
+
 describe('the back of the chair', () => {
   it('writes its depth only when the chair moves up or down', () => {
     const { scene, imageOf } = fakeScene();

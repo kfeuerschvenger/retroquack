@@ -18,6 +18,7 @@ import { ChairLabel } from './ui/ChairLabel.tsx';
 import { CoffeeLabel } from './ui/CoffeeLabel.tsx';
 import { DuckCrateLabel } from './ui/DuckCrateLabel.tsx';
 import { EmoteBar } from './ui/EmoteBar.tsx';
+import { ErrandAnnouncement } from './ui/ErrandAnnouncement.tsx';
 import { es } from './ui/es.ts';
 import { EventNotice } from './ui/EventNotice.tsx';
 import { FocusBanner } from './ui/FocusBanner.tsx';
@@ -185,6 +186,7 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
           </div>
           <ZoneLabels bridge={bridge} vote={vote} standing={standing} />
           <VoteAnnouncement vote={vote} />
+          <ErrandAnnouncement bridge={bridge} />
           {open !== 'board' && <VoteSlot placement="office" />}
           {version && <p className="version">{es.appVersion(version)}</p>}
           <a className="credits" href="/creditos.html" target="_blank" rel="noreferrer">

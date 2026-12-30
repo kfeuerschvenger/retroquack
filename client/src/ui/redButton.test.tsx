@@ -31,8 +31,8 @@ describe('why the red button is refused', () => {
 
 function label(restEndsAt: number) {
   const bridge = new OfficeBridge();
-  const acted = vi.fn();
-  bridge.on('act', acted);
+  const used = vi.fn();
+  bridge.on('use', used);
   bridge.update({ objects: { redButton: { x: 10, y: 10, width: 24, height: 40 } } });
   const session = { onState: () => () => {}, serverNow: () => 1000, state: { chaos: { event: '', restEndsAt } } };
   render(
@@ -42,23 +42,23 @@ function label(restEndsAt: number) {
       </RoomContext.Provider>
     </OfficeContext.Provider>,
   );
-  return { button: screen.getByRole('button'), acted };
+  return { button: screen.getByRole('button'), used };
 }
 
 describe('the label of the red button', () => {
   it('presses it while it is ready', async () => {
-    const { button, acted } = label(0);
+    const { button, used } = label(0);
     expect(button.textContent).toContain(es.objects.redButton.action);
     await userEvent.click(button);
-    expect(acted).toHaveBeenCalledWith('redButton');
+    expect(used).toHaveBeenCalledWith('redButton');
   });
 
   it('counts down its rest and does nothing while it rests', async () => {
-    const { button, acted } = label(91_000);
+    const { button, used } = label(91_000);
     expect(button.textContent).toContain(es.chaos.refused.resting('01:30'));
     expect(button.getAttribute('aria-disabled')).toBe('true');
     await userEvent.click(button);
-    expect(acted).not.toHaveBeenCalled();
+    expect(used).not.toHaveBeenCalled();
   });
 });
 

@@ -158,6 +158,17 @@ describe('the flock', () => {
     expect(bubbles[0]?.destroy).toHaveBeenCalledOnce();
   });
 
+  it('says where a duck stands only while it is there and can be poked', () => {
+    const { scene } = fakeScene();
+    const flock = new DuckFlock(scene, vi.fn());
+    flock.sync(stateWith(['resident']), 0, SETTLED);
+    expect(flock.pokeableAt('resident')).toEqual(expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }));
+    flock.sync(stateWith(['resident'], false, true), 66, SETTLED);
+    expect(flock.pokeableAt('resident')).toBeNull();
+    flock.sync(stateWith([]), 132, SETTLED);
+    expect(flock.pokeableAt('resident')).toBeNull();
+  });
+
   it('lets clicks through the ducks while they ignore pokes, and takes them again afterwards', () => {
     const { scene, spritesOf } = fakeScene();
     const flock = new DuckFlock(scene, vi.fn());
