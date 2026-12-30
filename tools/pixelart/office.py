@@ -1,4 +1,4 @@
-"""Draws the office: floor, walls, furniture and wall decoration, on the 32 px grid.
+"""Draws what stands and hangs in the office: furniture, objects and wall decoration, on the 32 px grid.
 
 Furniture is seen from the front and slightly above, so each piece shows a lit top surface and a darker front.
 
@@ -10,44 +10,7 @@ from __future__ import annotations
 from PIL import Image
 
 from canvas import BLUE, GREEN, INK, METAL, ORANGE, PINK, PURPLE, RED, TEAL, WHITE, WOOD, YELLOW, Canvas
-
-
-def floor(variant: int) -> Image.Image:
-    """A tile of long wooden planks, 8 px each.
-
-    Only one plank in four ends inside a tile, so boards span several tiles.
-    """
-    c = Canvas(32, 32)
-    joint_plank, joint_x = [(0, 21), (2, 9), (3, 26), (1, 14)][variant]
-    for plank in range(4):
-        y = plank * 8
-        c.rect(0, y, 32, 8, WOOD[4])
-        c.rect(0, y + 7, 32, 1, WOOD[3])
-    # One light streak and one dark one per tile. More than that reads as noise behind the characters.
-    c.rect((variant * 9 + 3) % 20, (variant * 2 + 1) % 4 * 8 + 3, 7, 1, WOOD[5])
-    c.rect((variant * 13 + 8) % 22, (variant + 2) % 4 * 8 + 5, 5, 1, WOOD[3])
-    c.rect(joint_x, joint_plank * 8, 1, 7, WOOD[3])
-    return c.image()
-
-
-def wall() -> Image.Image:
-    """A wall section, 32x96: cap, painted surface and skirting board."""
-    c = Canvas(32, 96)
-    c.rect(0, 0, 32, 10, TEAL[0])
-    c.rect(0, 9, 32, 1, INK)
-    c.rect(0, 10, 32, 76, TEAL[3])
-    c.rect(0, 10, 32, 3, TEAL[1])
-    c.rect(0, 13, 32, 2, TEAL[2])
-    c.rect(0, 62, 32, 24, TEAL[2])
-    c.rect(0, 61, 32, 1, TEAL[4])
-    c.rect(0, 62, 32, 1, TEAL[1])
-    c.rect(31, 63, 1, 23, TEAL[1])
-    c.rect(0, 63, 1, 23, TEAL[3])
-    c.rect(0, 86, 32, 9, METAL[4])
-    c.rect(0, 86, 32, 2, METAL[5])
-    c.rect(0, 93, 32, 2, METAL[3])
-    c.rect(0, 95, 32, 1, INK)
-    return c.image()
+from room import SURFACES
 
 
 def window() -> Image.Image:
@@ -362,21 +325,6 @@ def cabinet(opened: bool) -> Image.Image:
         c.rect(15, 41, 15, 1, METAL[5])
         c.rect(5, 50, 35, 3, METAL[0])
     c.outline()
-    return c.image()
-
-
-def rug() -> Image.Image:
-    """A soft rug with a border, 160x96."""
-    c = Canvas(160, 96)
-    c.rect(1, 1, 158, 94, TEAL[2])
-    for x, y in ((1, 1), (158, 1), (1, 94), (158, 94)):
-        c.px(x, y, None)
-    c.rect(5, 5, 150, 86, TEAL[4])
-    c.rect(7, 7, 146, 82, TEAL[3])
-    for y in range(12, 86, 12):
-        for x in range(13 + (y // 12 % 2) * 8, 148, 16):
-            c.pattern(x, y, [".a.", "aaa", ".a."], {"a": TEAL[4]})
-    c.outline(TEAL[1])
     return c.image()
 
 
@@ -870,11 +818,7 @@ def emote(name: str) -> Image.Image:
 
 
 SPRITES = {
-    "floor-1": lambda: floor(0),
-    "floor-2": lambda: floor(1),
-    "floor-3": lambda: floor(2),
-    "floor-4": lambda: floor(3),
-    "wall": wall,
+    **SURFACES,
     "window": window,
     "board-closed": lambda: board(False),
     "board-open": lambda: board(True),
@@ -892,7 +836,6 @@ SPRITES = {
     "plant": plant,
     "cabinet-closed": lambda: cabinet(False),
     "cabinet-open": lambda: cabinet(True),
-    "rug": rug,
     "clock": clock,
     "poster": poster,
     "bin": bin_,

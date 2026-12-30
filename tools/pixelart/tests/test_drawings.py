@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from build import drawings  # noqa: E402
 from canvas import PALETTE, Canvas  # noqa: E402
 from office import word  # noqa: E402
+from room import crack, dark_board, knot, nailed_plank, picture_trace, scratch, socket  # noqa: E402
 
 SPRITES = drawings()
 
@@ -22,7 +23,7 @@ def test_uses_only_palette_colours_and_full_opacity(name):
         assert alpha == 0 or f"{red:02x}{green:02x}{blue:02x}" in PALETTE
 
 
-@pytest.mark.parametrize("name", [name for name in SPRITES if name.startswith(("floor", "wall"))])
+@pytest.mark.parametrize("name", ["floor", "floor-tiles", "wall"])
 def test_tiles_have_no_holes(name):
     assert SPRITES[name].getchannel("A").getextrema() == (255, 255)
 
@@ -90,6 +91,59 @@ def test_each_throwable_and_its_splat_are_their_own_picture():
     pictures = [SPRITES[name] for name in ("paper-ball", "tomato", "splat-paper", "splat-tomato")]
     assert len({picture.tobytes() for picture in pictures}) == 4
     assert (0xD2, 0x4B, 0x47, 255) in [colour for _, colour in SPRITES["splat-tomato"].getcolors(1 << 20)]
+
+
+def frames(name, width):
+    sheet = SPRITES[name]
+    return [sheet.crop((x, 0, x + width, sheet.height)) for x in range(0, sheet.width, width)]
+
+
+def test_the_floor_sheet_holds_twelve_different_tiles_and_the_plain_one_is_the_first():
+    tiles = frames("floor-tiles", 32)
+    assert SPRITES["floor-tiles"].size == (12 * 32, 32)
+    assert len({tile.tobytes() for tile in tiles}) == 12
+    assert tiles[0].tobytes() == SPRITES["floor"].tobytes()
+
+
+def test_any_two_floor_tiles_join_without_a_seam():
+    tiles = frames("floor-tiles", 32)
+    # Side columns meet each other, and every tile ends in a whole seam, where the boards of the tile below start.
+    for box in ((0, 0, 1, 32), (31, 0, 32, 32), (0, 31, 32, 32)):
+        assert len({tile.crop(box).tobytes() for tile in tiles}) == 1, box
+    assert tiles[0].crop((0, 0, 1, 32)).tobytes() == tiles[0].crop((31, 0, 32, 32)).tobytes()
+    assert tiles[0].crop((0, 31, 32, 32)).getcolors() == [(32, (0xC8, 0x93, 0x5A, 255))]
+
+
+def test_the_darker_board_has_no_colour_of_its_own():
+    tiles = frames("floor-tiles", 32)
+    plain = {colour for _, colour in tiles[0].getcolors()}
+    for tile in tiles[9:]:
+        assert {colour for _, colour in tile.getcolors()} == plain
+
+
+def test_each_wall_mark_has_its_own_drawing_and_leaves_the_wall_to_be_seen():
+    marks = frames("wall-marks", 24)
+    assert SPRITES["wall-marks"].size == (5 * 24, 24)
+    assert len({mark.tobytes() for mark in marks}) == 5
+    for mark in marks:
+        assert mark.getbbox()
+        assert mark.getchannel("A").getextrema()[0] == 0
+
+
+def test_the_sheets_keep_the_order_by_which_the_client_names_their_frames():
+    # PIECE in client/src/office/floor.ts and MARK in shared/src/layout.ts hold these numbers.
+    special = [knot(), scratch(), nailed_plank(), *dark_board()]
+    assert [tile.tobytes() for tile in frames("floor-tiles", 32)[6:]] == [piece.image().tobytes() for piece in special]
+    marks = [crack(), picture_trace(), socket()]
+    assert [mark.tobytes() for mark in frames("wall-marks", 24)[:3]] == [mark.image().tobytes() for mark in marks]
+
+
+def test_the_rug_keeps_its_size_and_folds_one_corner():
+    rug = SPRITES["rug"]
+    assert rug.size == (160, 96)
+    assert rug.getpixel((154, 94))[3] == 0
+    assert rug.getpixel((5, 93))[3] == 255
+    assert rug.getpixel((2, 4))[3] == 255
 
 
 def test_drawing_twice_gives_the_same_result():

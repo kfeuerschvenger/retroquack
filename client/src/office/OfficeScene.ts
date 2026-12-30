@@ -19,6 +19,7 @@ import { beaconElapsed, eventView, floatHeight } from './eventView.ts';
 import { Furniture } from './Furniture.ts';
 import { nearestYielding, objectToFace } from './reach.ts';
 import { warmShaders } from './shaderWarmup.ts';
+import { OFFICE_SHEETS } from './sheets.ts';
 import { createTexture, daylightTexture, shadowTexture } from './textures.ts';
 import { snapAim, ThrowAim, type AimBody } from './throwAim.ts';
 import { THROW_SPRITES, ThrowView } from './ThrowView.ts';
@@ -27,7 +28,7 @@ import { useInPlace } from './useInPlace.ts';
 
 const SHADOW_DEPTH = 1;
 const OFFICE_SPRITES = [
-  'floor-1', 'floor-2', 'floor-3', 'floor-4', 'wall', 'window', 'desk', 'computer', 'mug', 'papers',
+  'wall', 'window', 'desk', 'computer', 'mug', 'papers',
   'chair-left', 'chair-right', 'chair-up', 'chair-back', 'daze', 'plant', 'rug', 'clock',
   'poster', 'bin', 'cooler', 'sofa', 'low-table', 'bookshelf', 'meeting-table', 'arrow', 'mirror-ball-1', 'mirror-ball-2', 'beacon-1', 'beacon-2', 'helmet-down', 'helmet-up', 'helmet-left', 'helmet-right',
   // The pictures of the objects that people use are the ones that their declarations name.
@@ -125,6 +126,7 @@ export class OfficeScene extends Phaser.Scene {
 
   preload(): void {
     for (const name of OFFICE_SPRITES) {this.load.image(name, assetUrl(`office/${name}.png`));}
+    for (const [name, size] of Object.entries(OFFICE_SHEETS)) {this.load.spritesheet(name, assetUrl(`office/${name}.png`), size);}
     this.load.spritesheet('duck', assetUrl('office/duck.png'), { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('goose', assetUrl('office/goose.png'), { frameWidth: 48, frameHeight: 48 });
   }
@@ -154,7 +156,7 @@ export class OfficeScene extends Phaser.Scene {
     this.listen();
     this.syncState();
     this.fitCamera();
-    warmShaders(this, OFFICE_SPRITES);
+    warmShaders(this, [...Object.keys(OFFICE_SHEETS), ...OFFICE_SPRITES]);
   }
 
   update(): void {
