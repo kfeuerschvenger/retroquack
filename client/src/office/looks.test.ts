@@ -104,6 +104,7 @@ describe('the textures of the looks', () => {
   it.each([
     ['idle', [0, 0, 0, 1], 3, -1],
     ['walk', [1, 2, 3, 4, 5, 6, 7, 8], 11, -1],
+    ['run', [0, 1, 2, 3, 4, 5, 6, 7], 24, -1],
     ['emote', [0, 1, 2, 2, 1, 2, 2, 2, 0], 5, 0],
     ['sit', [2], 1, -1],
   ] as const)('plays %s through its steps, at its rate, in every direction', async (animation, steps, frameRate, repeat) => {

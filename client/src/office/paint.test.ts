@@ -85,7 +85,7 @@ describe('painting a character for the office', () => {
     // The strips cover the whole sheet, once.
     const rows = scratch.getImageData.mock.calls.slice(0, 4).map(([, top, , height]) => [top, height]);
     expect(rows.reduce((sum, [, height]) => sum + height, 0)).toBe(OFFICE_SHEET.height);
-    expect(rows.map(([top]) => top)).toEqual([0, 112, 224, 336]);
+    expect(rows.map(([top]) => top)).toEqual([0, 176, 352, 528]);
     // Each layer is placed frame by frame.
     expect(scratch.drawImage).toHaveBeenCalledTimes(layers.length * OFFICE_FRAMES.length);
   });

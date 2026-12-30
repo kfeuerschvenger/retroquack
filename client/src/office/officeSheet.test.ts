@@ -1,4 +1,4 @@
-import { CATALOGUE, DIRECTIONS } from '@retroquack/shared';
+import { CATALOGUE, coffeeSpeed, DIRECTIONS, WALK_SPEED } from '@retroquack/shared';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import { OFFICE_ANIMATIONS, OFFICE_FRAMES, OFFICE_PLAYBACK, OFFICE_SHEET, officeFrameArea, officeFrameIndex, poseOf } from './officeSheet.ts';
@@ -27,9 +27,20 @@ describe('the frames of the sheet of the office', () => {
   });
 });
 
+describe('the run', () => {
+  it('is every frame of its row, with no standing one', () => {
+    expect(OFFICE_PLAYBACK.run.steps).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('goes 7 pixels of floor for each frame at the speed of 2 and of 3 cups, so that the planted foot stays put', () => {
+    for (const cups of [2, 3]) {expect((WALK_SPEED * coffeeSpeed(cups)) / OFFICE_PLAYBACK.run.frameRate).toBe(7);}
+  });
+});
+
 describe('the sheet of the office', () => {
-  it('is 8 frames by 7, with no frame outside it or over another', () => {
-    expect(OFFICE_SHEET).toEqual({ x: 0, y: 0, width: 8 * CATALOGUE.frame, height: 7 * CATALOGUE.frame });
+  it('holds 88 frames in 8 columns by 11 rows, with no frame outside it or over another', () => {
+    expect(numbers).toHaveLength(88);
+    expect(OFFICE_SHEET).toEqual({ x: 0, y: 0, width: 8 * CATALOGUE.frame, height: 11 * CATALOGUE.frame });
     const areas = numbers.map(officeFrameArea);
     for (const { x, y, width, height } of areas) {
       expect(x + width).toBeLessThanOrEqual(OFFICE_SHEET.width);
