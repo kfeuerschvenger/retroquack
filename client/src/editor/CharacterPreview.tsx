@@ -1,18 +1,19 @@
 import { CATALOGUE, DIRECTIONS, type Animation, type Look } from '@retroquack/shared';
 import { useEffect, useState } from 'react';
+import { OFFICE_PLAYBACK } from '../office/officeSheet.ts';
 import { animationArea } from '../office/paint.ts';
 import { useReducedSetting } from '../ui/useMotion.ts';
 import { CharacterCanvas } from './CharacterCanvas.tsx';
 import { editorTexts } from './texts.ts';
 
-/** The walk cycle is every frame of its row after the standing one. */
-const WALK_FRAMES = 8;
+const { idle, walk, sit, emote } = OFFICE_PLAYBACK;
 
 const MOVES = {
-  idle: { area: animationArea('idle'), steps: [0, 0, 0, 1], rate: 3 },
-  walk: { area: animationArea('walk'), steps: Array.from({ length: WALK_FRAMES }, (_, index) => index + 1), rate: 11 },
-  sit: { area: animationArea('sit'), steps: [2], rate: 1 },
-  emote: { area: animationArea('emote'), steps: [0, 1, 2, 2, 1, 2, 2, 2], rate: 5 },
+  idle: { area: animationArea('idle'), steps: idle.steps, rate: idle.frameRate },
+  walk: { area: animationArea('walk'), steps: walk.steps, rate: walk.frameRate },
+  sit: { area: animationArea('sit'), steps: sit.steps, rate: sit.frameRate },
+  // The wave loops here, so it leaves out the last frame, which lowers the arm once a single wave ends.
+  emote: { area: animationArea('emote'), steps: emote.steps.slice(0, -1), rate: emote.frameRate },
 } satisfies Partial<Record<Animation, object>>;
 type Move = keyof typeof MOVES;
 

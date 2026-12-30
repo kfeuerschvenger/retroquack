@@ -23,10 +23,20 @@ const DIPS = { front: { first: 3, second: 7 }, side: { first: 1, second: 5 } };
 /** A table of one entry for each frame of a walk: the standing one and eight steps, two of which move the head. */
 const stride = (rest: Point, dip: Point, { first, second }: { first: number; second: number }): readonly Point[] => Array.from({ length: CATALOGUE.animations.walk }, (_, step) => (step === first || step === second ? dip : rest));
 
+/** A table of the run, whose two halves are one step with each leg. */
+const bothSteps = (step: readonly Point[]): readonly Point[] => [...step, ...step];
+/** A step of a run from the front or from a side, where `lean` is how far the head goes to the right of the feet, or to the left when it is negative. */
+const runStep = (lean: number): readonly Point[] => bothSteps([{ x: lean, y: 1 }, { x: lean, y: 2 }, { x: lean, y: 1 }, { x: lean, y: -1 }]);
+/** How far the head of a runner leans, seen from a side. */
+const RUN_LEAN = 2;
+/** Facing away the head bounces higher and never dips. */
+const RUN_AWAY = bothSteps([UP_ONE, STILL, UP_ONE, { x: 0, y: -3 }]);
+
 /** How far the head of each frame is from the head of the first idle one that faces the same way, as measured on the head sheets of the characters. */
 const BOB: Readonly<Record<OfficeAnimation, Readonly<Record<Direction, readonly Point[]>>>> = {
   idle: { down: [STILL, UP_ONE], up: [STILL, UP_ONE], left: [STILL, UP_ONE], right: [STILL, UP_ONE] },
   walk: { down: stride(STILL, DOWN_ONE, DIPS.front), up: stride(UP_ONE, STILL, DIPS.front), left: stride(STILL, DOWN_ONE, DIPS.side), right: stride(STILL, DOWN_ONE, DIPS.side) },
+  run: { down: runStep(0), up: RUN_AWAY, left: runStep(-RUN_LEAN), right: runStep(RUN_LEAN) },
   emote: { down: [STILL, STILL, RAISED], up: [STILL, STILL, RAISED], left: [STILL, STILL, { x: 6, y: -2 }], right: [STILL, STILL, { x: -6, y: -2 }] },
   // Only the last frame is shown, on the chair.
   sit: { down: [STILL, STILL, RAISED], up: [STILL, STILL, UP_ONE], left: [STILL, STILL, { x: -3, y: 0 }], right: [STILL, STILL, { x: 3, y: 0 }] },

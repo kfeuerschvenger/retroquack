@@ -1,5 +1,6 @@
-import { CATALOGUE, DIRECTIONS, type Animation, type Direction } from '@retroquack/shared';
+import { CATALOGUE, coffeeSpeed, DIRECTIONS, WALK_SPEED, type Animation, type Direction } from '@retroquack/shared';
 import type { Area } from './area.ts';
+import { RUNNING_CUPS } from './stance.ts';
 
 interface Playback {
   /** The frames of the row of the source sheet, in the order they are shown. */
@@ -11,6 +12,12 @@ interface Playback {
 
 /** The walk cycle is every frame of its row after the standing one. */
 const WALK_STEPS = Array.from({ length: CATALOGUE.animations.walk - 1 }, (_, index) => index + 1);
+/** The run cycle has no standing frame. */
+const RUN_STEPS = Array.from({ length: CATALOGUE.animations.run }, (_, index) => index);
+/** How far back the planted foot goes from one frame of the run to the next, as measured on the side views of the body. */
+const RUN_STRIDE_PIXELS = 7;
+/** The rate that keeps the planted foot on the floor. Everybody who runs on the floor moves at the same speed, whatever their cups. */
+const RUN_FRAME_RATE = (WALK_SPEED * coffeeSpeed(RUNNING_CUPS)) / RUN_STRIDE_PIXELS;
 
 /**
  * How the office plays each animation that it shows. The sheet of a person holds the frames named here and no others, so an animation or a frame that is added here is painted as well. Sitting is for the rider of the chair.
@@ -18,6 +25,7 @@ const WALK_STEPS = Array.from({ length: CATALOGUE.animations.walk - 1 }, (_, ind
 export const OFFICE_PLAYBACK = {
   idle: { steps: [0, 0, 0, 1], frameRate: 3, repeat: -1 },
   walk: { steps: WALK_STEPS, frameRate: 11, repeat: -1 },
+  run: { steps: RUN_STEPS, frameRate: RUN_FRAME_RATE, repeat: -1 },
   emote: { steps: [0, 1, 2, 2, 1, 2, 2, 2, 0], frameRate: 5, repeat: 0 },
   // The last frame of the row is the one that sits on a chair.
   sit: { steps: [2], frameRate: 1, repeat: -1 },
@@ -41,7 +49,7 @@ export const OFFICE_FRAMES: readonly OfficeFrame[] = OFFICE_ANIMATIONS.flatMap((
 });
 
 const FRAME = CATALOGUE.frame;
-/** As many columns as the walk cycle has frames, which keeps the sheet close to a square. */
+/** As many columns as the walk and run cycles have frames, so that each direction of them takes a row. */
 const SHEET_COLUMNS = 8;
 
 /** The size of the sheet of a person in the office. */

@@ -7,6 +7,7 @@ import { setDepthIfChanged } from './depth.ts';
 import { looksOf, type LookTextures } from './looks.ts';
 import { officeFrameIndex, type OfficeAnimation } from './officeSheet.ts';
 import { isRetryable } from './paint.ts';
+import { stanceOf } from './stance.ts';
 import { shadowTexture } from './textures.ts';
 
 /** The height of a character frame, and the row of it where the feet touch the floor. */
@@ -187,11 +188,11 @@ export class Avatar {
     this.bubble.setPosition(x, feet - NAME_HEIGHT - BUBBLE_GAP);
   }
 
-  /** Shows the character walking or still. A wave goes on until it ends or the person walks. */
-  animate(walking: boolean, seconds: number): void {
-    if (walking) {this.waving = false;}
+  /** Shows the character moving or still. A wave goes on until it ends or the person moves. */
+  animate(moving: boolean, seconds: number): void {
+    if (moving) {this.waving = false;}
     if (this.bubbleLeft > 0 && (this.bubbleLeft -= seconds) <= 0) {this.bubble.setVisible(false);}
-    if (!this.waving) {this.play(this.stance(walking));}
+    if (!this.waving) {this.play(this.stance(moving));}
   }
 
   emote(emote: Emote): void {
@@ -215,9 +216,8 @@ export class Avatar {
     this.texture = null;
   }
 
-  private stance(walking: boolean): OfficeAnimation {
-    if (this.seated) {return 'sit';}
-    return walking ? 'walk' : 'idle';
+  private stance(moving: boolean): OfficeAnimation {
+    return stanceOf({ cups: this.cups, seated: this.seated, floating: this.lift > 0, moving });
   }
 
   private play(action: OfficeAnimation, keepGoing = true): void {

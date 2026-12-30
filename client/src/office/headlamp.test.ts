@@ -1,7 +1,7 @@
 import { DIRECTIONS } from '@retroquack/shared';
 import { describe, expect, it } from 'vitest';
 import { BEAM_LENGTH, beamLight, FACING_ANGLE, GLOW_RADIUS, glowLight, helmetAt, lampAt } from './headlamp.ts';
-import { officeFrameIndex, type OfficeAnimation } from './officeSheet.ts';
+import { OFFICE_PLAYBACK, officeFrameIndex, type OfficeAnimation } from './officeSheet.ts';
 
 /** The place at a distance from the lamp, straight ahead of the way faced, turned by an angle. */
 const at = (direction: (typeof DIRECTIONS)[number], distance: number, turn = 0) =>
@@ -46,6 +46,22 @@ describe('the helmet', () => {
     expect([1, 3, 5, 7].map((step) => top('walk', 'left', step).y)).toEqual([152, 151, 152, 151]);
     expect([1, 3, 5, 7].map((step) => top('walk', 'down', step).y)).toEqual([151, 152, 151, 152]);
     expect([1, 3].map((step) => top('walk', 'up', step).y)).toEqual([150, 151]);
+  });
+
+  describe('of somebody who runs', () => {
+    const cycle = (direction: (typeof DIRECTIONS)[number]) => OFFICE_PLAYBACK.run.steps.map((step) => top('run', direction, step));
+    /** Where the helmet goes in the four frames of a step, as offsets from the standing place, twice over. */
+    const twice = (offsets: readonly (readonly [number, number])[]) => [...offsets, ...offsets].map(([x, y]) => ({ x: 100 + x, y: 151 + y }));
+
+    it('leans ahead with the head and bounces with it from a side', () => {
+      expect(cycle('left')).toEqual(twice([[-2, 1], [-2, 2], [-2, 1], [-2, -1]]));
+      expect(cycle('right')).toEqual(twice([[2, 1], [2, 2], [2, 1], [2, -1]]));
+    });
+
+    it('bounces without leaning from the front and the back', () => {
+      expect(cycle('down')).toEqual(twice([[0, 1], [0, 2], [0, 1], [0, -1]]));
+      expect(cycle('up')).toEqual(twice([[0, -1], [0, 0], [0, -1], [0, -3]]));
+    });
   });
 
   it('follows the head that leans in a wave', () => {
