@@ -1,5 +1,6 @@
 import { RUG, TILE, WALL_HEIGHT, WALL_PROPS, WORLD, type Prop } from '@retroquack/shared';
 import type Phaser from 'phaser';
+import { SHAKE_PIXELS } from './camera.ts';
 import { floorFrame } from './floor.ts';
 import { createTexture } from './textures.ts';
 
@@ -40,22 +41,36 @@ export function backdropPieces(): Piece[] {
   return [...floorPieces(), ...wall, { sprite: 'rug', ...RUG, ...CENTRE }, ...hung];
 }
 
+/** Repeats the outermost rows and columns of the painted office past it. */
+function bleed(context: CanvasRenderingContext2D): void {
+  const edge = SHAKE_PIXELS;
+  const { width, height } = WORLD;
+  const tall = edge + height + edge;
+  const { canvas } = context;
+  context.drawImage(canvas, edge, edge, width, 1, edge, 0, width, edge);
+  context.drawImage(canvas, edge, edge + height - 1, width, 1, edge, edge + height, width, edge);
+  // The columns take in the two new rows, which fills the corners.
+  context.drawImage(canvas, edge, 0, 1, tall, 0, 0, edge, tall);
+  context.drawImage(canvas, edge + width - 1, 0, 1, tall, edge + width, 0, edge, tall);
+}
+
 /** Paints the backdrop into one picture, which costs the renderer far less than hundreds of objects. It is a canvas, so it exists with both renderers and comes back after a lost WebGL context. */
 function backdropTexture(scene: Phaser.Scene): string {
-  const texture = createTexture(scene, KEY, WORLD.width, WORLD.height);
+  const texture = createTexture(scene, KEY, SHAKE_PIXELS + WORLD.width + SHAKE_PIXELS, SHAKE_PIXELS + WORLD.height + SHAKE_PIXELS);
   for (const { sprite, frame, x, y, originX, originY } of backdropPieces()) {
     // Without a frame this is the whole picture. A picture that did not load gives the stand-in of Phaser, so the office opens without it.
     const { source, cutX, cutY, cutWidth, cutHeight } = scene.textures.get(sprite).get(frame);
-    const left = x - cutWidth * originX;
-    const top = y - cutHeight * originY;
+    const left = SHAKE_PIXELS + x - cutWidth * originX;
+    const top = SHAKE_PIXELS + y - cutHeight * originY;
     texture.context.drawImage(source.image as CanvasImageSource, cutX, cutY, cutWidth, cutHeight, left, top, cutWidth, cutHeight);
   }
+  bleed(texture.context);
   texture.refresh();
   return KEY;
 }
 
 /** Puts the room under everybody: its backdrop, and over it what hangs on the wall on its own. The pictures of the office must be loaded. */
 export function addBackdrop(scene: Phaser.Scene): void {
-  scene.add.image(0, 0, backdropTexture(scene)).setOrigin(0);
+  scene.add.image(-SHAKE_PIXELS, -SHAKE_PIXELS, backdropTexture(scene)).setOrigin(0);
   for (const { sprite, x, y } of SEPARATE_WALL_PROPS) {scene.add.image(x, y, sprite).setOrigin(BOTTOM_CENTRE.originX, BOTTOM_CENTRE.originY);}
 }

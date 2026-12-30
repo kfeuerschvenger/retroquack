@@ -24,15 +24,14 @@ import { EventNotice } from './ui/EventNotice.tsx';
 import { FocusBanner } from './ui/FocusBanner.tsx';
 import { GooseNotice } from './ui/GooseNotice.tsx';
 import { HintCard } from './ui/HintCard.tsx';
-import { MotionToggle } from './ui/MotionToggle.tsx';
 import { NewVersionNotice } from './ui/NewVersionNotice.tsx';
 import { ObjectLabel } from './ui/ObjectLabel.tsx';
 import { OfficeBoundary } from './ui/OfficeBoundary.tsx';
 import { OfficeContext, RoomContext, type OfficeContextValue, type RoomContextValue } from './ui/OfficeContext.tsx';
 import { ObjectWindows } from './ui/ObjectWindows.tsx';
+import { PrefsBar } from './ui/PrefsBar.tsx';
 import { RedButtonLabel } from './ui/RedButtonLabel.tsx';
 import { FacilitatorPanel, RetroPanel } from './ui/RetroPanel.tsx';
-import { SoundToggle } from './ui/SoundToggle.tsx';
 import { SpotlightSlot } from './ui/SpotlightSlot.tsx';
 import { useHints, type Hints } from './ui/useHints.ts';
 import { useNews } from './ui/useNews.ts';
@@ -180,18 +179,11 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
           {OBJECT_IDS.map((id) => labelOf(id, bridge, facilitating))}
           <EventNotice event={chaosEvent} />
           <GooseNotice present={goose} />
-          <div className="office-prefs">
-            <SoundToggle sound={gongSound} />
-            <MotionToggle />
-          </div>
+          <PrefsBar sound={gongSound} version={version} />
           <ZoneLabels bridge={bridge} vote={vote} standing={standing} />
           <VoteAnnouncement vote={vote} />
           <ErrandAnnouncement bridge={bridge} />
           {open !== 'board' && <VoteSlot placement="office" />}
-          {version && <p className="version">{es.appVersion(version)}</p>}
-          <a className="credits" href="/creditos.html" target="_blank" rel="noreferrer">
-            {es.credits}
-          </a>
           <FacilitatorPanel onOpenFailed={setOpenFailed} />
           <RetroPanel openFailed={openFailed} />
           {ready && <EmoteBar bridge={bridge} onEmote={emote} refusal={throwRefusal(focus, retroPhase ?? '')} />}

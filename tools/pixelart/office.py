@@ -346,8 +346,61 @@ def bookshelf() -> Image.Image:
     return c.image()
 
 
-def coffee_counter() -> Image.Image:
-    """A counter with a coffee machine and a stack of cups, 98x78."""
+# How the machine is in each frame of the counter: how far it has jumped, its lamps, and where the jet of coffee
+# is in its fall. None is the lamps and the jet of the machine at rest.
+BREWS = ((0, None, None), (2, True, 0), (0, False, 1), (0, True, 0))
+# The counter grows upwards in the frames of a serving, to make room for the jump.
+BREW_HEADROOM = 2
+LAMPS = ((19, GREEN[4]), (25, YELLOW[3]), (31, WHITE))
+
+
+def coffee_lamps(c: Canvas, lit: bool | None) -> None:
+    """The three lamps of the machine. While it serves they are big and blink, and its front lights up with them."""
+    if lit is None:
+        for x, colour in ((19, GREEN[4]), (23, YELLOW[3]), (27, WHITE)):
+            c.rect(x, 7, 2, 2, colour)
+        return
+    if lit:
+        c.rect(16, 4, 30, 8, RED[3])
+    for x, colour in LAMPS:
+        c.rect(x, 5, 5, 6, INK)
+        c.rect(x + 1, 6, 3, 4, colour if lit else METAL[1])
+
+
+def coffee_jet(c: Canvas, step: int) -> None:
+    """The coffee that falls from the left nozzle into the cup, with a glint that travels down it."""
+    c.rect(25, 19, 3, 6, WOOD[4])
+    c.rect(25, 19 + step * 3, 1, 3, WOOD[5])
+    c.rect(23, 25, 5, 2, WOOD[3])
+
+
+def coffee_machine(c: Canvas, lit: bool | None, jet: int | None) -> None:
+    """The coffee machine of the counter."""
+    c.panel(14, 2, 34, 34, [METAL[0], METAL[1], METAL[3]])
+    c.rect(16, 4, 30, 8, RED[2])
+    c.rect(16, 4, 30, 1, RED[3])
+    coffee_lamps(c, lit)
+    c.rect(19, 15, 24, 16, METAL[0])
+    for x in (24, 34):
+        c.rect(x, 15, 4, 4, METAL[3])
+    c.rect(22, 25, 8, 6, WHITE)
+    c.rect(28, 25, 2, 6, METAL[4])
+    if jet is not None:
+        coffee_jet(c, jet)
+    c.rect(19, 31, 24, 2, METAL[3])
+
+
+def moved(c: Canvas, height: int, down: int) -> Canvas:
+    """What is painted on a canvas, on one of another height and that much lower."""
+    target = Canvas(c.width, height)
+    for (x, y), colour in c.cells.items():
+        target.px(x, y + down, colour)
+    return target
+
+
+def coffee_counter(step: int = 0, headroom: int = 0) -> Image.Image:
+    """A counter with a coffee machine and a stack of cups, 98x78 and its headroom. While it serves only the
+    machine moves."""
     c = Canvas(98, 78)
     c.rect(1, 30, 96, 12, METAL[5])
     c.rect(1, 41, 96, 4, METAL[3])
@@ -358,23 +411,18 @@ def coffee_counter() -> Image.Image:
         c.rect(x + 2, 49, 26, 23, WOOD[4])
         c.rect(x + 11, 51, 8, 2, METAL[1])
     c.rect(3, 74, 92, 2, WOOD[1])
-    c.panel(14, 2, 34, 34, [METAL[0], METAL[1], METAL[3]])
-    c.rect(16, 4, 30, 8, RED[2])
-    c.rect(16, 4, 30, 1, RED[3])
-    for x, colour in ((19, GREEN[4]), (23, YELLOW[3]), (27, WHITE)):
-        c.rect(x, 7, 2, 2, colour)
-    c.rect(19, 15, 24, 16, METAL[0])
-    for x in (24, 34):
-        c.rect(x, 15, 4, 4, METAL[3])
-    c.rect(22, 25, 8, 6, WHITE)
-    c.rect(28, 25, 2, 6, METAL[4])
-    c.rect(19, 31, 24, 2, METAL[3])
     for n in range(4):
         c.rect(58, 31 - n * 4, 10, 4, WHITE)
         c.rect(58, 34 - n * 4, 10, 1, METAL[3])
     c.rect(76, 22, 12, 14, GREEN[3])
     c.rect(76, 22, 12, 3, GREEN[4])
     c.rect(78, 28, 8, 3, WHITE)
+    jump, lit, jet = BREWS[step]
+    machine = Canvas(98, 78)
+    coffee_machine(machine, lit, jet)
+    # The machine goes over the counter once both have their headroom, so that a jump is not cut off.
+    c = moved(c, 78 + headroom, headroom)
+    c.cells.update(moved(machine, 78 + headroom, headroom - jump).cells)
     c.outline()
     return c.image()
 
@@ -571,8 +619,30 @@ def word(c: Canvas, text: str, top: int, colour: str) -> None:
         x += len(LETTERS[letter][0]) + 1
 
 
-def red_button() -> Image.Image:
-    """The big red button, 43x46: a red dome on a metal post, with the "NO PRESIONAR" sign on a plate in front."""
+# How far the dome goes down: at rest, half sunk and sunk.
+SINKS = (0, 2, 4)
+# The last row on which a sinking dome shows. Under it, it is inside the collar.
+COLLAR_ROW = 11
+
+
+def dome(sink: int) -> Canvas:
+    """The red dome and its shine, moved down and cut where it goes into the collar."""
+    loose = Canvas(43, 46)
+    loose.ball(21, 8, 8.5, 6.5, [RED[0], RED[1], RED[2], RED[3]])
+    loose.rect(14, 11, 15, 1, RED[1])
+    loose.rect(17, 4, 3, 2, WHITE)
+    cut = Canvas(43, 46)
+    for (x, y), colour in loose.cells.items():
+        if sink == 0 or y + sink <= COLLAR_ROW:
+            cut.px(x, y + sink, colour)
+    return cut
+
+
+def red_button(sink: int = 0) -> Image.Image:
+    """The big red button, 43x46: a red dome on a metal post, with the "NO PRESIONAR" sign on a plate in front.
+
+    A sink moves the dome down into its collar.
+    """
     c = Canvas(43, 46)
     c.rect(11, 42, 21, 3, METAL[0])
     c.rect(12, 41, 19, 1, METAL[2])
@@ -580,37 +650,11 @@ def red_button() -> Image.Image:
     c.rect(18, 13, 1, 28, METAL[4])
     c.rect(24, 13, 1, 28, METAL[1])
     c.rect(13, 11, 17, 4, METAL[1])
-    c.ball(21, 8, 8.5, 6.5, [RED[0], RED[1], RED[2], RED[3]])
-    c.rect(14, 11, 15, 1, RED[1])
-    c.rect(17, 4, 3, 2, WHITE)
+    c.cells.update(dome(sink).cells)
     c.panel(1, 19, 41, 17, [YELLOW[1], YELLOW[2], YELLOW[3]])
     c.rect(3, 21, 37, 13, WHITE)
     word(c, "NO", 22, RED[1])
     word(c, "PRESIONAR", 28, INK)
-    c.outline()
-    return c.image()
-
-
-def duck_crate() -> Image.Image:
-    """The crate that ducks come out of, 40x40: slats of wood with a duck that peeks over the rim."""
-    c = Canvas(40, 40)
-    c.ball(20, 11, 6, 6, YELLOW[1:])
-    for x in (17, 22):
-        c.rect(x, 8, 2, 3, INK)
-        c.px(x, 8, WHITE)
-    c.rect(18, 12, 5, 2, ORANGE[2])
-    c.rect(18, 14, 5, 1, ORANGE[1])
-    c.rect(3, 15, 34, 3, WOOD[0])
-    c.panel(2, 18, 36, 21, [WOOD[0], WOOD[2], WOOD[3]])
-    for y in (25, 32):
-        c.rect(3, y, 34, 1, WOOD[0])
-        c.rect(3, y + 1, 34, 1, WOOD[4])
-    for x in (4, 32):
-        c.panel(x, 16, 4, 23, [WOOD[0], WOOD[1], WOOD[3]])
-    # A small duck stencilled on the front says what is inside.
-    c.ball(20, 30, 5, 3, YELLOW[1:4])
-    c.ball(23, 26, 2.5, 2.5, YELLOW[1:4])
-    c.rect(25, 26, 2, 1, ORANGE[2])
     c.outline()
     return c.image()
 
@@ -722,6 +766,7 @@ SPRITES = {
     "low-table": low_table,
     "bookshelf": bookshelf,
     "coffee-counter": coffee_counter,
+    "coffee-counter-shake": lambda: strip([coffee_counter(step, BREW_HEADROOM) for step in range(len(BREWS))]),
     "meeting-table": meeting_table,
     "arrow": arrow,
     "wardrobe-closed": lambda: wardrobe(False),
@@ -734,7 +779,7 @@ SPRITES = {
     "gong-strike-1": lambda: gong(1),
     "gong-strike-2": lambda: gong(-1),
     "red-button": red_button,
-    "duck-crate": duck_crate,
+    "red-button-press": lambda: strip([red_button(sink) for sink in SINKS]),
     "beacon-1": lambda: beacon(0),
     "beacon-2": lambda: beacon(1),
     **{f"helmet-{facing}": lambda facing=facing: helmet(facing) for facing in ("down", "up", "left", "right")},

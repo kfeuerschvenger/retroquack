@@ -21,6 +21,8 @@ function fakeScene(lost: readonly string[] = []) {
   const painted: { sprite: string; frame?: number; x: number; y: number }[] = [];
   const made = new Map<string, { width: number; height: number }>();
   const refresh = vi.fn();
+  /** The strips of the painting that are repeated past it, as the arguments of each draw. */
+  const bled: number[][] = [];
   const added: { key: string; x: number; y: number; origin: number[] }[] = [];
   const scene = {
     add: {
@@ -38,11 +40,16 @@ function fakeScene(lost: readonly string[] = []) {
       }),
       createCanvas: (key: string, width: number, height: number) => {
         made.set(key, { width, height });
-        return { context: { drawImage: (image: { sprite: string }, cutX: number, _cutY: number, width: number, _height: number, x: number, y: number) => painted.push({ sprite: image.sprite, frame: cutX / width, x, y }) }, refresh };
+        const canvas = {};
+        const drawImage = (image: { sprite: string }, cutX: number, cutY: number, cutWidth: number, cutHeight: number, x: number, y: number, ...size: number[]) => {
+          if (image === canvas) {bled.push([cutX, cutY, cutWidth, cutHeight, x, y, ...size]);}
+          else {painted.push({ sprite: image.sprite, frame: cutX / cutWidth, x, y });}
+        };
+        return { context: { canvas, drawImage }, refresh };
       },
     },
   };
-  return { scene: scene as unknown as Phaser.Scene, painted, made, added, refresh };
+  return { scene: scene as unknown as Phaser.Scene, painted, bled, made, added, refresh };
 }
 
 describe('the pieces of the backdrop', () => {
@@ -69,17 +76,29 @@ describe('the pieces of the backdrop', () => {
 });
 
 describe('the backdrop of a scene', () => {
-  it('is as large as the office, with each picture at its anchor', () => {
+  it('is as large as the office and the reach of a shake around it, with each picture at its anchor', () => {
     const { scene, painted, made, refresh } = fakeScene();
     addBackdrop(scene);
-    expect([...made.values()]).toEqual([WORLD]);
+    expect([...made.values()]).toEqual([{ width: WORLD.width + 4, height: WORLD.height + 4 }]);
     expect(painted).toHaveLength(backdropPieces().length);
-    expect(painted.find((piece) => piece.sprite === 'rug')).toEqual({ sprite: 'rug', frame: 0, x: RUG.x - 80, y: RUG.y - 48 });
-    expect(painted.find((piece) => piece.sprite === 'clock')).toEqual({ sprite: 'clock', frame: 0, x: 519, y: 20 });
+    expect(painted.find((piece) => piece.sprite === 'rug')).toEqual({ sprite: 'rug', frame: 0, x: RUG.x - 78, y: RUG.y - 46 });
+    expect(painted.find((piece) => piece.sprite === 'clock')).toEqual({ sprite: 'clock', frame: 0, x: 521, y: 22 });
     const [, mark] = marks();
-    expect(painted.filter((piece) => piece.sprite === 'wall-marks')[1]).toEqual({ sprite: 'wall-marks', frame: mark?.frame, x: (mark?.x ?? 0) - 12, y: (mark?.y ?? 0) - 24 });
-    expect(painted.filter((piece) => piece.sprite === 'wall').at(-1)).toEqual({ sprite: 'wall', frame: 0, x: WORLD.width - TILE, y: 0 });
+    expect(painted.filter((piece) => piece.sprite === 'wall-marks')[1]).toEqual({ sprite: 'wall-marks', frame: mark?.frame, x: (mark?.x ?? 0) - 10, y: (mark?.y ?? 0) - 22 });
+    expect(painted.filter((piece) => piece.sprite === 'wall').at(-1)).toEqual({ sprite: 'wall', frame: 0, x: WORLD.width - TILE + 2, y: 2 });
     expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('repeats its outer rows and then its outer columns past the office, which fills the corners', () => {
+    const { scene, bled } = fakeScene();
+    addBackdrop(scene);
+    const { width, height } = WORLD;
+    expect(bled).toEqual([
+      [2, 2, width, 1, 2, 0, width, 2],
+      [2, height + 1, width, 1, 2, height + 2, width, 2],
+      [2, 0, 1, height + 4, 0, 0, 2, height + 4],
+      [width + 1, 0, 1, height + 4, width + 2, 0, 2, height + 4],
+    ]);
   });
 
   it('opens with a stand-in for a sheet that did not load', () => {
@@ -93,7 +112,7 @@ describe('the backdrop of a scene', () => {
     const { scene, made, added } = fakeScene();
     addBackdrop(scene);
     const [backdrop, ...windows] = added;
-    expect(backdrop).toEqual({ key: [...made.keys()][0], x: 0, y: 0, origin: [0, 0] });
+    expect(backdrop).toEqual({ key: [...made.keys()][0], x: -2, y: -2, origin: [0, 0] });
     const hung = WALL_PROPS.filter((prop) => prop.sprite === 'window');
     expect(hung).toHaveLength(2);
     expect(windows).toEqual(hung.map(({ x, y }) => ({ key: 'window', x, y, origin: [0.5, 1] })));

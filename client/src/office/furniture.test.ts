@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { ChairView } from './ChairView.ts';
 import { Furniture } from './Furniture.ts';
 
-vi.mock('phaser', () => ({ default: {} }));
+vi.mock('phaser', () => ({ default: { Math: { Linear: (from: number, to: number, share: number) => from + (to - from) * share } } }));
 vi.mock('./textures.ts', () => ({ createGlow: vi.fn(), shadowTexture: () => 'shadow' }));
 
-/** A picture of the scene that keeps its depth. Every method answers it, so that calls chain. */
+/** A picture of the scene that keeps its depth and what it was told. Every method answers it, so that calls chain. */
 function picture() {
   const made = {
     depth: 0,
@@ -21,11 +21,16 @@ function picture() {
     setAlpha: () => made,
     setFlipY: () => made,
     setVisible: () => made,
-    setPosition: () => made,
-    setTexture: () => made,
+    setPosition: vi.fn<(...at: number[]) => unknown>((): unknown => made),
+    setTexture: vi.fn<(...texture: unknown[]) => void>(),
     setFrame: () => made,
-    setX: () => made,
+    setX: vi.fn<(x: number) => unknown>((): unknown => made),
+    setY: vi.fn<(y: number) => unknown>((): unknown => made),
   };
+  // A frame of a response can be taller than the picture at rest.
+  made.setTexture.mockImplementation(() => {
+    made.height = 50;
+  });
   return made;
 }
 
@@ -67,6 +72,49 @@ describe('an object that moves', () => {
     for (const part of parts) {expect(part.setDepth).not.toHaveBeenCalled();}
     chair.moveTo({ x: 140, y: 210 }, 5, 0, 0);
     expect(parts.map((part) => part.setDepth.mock.calls)).toEqual([[[209.5]], [[209]]]);
+  });
+});
+
+describe('an object during a response', () => {
+  it('shows the picture of the response off its place, takes its glow and arrow along, and leaves its shadow', () => {
+    const { scene, imageOf } = fakeScene();
+    const chair = chairOn(scene);
+    const [image, glow, shadow, arrow] = [imageOf('chairs'), imageOf('glow-chairs'), imageOf('shadow'), imageOf('arrow')];
+    shadow.setPosition.mockClear();
+    chair.pose({ ms: 1, frame: 2, dx: -1, dy: 3 }, 'some-sheet');
+    chair.update(false, 0, true);
+    expect(image.setTexture).toHaveBeenLastCalledWith('some-sheet', 2);
+    expect(image.setPosition).toHaveBeenLastCalledWith(99, 203);
+    expect(glow.setTexture).toHaveBeenLastCalledWith('glow-some-sheet', 2);
+    expect(glow.setPosition).toHaveBeenLastCalledWith(99, 178);
+    expect(arrow.setX).toHaveBeenLastCalledWith(99);
+    // The arrow stays over the height at rest, 32, however tall the frame of the response is.
+    expect(arrow.setY).toHaveBeenLastCalledWith(200 - 32 - 8 + 3);
+    expect(shadow.setPosition).not.toHaveBeenCalled();
+    chair.rest();
+    expect(image.setTexture).toHaveBeenLastCalledWith('chairs', 5);
+    expect(image.setPosition).toHaveBeenLastCalledWith(100, 200);
+    expect(glow.setTexture).toHaveBeenLastCalledWith('glow-chairs', 5);
+    expect(chair.sink).toBe(0);
+  });
+
+  it('keeps the picture that it has when the response only moves it', () => {
+    const { scene, imageOf } = fakeScene();
+    const chair = chairOn(scene);
+    chair.pose({ ms: 1, dy: -3 });
+    chair.rest();
+    expect(imageOf('chairs').setTexture).not.toHaveBeenCalled();
+  });
+
+  it('dips the backrest and the chair together wherever the chair has gone, however high it floats', () => {
+    const { scene, imageOf } = fakeScene();
+    const chair = chairOn(scene);
+    const view = new ChairView(scene, chair, 1);
+    chair.pose({ ms: 1, dy: 3 });
+    view.draw({ x: 140, y: 210 }, 'up', 6);
+    expect(imageOf('chairs').setPosition).toHaveBeenLastCalledWith(140, 207);
+    expect(imageOf('chairs', 9).setPosition).toHaveBeenLastCalledWith(140, 207);
+    expect(view.sink).toBe(3);
   });
 });
 

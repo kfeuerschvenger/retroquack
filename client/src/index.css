@@ -41,7 +41,11 @@ body {
     @apply absolute flex -translate-x-1/2 -translate-y-full cursor-pointer items-center gap-2 px-3 py-1.5 text-sm whitespace-nowrap transition-opacity duration-150;
     background: var(--paper);
     border: 2px solid var(--ink);
+    --drop: 3px;
     box-shadow: 0 3px 0 var(--ink);
+    /* What centres it over its object, repeated for the rule that sinks a held button, which sets `translate` anew. */
+    --rest-x: -50%;
+    --rest-y: -100%;
   }
 
   .object-label[aria-disabled='true'] {
@@ -104,6 +108,7 @@ body {
     @apply absolute right-3 bottom-10 cursor-pointer px-4 py-1.5 text-base font-semibold;
     background: var(--paper);
     border: 2px solid var(--ink);
+    --drop: 3px;
     box-shadow: 0 3px 0 var(--ink);
   }
 
@@ -111,42 +116,52 @@ body {
     background: #fff09a;
   }
 
-  .board-button:active {
-    translate: 0 3px;
-    box-shadow: none;
-  }
-
   /* Top left is the one corner that stays free: the retro bar grows up from the bottom left to 60px short of the top, and the vote panel takes the right side. */
   .office-prefs {
     @apply absolute top-3 left-3 flex items-center gap-2;
   }
 
-  .sound-toggle,
-  .motion-toggle {
-    @apply cursor-pointer px-2 py-0.5 text-[13px] leading-5;
+  /* One size for both, and for the cog with or without its cross. */
+  .prefs-button {
+    @apply grid h-9 w-11 cursor-pointer place-items-center;
     color: var(--ink);
     background: var(--paper);
     border: 2px solid var(--ink);
+    box-shadow: 0 3px 0 var(--ink);
+    --drop: 3px;
   }
 
-  .sound-toggle:hover,
-  .motion-toggle:hover {
+  .prefs-button:hover,
+  .prefs-button[aria-expanded='true'] {
     background: #fff09a;
   }
 
-  /* A box that fills and a sunk edge say that it is muted, so the state does not rest on colour and never looks like hover. The box is empty content, which adds nothing to the name. */
-  .sound-toggle::before {
-    @apply mr-1.5 inline-block h-2.5 w-2.5;
-    content: '';
+  .prefs-panel {
+    @apply z-50 flex w-64 flex-col items-stretch gap-3 overflow-y-auto p-3;
+    max-height: var(--radix-popover-content-available-height);
+    color: var(--ink);
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  /* The pixel font joins the f and the i of "Configuración" in a shape that reads as another letter. */
+  .prefs-panel h2 {
+    font-variant-ligatures: none;
+  }
+
+  .sound-toggle {
+    @apply flex cursor-pointer items-center gap-2 px-2 py-1 text-sm;
     border: 2px solid var(--ink);
   }
 
-  .sound-toggle[aria-pressed='true'] {
-    box-shadow: inset 0 0 0 2px var(--ink);
+  .sound-toggle:hover {
+    background: #fff09a;
   }
 
-  .sound-toggle[aria-pressed='true']::before {
-    background: var(--ink);
+  /* A sunk edge and the crossed speaker say that it is muted, so the state does not rest on colour and never looks like hover. */
+  .sound-toggle[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 2px var(--ink);
   }
 
   /* The sunk edge would otherwise replace the halo of the focus ring. */
@@ -157,25 +172,64 @@ body {
       0 0 0 6px var(--ink);
   }
 
-  /* Paper chips: text straight on the floor has no steady contrast, because the floor changes under it as the camera moves. */
-  .version,
+  .motion-options {
+    @apply flex flex-col text-sm;
+  }
+
+  .motion-options legend {
+    @apply mb-1 font-semibold;
+  }
+
+  .motion-options label {
+    @apply flex cursor-pointer items-center gap-2 px-1 py-0.5;
+  }
+
+  .motion-options label:has(:checked) {
+    background: #fff09a;
+  }
+
+  .motion-options input {
+    accent-color: var(--ink);
+  }
+
+  .info-links {
+    @apply flex flex-col text-sm;
+  }
+
+  .info-links a {
+    @apply flex items-center gap-2 px-1 py-1 underline;
+  }
+
+  .info-links a:hover {
+    background: #fff09a;
+  }
+
+  .info-icon {
+    @apply grid size-4 place-items-center;
+  }
+
+  /* Paper chip of the entry screen: text straight on a picture has no steady contrast. */
   .credits {
-    @apply absolute bottom-2 px-1.5 text-[13px] leading-5;
+    @apply absolute right-3 bottom-2 px-1.5 text-[13px] leading-5 underline;
     color: var(--ink);
     background: var(--paper);
     border: 2px solid var(--ink);
   }
 
-  .version {
-    @apply pointer-events-none left-3;
-  }
-
-  .credits {
-    @apply right-3 underline;
-  }
-
   .credits:hover {
     background: #fff09a;
+  }
+
+  /*
+   * Every button sinks by the height of its shadow while it is held, or by two pixels without one, and a disabled one stays still. It moves with `translate`, added to the `--rest-x` and `--rest-y` of a button that is already moved to be centred, and takes no room, so nothing around it shifts.
+   */
+  button:is(:active, [data-pressed]):not(:disabled, [aria-disabled='true']) {
+    translate: var(--rest-x, 0px) calc(var(--rest-y, 0px) + var(--drop, 2px));
+  }
+
+  /* Only the shadow that a button stands on goes away with it. The sunk edge of a pressed toggle and a focus ring are shadows too, and stay. */
+  :is(.object-label, .board-button, .prefs-button, .facilitator-button, .dice-button, .main-button, .vote-answer):is(:active, [data-pressed]):not(:disabled, [aria-disabled='true'], :focus-visible) {
+    box-shadow: none;
   }
 
   .brand-lockup {
@@ -1081,6 +1135,7 @@ body {
     @apply px-3 py-1 text-sm font-semibold;
     background: var(--paper);
     border: 2px solid var(--ink);
+    --drop: 3px;
     box-shadow: 0 3px 0 var(--ink);
   }
 
@@ -1101,7 +1156,7 @@ body {
   }
 
   .retro-bar {
-    /* Bottom left, above the version label, so it stays clear of the wardrobe at the top left of the office. The body scrolls when the screen is short, so the toggle of the card never scrolls away. */
+    /* Bottom left, so it stays clear of the wardrobe at the top left of the office. The body scrolls when the screen is short, so the toggle of the card never scrolls away. */
     @apply absolute bottom-9 left-3 w-[min(26rem,calc(50vw-12.5rem))] min-w-64 px-4 py-3 pr-10;
     background: var(--paper);
     border: 2px solid var(--ink);
@@ -1358,10 +1413,6 @@ body {
     image-rendering: pixelated;
   }
 
-  .emote-button:active img {
-    translate: 0 -4px;
-  }
-
   .emote-button[aria-pressed='true'] {
     background: #fff09a;
     box-shadow: inset 0 0 0 2px var(--ink);
@@ -1540,16 +1591,12 @@ body {
     @apply flex cursor-pointer items-center justify-center gap-2 px-3 py-2 text-base font-semibold;
     background: white;
     border: 2px solid var(--ink);
+    --drop: 3px;
     box-shadow: 0 3px 0 var(--ink);
   }
 
   .vote-answer:hover {
     background: #fff09a;
-  }
-
-  .vote-answer:active {
-    translate: 0 3px;
-    box-shadow: none;
   }
 
   .vote-answer[aria-disabled='true'] {
@@ -1834,6 +1881,7 @@ body {
   .main-button {
     @apply flex cursor-pointer items-center justify-center gap-2 px-4 py-2 font-semibold;
     border: 2px solid var(--ink);
+    --drop: 3px;
     box-shadow: 0 3px 0 var(--ink);
   }
 
@@ -1848,12 +1896,6 @@ body {
 
   .main-button:hover {
     background: #1c3b2a;
-  }
-
-  .dice-button:active,
-  .main-button:active {
-    translate: 0 3px;
-    box-shadow: none;
   }
 
   .lock-button {
