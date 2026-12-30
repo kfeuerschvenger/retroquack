@@ -1,5 +1,6 @@
-import { isPhase, isRegion, readDocument, readVote, type MarksUpdate, type OfficeRoomState, type Phase, type ReadyMark, type Region, type RichDocument, type VoteView } from '@retroquack/shared';
+import { isPhase, isRegion, type MarksUpdate, type OfficeRoomState, type Phase, type ReadyMark, type Region, type RichDocument, type VoteView } from '@retroquack/shared';
 import { useEffect, useReducer, useState } from 'react';
+import { subtitleDocOf, titleDocOf, voteOf } from './retroTexts.ts';
 import type { OfficeSession } from './session.ts';
 
 /** The names behind the counts of private writing. Only the facilitator is ever sent them. */
@@ -37,16 +38,6 @@ export interface RetroView {
   names: MarkNames | null;
 }
 
-/** The document that the room holds as JSON text, or null when it is empty or is not a document that titles accept. */
-function readStored(json: string): RichDocument | null {
-  if (json === '') {return null;}
-  try {
-    return readDocument(JSON.parse(json), 'title');
-  } catch {
-    return null;
-  }
-}
-
 /** What the room said about the marks when it has said nothing yet. */
 const NO_MARKS: MarksUpdate = { mine: null };
 
@@ -74,8 +65,8 @@ export function readRetro(state: OfficeRoomState, marks: MarksUpdate = NO_MARKS)
     id: retro.id,
     title: retro.title,
     subtitle: retro.subtitle,
-    titleDoc: readStored(retro.titleDoc),
-    subtitleDoc: readStored(retro.subtitleDoc),
+    titleDoc: titleDocOf(retro.titleDoc ?? ''),
+    subtitleDoc: subtitleDocOf(retro.subtitleDoc ?? ''),
     sprint: retro.sprint,
     nextSprint: retro.nextSprint,
     phase: isPhase(retro.phase) ? retro.phase : null,
@@ -83,7 +74,7 @@ export function readRetro(state: OfficeRoomState, marks: MarksUpdate = NO_MARKS)
     readyCount: retro.readyCount,
     moreCount: retro.moreCount,
     expanded: isRegion(retro.expanded) ? retro.expanded : null,
-    vote: readVote(retro.vote ?? ''),
+    vote: voteOf(retro.vote ?? ''),
     mine: marks.mine,
     names,
   };

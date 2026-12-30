@@ -1,10 +1,11 @@
 import {
-  DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, PLACES, PROPS, readVote, voteZones, WALL_HEIGHT, WORLD, frameSeconds, reportRoute, walkKeys, walkPath, travelSpeed,
+  DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, PLACES, PROPS, voteZones, WALL_HEIGHT, WORLD, frameSeconds, reportRoute, walkKeys, walkPath, travelSpeed,
   type Point, type VoteZone,
 } from '@retroquack/shared';
 import Phaser from 'phaser';
 import { assetUrl } from '../assetUrl.ts';
 import type { Highlight, OfficeBridge, ScreenRect } from '../bridge/officeBridge.ts';
+import { voteOf } from '../net/retroTexts.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, triggerObject, usableNow, type ObjectId } from '../objects/registry.ts';
 import { Avatar } from './Avatar.ts';
@@ -405,7 +406,7 @@ export class OfficeScene extends Phaser.Scene {
 
   /** Draws the zones of the vote that is shown, if it is a vote in zone mode, and clears them when there is none. */
   private drawZones(): void {
-    const vote = readVote(this.session.state.retro.vote ?? '');
+    const vote = voteOf(this.session.state.retro.vote ?? '');
     const shown = vote?.mode === 'zones' ? vote : null;
     const key = shown ? `${shown.id}:${shown.status}` : '';
     if (key === this.zoneKey) {return;}
