@@ -1717,7 +1717,7 @@ body {
     @apply fixed inset-0 grid overflow-y-auto p-6;
     background:
       url('/assets/office/wall.png') 0 0 / 64px 192px repeat-x,
-      url('/assets/office/floor-1.png') 0 0 / 64px 64px;
+      url('/assets/office/floor.png') 0 0 / 64px 64px;
     image-rendering: pixelated;
   }
 
@@ -1809,7 +1809,7 @@ body {
 
   .preview-stage {
     @apply relative grid place-items-center overflow-hidden;
-    background: url('/assets/office/floor-1.png') 0 0 / 128px 128px;
+    background: url('/assets/office/floor.png') 0 0 / 128px 128px;
     border: 2px solid var(--ink);
     image-rendering: pixelated;
   }

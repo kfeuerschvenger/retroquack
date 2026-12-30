@@ -1,4 +1,4 @@
-import { DEFAULT_LOOK, paintedLayers } from '@retroquack/shared';
+import { DEFAULT_LOOK, DIRECTIONS, paintedLayers, type Animation } from '@retroquack/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** The drawing context of a canvas, with the calls that it received. */
@@ -52,11 +52,29 @@ const recoloured = layers.filter((layer) => layer.ramps.length > 0).length;
 const files = new Set(layers.map((layer) => layer.file));
 
 describe('painting a character for the office', () => {
+  it('copies every frame that the office plays from its place in the whole sheet to the place of its number', async () => {
+    const { paintOfficeCharacter, frameArea } = await load();
+    const { officeFrames, officeFrameArea } = await import('./officeSheet.ts');
+    await paintOfficeCharacter(DEFAULT_LOOK);
+    const [scratch] = contexts;
+    const copies = scratch.drawImage.mock.calls.slice(0, officeFrames(false).length).map(([, ...areas]) => areas);
+    expect(copies).toEqual(
+      officeFrames(false).map((frame, index) => {
+        // A character without wings plays no flap, so each of its animations is one of the whole sheet.
+        const from = frameArea(frame.animation as Animation, frame.direction, frame.step);
+        const to = officeFrameArea(index);
+        return [from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height];
+      }),
+    );
+  });
+
   it('downloads each sheet once, draws every layer, recolours it in strips and releases each sheet', async () => {
-    const { paintOfficeCharacter, OFFICE_SHEET } = await load();
+    const { paintOfficeCharacter } = await load();
+    const { officeFrames, officeSheetArea } = await import('./officeSheet.ts');
+    const sheet = officeSheetArea(false);
     const canvas = await paintOfficeCharacter(DEFAULT_LOOK);
-    expect(canvas.width).toBe(OFFICE_SHEET.width);
-    expect(canvas.height).toBe(OFFICE_SHEET.height);
+    expect(canvas.width).toBe(sheet.width);
+    expect(canvas.height).toBe(sheet.height);
     expect(fetched).toHaveLength(files.size);
     expect(fetched.every((address) => /\/assets\/lpc\/.+\?v=/.test(address))).toBe(true);
     expect(bitmaps).toHaveLength(layers.length);
@@ -68,10 +86,36 @@ describe('painting a character for the office', () => {
     expect(scratch.putImageData).toHaveBeenCalledTimes(recoloured * 4);
     // The strips cover the whole sheet, once.
     const rows = scratch.getImageData.mock.calls.slice(0, 4).map(([, top, , height]) => [top, height]);
-    expect(rows.reduce((sum, [, height]) => sum + height, 0)).toBe(OFFICE_SHEET.height);
-    expect(rows.map(([top]) => top)).toEqual([0, 256, 512, 768]);
-    // Each layer is placed as the four bands of the animations that the office plays.
-    expect(scratch.drawImage).toHaveBeenCalledTimes(layers.length * 4);
+    expect(rows.reduce((sum, [, height]) => sum + height, 0)).toBe(sheet.height);
+    expect(rows.map(([top]) => top)).toEqual([0, 176, 352, 528]);
+    // Each layer is placed frame by frame.
+    expect(scratch.drawImage).toHaveBeenCalledTimes(layers.length * officeFrames(false).length);
+  });
+
+  it('flaps only the wings, over a character who holds the first idle frame', async () => {
+    const { paintOfficeCharacter, frameArea, SHEET } = await load();
+    const { officeFrames, officeSheetArea } = await import('./officeSheet.ts');
+    const look = { ...DEFAULT_LOOK, wear: { ...DEFAULT_LOOK.wear, extra: { piece: 'wings', dye: 'light' } } };
+    const winged = paintedLayers(look);
+    const canvas = await paintOfficeCharacter(look);
+    expect(canvas.height).toBe(officeSheetArea(true).height);
+    const frames = officeFrames(true);
+    const [scratch] = contexts;
+    /** Where the frames of a flap that faces a way were taken from in the sheet of a layer. */
+    const flapSources = (layer: number, direction: string) =>
+      frames.flatMap((frame, index) => {
+        if (frame.animation !== 'flap' || frame.direction !== direction) {return [];}
+        const [, x, y] = scratch.drawImage.mock.calls[layer * frames.length + index];
+        return [[x, y]];
+      });
+    for (const [layer, { flap }] of winged.entries()) {
+      for (const [row, direction] of DIRECTIONS.entries()) {
+        const still = frameArea('idle', direction, 0);
+        const expected = [0, 1, 2, 3].map((pose) => (flap ? [pose * 64, SHEET.height + row * 64] : [still.x, still.y]));
+        expect(flapSources(layer, direction)).toEqual(expected);
+      }
+    }
+    expect(winged.filter(({ flap }) => flap)).toHaveLength(2);
   });
 
   it('keeps the files that it downloaded for the next person', async () => {

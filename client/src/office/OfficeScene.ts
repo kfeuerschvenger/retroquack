@@ -1,13 +1,15 @@
 import {
-  DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, PLACES, PROPS, readVote, RUG, TILE, voteZones, WALL_HEIGHT, WALL_PROPS, WORLD, frameSeconds, reportRoute, walkKeys, walkPath, travelSpeed,
+  DAYLIGHT, EMOTES, facing, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, PLACES, PROPS, voteZones, WALL_HEIGHT, WORLD, frameSeconds, reportRoute, walkKeys, walkPath, travelSpeed,
   type Point, type VoteZone,
 } from '@retroquack/shared';
 import Phaser from 'phaser';
 import { assetUrl } from '../assetUrl.ts';
 import type { Highlight, OfficeBridge, ScreenRect } from '../bridge/officeBridge.ts';
+import { voteOf } from '../net/retroTexts.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, triggerObject, usableNow, type ObjectId } from '../objects/registry.ts';
 import { Avatar } from './Avatar.ts';
+import { addBackdrop } from './backdrop.ts';
 import { ChairView } from './ChairView.ts';
 import { applyMotion, cameraFollow, cameraZoom, screenTop, standingOffset } from './camera.ts';
 import { DuckFlock } from './DuckFlock.ts';
@@ -16,7 +18,9 @@ import { EventShow, type LampWearer, type ShowFrame } from './EventShow.ts';
 import { beaconElapsed, eventView, floatHeight } from './eventView.ts';
 import { Furniture } from './Furniture.ts';
 import { nearestYielding, objectToFace } from './reach.ts';
-import { daylightTexture, shadowTexture } from './textures.ts';
+import { warmShaders } from './shaderWarmup.ts';
+import { OFFICE_SHEETS } from './sheets.ts';
+import { createTexture, daylightTexture, shadowTexture } from './textures.ts';
 import { snapAim, ThrowAim, type AimBody } from './throwAim.ts';
 import { THROW_SPRITES, ThrowView } from './ThrowView.ts';
 import { Track } from './Track.ts';
@@ -24,8 +28,8 @@ import { useInPlace } from './useInPlace.ts';
 
 const SHADOW_DEPTH = 1;
 const OFFICE_SPRITES = [
-  'floor-1', 'floor-2', 'floor-3', 'floor-4', 'wall', 'window', 'desk', 'computer', 'mug', 'papers',
-  'chair-left', 'chair-right', 'chair-up', 'chair-back', 'daze', 'plant', 'rug', 'clock',
+  'wall', 'window',
+  'chair-left', 'chair-right', 'chair-up', 'chair-back', 'daze', 'rug', 'clock',
   'poster', 'bin', 'cooler', 'sofa', 'low-table', 'bookshelf', 'meeting-table', 'arrow', 'mirror-ball-1', 'mirror-ball-2', 'beacon-1', 'beacon-2', 'helmet-down', 'helmet-up', 'helmet-left', 'helmet-right',
   // The pictures of the objects that people use are the ones that their declarations name.
   ...OBJECT_SPRITES,
@@ -54,22 +58,12 @@ const MARKER_WIDTH = 18;
 const MARKER_TINT = hexColour('fff09a');
 const MARKER_ALPHA = 0.8;
 
-/** The floor repeats four tiles. Each is picked from the column and the row with these steps, so that the pattern does not show lines. */
-const VARIANT_COLUMN_STEP = 7;
-const VARIANT_ROW_STEP = 5;
-const VARIANT_MIX_PERIOD = 3;
-
 /** The time that the wave of a pending object takes to go round. */
 const WAVE_PERIOD_MS = 260;
 
 /** A colour written the way CSS writes it, without the hash, as the number that Phaser takes. */
 function hexColour(hex: string): number {
   return Number.parseInt(hex, 16);
-}
-
-/** Which of the four floor tiles a place of the floor shows, counting from 1. */
-function floorVariant(column: number, row: number): number {
-  return 1 + ((column * VARIANT_COLUMN_STEP + row * VARIANT_ROW_STEP + ((column * row) % VARIANT_MIX_PERIOD)) % 4);
 }
 
 type Keys = Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
@@ -132,6 +126,7 @@ export class OfficeScene extends Phaser.Scene {
 
   preload(): void {
     for (const name of OFFICE_SPRITES) {this.load.image(name, assetUrl(`office/${name}.png`));}
+    for (const [name, size] of Object.entries(OFFICE_SHEETS)) {this.load.spritesheet(name, assetUrl(`office/${name}.png`), size);}
     this.load.spritesheet('duck', assetUrl('office/duck.png'), { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('goose', assetUrl('office/goose.png'), { frameWidth: 48, frameHeight: 48 });
   }
@@ -161,6 +156,7 @@ export class OfficeScene extends Phaser.Scene {
     this.listen();
     this.syncState();
     this.fitCamera();
+    warmShaders(this, [...Object.keys(OFFICE_SHEETS), ...OFFICE_SPRITES]);
   }
 
   update(): void {
@@ -177,7 +173,7 @@ export class OfficeScene extends Phaser.Scene {
       avatar.direction = facing(dx, dy, avatar.direction);
       avatar.jolt(now, this.reducedMotion);
       avatar.place(target);
-      avatar.animate(Math.hypot(dx, dy) > 0.01, seconds);
+      avatar.animate(Math.hypot(dx, dy) > 0.01, seconds, this.reducedMotion);
     }
     this.updateEvent(now, seconds);
     this.drawChair();
@@ -219,17 +215,10 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private buildRoom(): void {
-    for (let row = WALL_HEIGHT / TILE; row < WORLD.height / TILE; row += 1) {
-      for (let column = 0; column < WORLD.width / TILE; column += 1) {
-        this.add.image(column * TILE, row * TILE, `floor-${floorVariant(column, row)}`).setOrigin(0);
-      }
-    }
-    for (let x = 0; x < WORLD.width; x += TILE) {this.add.image(x, 0, 'wall').setOrigin(0);}
-    this.add.image(RUG.x, RUG.y, 'rug');
-    for (const prop of WALL_PROPS) {this.add.image(prop.x, prop.y, prop.sprite).setOrigin(0.5, 1);}
+    addBackdrop(this);
     for (const prop of PROPS) {
       if (prop.shadow) {this.addShadow(prop, prop.shadow);}
-      this.add.image(prop.x, prop.y, prop.sprite).setOrigin(0.5, 1).setDepth(prop.y + (prop.lift ?? 0));
+      this.add.image(prop.x, prop.y, prop.sprite, prop.frame).setOrigin(0.5, 1).setDepth(prop.y + (prop.lift ?? 0));
     }
     this.furniture = OBJECT_IDS.map((id) => {
       const { sprites, lift, arrow, shadow } = declarationOf(id);
@@ -250,10 +239,7 @@ export class OfficeScene extends Phaser.Scene {
   private buildAtmosphere(): void {
     const daylight = daylightTexture(this, DAYLIGHT_SIZE.width, DAYLIGHT_SIZE.height);
     for (const x of DAYLIGHT) {this.add.image(x, WALL_HEIGHT, daylight).setOrigin(0).setDepth(SHADOW_DEPTH).setBlendMode(Phaser.BlendModes.ADD);}
-    const dust = this.textures.createCanvas('dust', 1, 1);
-    if (!dust) {
-      throw new Error('The texture dust already exists');
-    }
+    const dust = createTexture(this, 'dust', 1, 1);
     dust.context.fillStyle = '#fff6d8';
     dust.context.fillRect(0, 0, 1, 1);
     dust.refresh();
@@ -422,7 +408,7 @@ export class OfficeScene extends Phaser.Scene {
 
   /** Draws the zones of the vote that is shown, if it is a vote in zone mode, and clears them when there is none. */
   private drawZones(): void {
-    const vote = readVote(this.session.state.retro.vote ?? '');
+    const vote = voteOf(this.session.state.retro.vote ?? '');
     const shown = vote?.mode === 'zones' ? vote : null;
     const key = shown ? `${shown.id}:${shown.status}` : '';
     if (key === this.zoneKey) {return;}
@@ -476,7 +462,7 @@ export class OfficeScene extends Phaser.Scene {
     me.direction = facing(dx, dy, me.direction);
     if (!moved && this.bridge.inputLocked && objectToFace(this.furniture, me, Boolean(this.session.state.chair?.rider))) {me.direction = 'up';}
     me.place(next);
-    me.animate(moved, seconds);
+    me.animate(moved, seconds, this.reducedMotion);
     if (moved) {this.bridge.update({ hasMoved: true });}
   }
 

@@ -1,0 +1,14 @@
+import { TILE } from '@retroquack/shared';
+
+/** The pictures of the office that hold several variants side by side, with the size of one. One file costs one request, however many variants it holds. */
+export const OFFICE_SHEETS = {
+  'floor-tiles': { frameWidth: TILE, frameHeight: TILE },
+  'wall-marks': { frameWidth: 24, frameHeight: 24 },
+  desks: { frameWidth: 112, frameHeight: 58 },
+  plants: { frameWidth: 44, frameHeight: 66 },
+  computers: { frameWidth: 44, frameHeight: 42 },
+  mugs: { frameWidth: 12, frameHeight: 13 },
+  papers: { frameWidth: 22, frameHeight: 16 },
+  puffs: { frameWidth: 24, frameHeight: 16 },
+  feathers: { frameWidth: 16, frameHeight: 12 },
+} as const;

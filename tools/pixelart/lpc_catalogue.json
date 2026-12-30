@@ -183,8 +183,8 @@
     },
     "extra": {
       "tail": {"layers": [{"source": "body/tail/lizard/adult/fg", "z": 12}, {"source": "body/tail/lizard/adult/bg", "z": 7}], "dye": "body:light"},
-      "wings": {"layers": [{"source": "body/wings/lizard/adult/fg", "z": 125}, {"source": "body/wings/lizard/adult/bg", "z": 7}], "dye": "body:light"},
-      "bat_wings": {"layers": [{"source": "body/wings/bat/lizard/adult/fg", "z": 125}, {"source": "body/wings/bat/lizard/adult/bg", "z": 7}], "dye": "body:light"}
+      "wings": {"layers": [{"source": "body/wings/lizard/adult/fg", "z": 125}, {"source": "body/wings/lizard/adult/bg", "z": 7}], "dye": "body:light", "flap": "lizard"},
+      "bat_wings": {"layers": [{"source": "body/wings/bat/lizard/adult/fg", "z": 125}, {"source": "body/wings/bat/lizard/adult/bg", "z": 7}], "dye": "body:light", "flap": "bat"}
     }
   }
 }

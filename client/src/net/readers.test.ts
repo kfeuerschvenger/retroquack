@@ -1,5 +1,5 @@
 import { textDocument, type VoteView } from '@retroquack/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FakeRoom, ME } from './fakeRoom.ts';
 import { OfficeSession } from './session.ts';
 import { readRetro } from './useRetro.ts';
@@ -30,6 +30,14 @@ describe('readRetro', () => {
     expect(readRetro(room.state as never, { mine: 'ready' })).toMatchObject({
       id: 'r1', title: 'Retro 4', titleDoc: textDocument('Retro 4'), subtitleDoc: textDocument('Sprint cuatro'), sprint: 4, nextSprint: 5, phase: 'writing', timerEndsAt: 1234, readyCount: 2, moreCount: 1, expanded: 'badly', mine: 'ready', names: null,
     });
+  });
+
+  it('has no documents and no vote when the server lacks those fields, also on the first read of the page', async () => {
+    const { room } = open();
+    Object.assign(room.state.retro, { titleDoc: undefined, subtitleDoc: undefined, vote: undefined });
+    vi.resetModules();
+    const fresh = await import('./useRetro.ts');
+    expect(fresh.readRetro(room.state as never)).toMatchObject({ titleDoc: null, subtitleDoc: null, vote: null });
   });
 
   it('drops a phase, a region and a document that it does not know, instead of failing', () => {

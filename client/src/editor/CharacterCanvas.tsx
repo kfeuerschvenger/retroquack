@@ -1,6 +1,7 @@
 import type { Look } from '@retroquack/shared';
 import { useEffect, useRef, useState } from 'react';
-import { paintCharacter, type Area } from '../office/paint.ts';
+import type { Area } from '../office/area.ts';
+import { paintCharacter } from '../office/paint.ts';
 
 interface Props {
   look: Look;

@@ -1,11 +1,16 @@
-import { DEFAULT_LOOK, type Direction, type Emote, type Point } from '@retroquack/shared';
+import { CARRIED_MUG, DEFAULT_LOOK, type Direction, type Emote, type Point } from '@retroquack/shared';
 import Phaser from 'phaser';
 import { SEAT_LIFT, showsDaze, staggerOffset } from './chairLook.ts';
 import type { LampWearer } from './EventShow.ts';
 import { shakeOffset, showsCup } from './coffeeLook.ts';
+import { setDepthIfChanged } from './depth.ts';
+import { effectsOf } from './Effects.ts';
 import { looksOf, type LookTextures } from './looks.ts';
-import { isRetryable, officeFrameIndex, type OFFICE_ANIMATIONS } from './paint.ts';
+import { FLAP_POSES, FLIGHT_PACE, officeFrameIndex, poseOf, type OfficeAnimation } from './officeSheet.ts';
+import { isRetryable } from './paint.ts';
+import { stanceOf } from './stance.ts';
 import { shadowTexture } from './textures.ts';
+import { PersonTrail, type Emit, type PersonMotion } from './trails.ts';
 
 /** The height of a character frame, and the row of it where the feet touch the floor. */
 const FRAME_HEIGHT = 64;
@@ -21,6 +26,9 @@ const BUBBLE_GAP = 12;
 /** High enough to leave a tall hat in view. */
 const NAME_HEIGHT = 60;
 const BUBBLE_SECONDS = 2.6;
+const FLAP: OfficeAnimation = 'flap';
+/** The pose in which wings are held still with reduced motion: the one that reads best as open. */
+const OPEN_WINGS = FLAP_POSES.spread;
 /** How long to wait before a failed download starts again. */
 const RETRY_MS = 10_000;
 /** The look that is drawn when the one that a person chose cannot be. */
@@ -33,7 +41,6 @@ const CHEST_HEIGHT = 30;
 const NAME_DEPTH = 945;
 /** Goes before the name of whoever holds the role of facilitator. */
 const FACILITATOR_MARK = '\u2605';
-type Action = (typeof OFFICE_ANIMATIONS)[number];
 
 /** A person in the office: the character, its shadow, its name and its emotes. */
 export class Avatar {
@@ -65,10 +72,18 @@ export class Avatar {
   /** The key of the texture that is on show, and the look it was drawn for. */
   private texture: string | null = null;
   private wearing: string | null = null;
+  /** Whether the character on show has wings. */
+  private winged = false;
   private waving = false;
   private gone = false;
+  private readonly scene: Phaser.Scene;
+  private readonly trail = new PersonTrail();
+  /** What the trail is told. It is filled again on each frame. */
+  private readonly motion: PersonMotion = { x: 0, y: 0, seconds: 0, cups: 0, seated: false, floating: false, frame: null };
+  private readonly raise: Emit = (burst, x, y) => effectsOf(this.scene).explode(burst, x, y);
 
   constructor(scene: Phaser.Scene, at: Point, isMe: boolean) {
+    this.scene = scene;
     this.looks = looksOf(scene);
     this.shadow = scene.add.image(at.x, at.y - 1, shadowTexture(scene, SHADOW_WIDTH)).setDepth(1);
     // The character stays hidden until it is drawn. Its name already shows where it is.
@@ -87,7 +102,7 @@ export class Avatar {
       .setOrigin(0.5, 1)
       .setDepth(isMe ? NAME_DEPTH + 1 : NAME_DEPTH);
     this.bubble = scene.add.image(at.x, at.y, 'emote-heart').setOrigin(0.5, 1).setDepth(NAME_DEPTH + 2).setVisible(false);
-    this.cup = scene.add.image(at.x, at.y, 'mug').setDepth(NAME_DEPTH).setVisible(false);
+    this.cup = scene.add.image(at.x, at.y, CARRIED_MUG.sprite, CARRIED_MUG.frame).setDepth(NAME_DEPTH).setVisible(false);
     this.daze = scene.add.image(at.x, at.y, 'daze').setDepth(NAME_DEPTH).setVisible(false);
     this.place(at);
   }
@@ -142,6 +157,7 @@ export class Avatar {
   /** The chair ran into this person. */
   stagger(time: number): void {
     this.bumpedAt = time;
+    if (this.lift === 0) {this.raise('crash', this.x, this.y);}
   }
 
   /** Shows the effect of the coffee and of a bump at a moment. It runs each frame, and draws again only when something changes. */
@@ -177,7 +193,8 @@ export class Avatar {
   private draw(): void {
     const { x, y } = this.ground;
     const { feet } = this;
-    this.sprite.setPosition(x + this.jitter, feet).setDepth(y);
+    this.sprite.setPosition(x + this.jitter, feet);
+    setDepthIfChanged(this.sprite, y);
     this.cup.setPosition(x + CUP_OFFSET.x, feet - CUP_OFFSET.y);
     this.daze.setPosition(x, feet - NAME_HEIGHT - BUBBLE_GAP);
     this.shadow.setPosition(x, y - 1);
@@ -185,17 +202,54 @@ export class Avatar {
     this.bubble.setPosition(x, feet - NAME_HEIGHT - BUBBLE_GAP);
   }
 
-  /** Shows the character walking or still. A wave goes on until it ends or the person walks. */
-  animate(walking: boolean, seconds: number): void {
-    if (walking) {this.waving = false;}
+  /** Whether the person is in the air on their own wings. */
+  private get flying(): boolean {
+    return this.lift > 0 && this.winged && this.stance(false) === FLAP;
+  }
+
+  /** Shows the character moving or still. A wave goes on until it ends, the person moves or takes off. */
+  animate(moving: boolean, seconds: number, reducedMotion: boolean): void {
+    if (moving || this.flying) {this.waving = false;}
     if (this.bubbleLeft > 0 && (this.bubbleLeft -= seconds) <= 0) {this.bubble.setVisible(false);}
-    if (!this.waving) {this.play(this.stance(walking));}
+    if (!this.waving) {this.pose(moving, reducedMotion);}
+    this.leaveDust(seconds);
+  }
+
+  /** Plays what the person is doing. With reduced motion whoever flies holds their wings open. */
+  private pose(moving: boolean, reducedMotion: boolean): void {
+    const action = this.stance(moving);
+    if (action === FLAP && reducedMotion) {
+      this.holdWingsOpen();
+      return;
+    }
+    this.play(action);
+    // It is set for every animation, since the sprite keeps it from one to the next.
+    this.sprite.anims.timeScale = action === FLAP && moving ? FLIGHT_PACE : 1;
+  }
+
+  private holdWingsOpen(): void {
+    if (!this.texture) {return;}
+    if (this.sprite.anims.isPlaying) {this.sprite.anims.stop();}
+    this.sprite.setFrame(officeFrameIndex(FLAP, this.direction, OPEN_WINGS));
+  }
+
+  private leaveDust(seconds: number): void {
+    const { motion } = this;
+    motion.x = this.x;
+    motion.y = this.y;
+    motion.seconds = seconds;
+    motion.cups = this.cups;
+    motion.seated = this.seated;
+    motion.floating = this.lift > 0;
+    motion.frame = this.texture === null ? null : poseOf(Number(this.sprite.frame.name));
+    this.trail.follow(motion, this.raise);
   }
 
   emote(emote: Emote): void {
     this.bubble.setTexture(`emote-${emote}`).setVisible(true);
     this.bubbleLeft = BUBBLE_SECONDS;
-    if (emote !== 'wave' || !this.texture || this.seated) {return;}
+    // The wave is drawn on the ground, with the wings folded, so whoever flies keeps flying and shows only the bubble.
+    if (emote !== 'wave' || !this.texture || this.seated || this.flying) {return;}
     this.waving = true;
     this.play('emote', false);
   }
@@ -213,13 +267,22 @@ export class Avatar {
     this.texture = null;
   }
 
-  private stance(walking: boolean): Action {
-    if (this.seated) {return 'sit';}
-    return walking ? 'walk' : 'idle';
+  private stance(moving: boolean): OfficeAnimation {
+    return stanceOf({ cups: this.cups, seated: this.seated, floating: this.lift > 0, moving, wings: this.winged });
   }
 
-  private play(action: Action, keepGoing = true): void {
-    if (this.texture) {this.sprite.play(`${this.texture}:${action}:${this.direction}`, keepGoing);}
+  private play(action: OfficeAnimation, keepGoing = true): void {
+    if (!this.texture) {return;}
+    const key = `${this.texture}:${action}:${this.direction}`;
+    this.sprite.play(action === FLAP ? { key, startFrame: this.flapPhase() } : key, keepGoing);
+  }
+
+  /** The step of the flap that shows, so that turning round or changing clothes goes on from it. */
+  private flapPhase(): number {
+    const { isPlaying, currentAnim, currentFrame } = this.sprite.anims;
+    if (!isPlaying || !currentAnim?.key.includes(`:${FLAP}:`) || !currentFrame) {return 0;}
+    // Phaser counts the steps of an animation from 1.
+    return currentFrame.index - 1;
   }
 
   private async dress(text: string): Promise<void> {
@@ -246,9 +309,10 @@ export class Avatar {
     const previous = this.wearing;
     this.wearing = text;
     this.texture = key;
+    this.winged = this.looks.winged(text);
     this.waving = false;
     this.sprite.setTexture(key, 0).setVisible(true);
-    this.play('idle', false);
+    this.play(this.stance(false), false);
     if (previous !== null) {this.looks.release(previous);}
   }
 }

@@ -1,7 +1,7 @@
 import { DEFAULT_LOOK } from '@retroquack/shared';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Area } from '../office/paint.ts';
+import type { Area } from '../office/area.ts';
 import { paintCharacter } from '../office/paint.ts';
 import { CharacterCanvas } from './CharacterCanvas.tsx';
 

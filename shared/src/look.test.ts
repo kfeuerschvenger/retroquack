@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { BODIES, CATALOGUE, CATEGORIES, dyesOf } from './catalogue.ts';
@@ -6,6 +6,11 @@ import { DEFAULT_LOOK, lookSchema, paintedLayers, randomLook, type Look } from '
 import { nameSchema } from './protocol.ts';
 
 const sheets = fileURLToPath(new URL('../../client/public/assets/lpc/', import.meta.url));
+
+/** Where a PNG file says how tall its image is. */
+const PNG_HEIGHT_AT = 20;
+/** Twenty rows of animations and four of the flap, of 64 px each. */
+const FLAP_SHEET_HEIGHT = 24 * 64;
 
 /** A repeatable source of random numbers. */
 function seeded(seed: number): () => number {
@@ -15,6 +20,26 @@ function seeded(seed: number): () => number {
     return state / 4294967296;
   };
 }
+
+describe('the flap', () => {
+  it('is in the sheets of the two pairs of wings and in no other', () => {
+    const flapping = CATEGORIES.flatMap((category) => Object.entries(CATALOGUE.pieces[category]).filter(([, piece]) => piece.flap).map(([name]) => name));
+    expect(flapping.sort()).toEqual(['bat_wings', 'wings']);
+  });
+
+  it('has its rows at the bottom of every committed sheet of the pieces that can flap', () => {
+    const pieces = CATEGORIES.flatMap((category) => Object.values(CATALOGUE.pieces[category])).filter((piece) => piece.flap);
+    const files = pieces.flatMap((piece) => piece.layers.flatMap((layer) => BODIES.map((body) => layer.files[body])));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {expect(readFileSync(sheets + file).readUInt32BE(PNG_HEIGHT_AT), file).toBe(FLAP_SHEET_HEIGHT);}
+  });
+
+  it('marks the layers of the wings of a character, and no other', () => {
+    const look = { ...DEFAULT_LOOK, wear: { ...DEFAULT_LOOK.wear, extra: { piece: 'wings', dye: 'light' } } };
+    expect(paintedLayers(look).filter((layer) => layer.flap).map((layer) => layer.file)).toEqual(['extra-wings-2.png', 'extra-wings.png']);
+    expect(paintedLayers(DEFAULT_LOOK).some((layer) => 'flap' in layer)).toBe(false);
+  });
+});
 
 describe('the catalogue', () => {
   it('has every sheet, on both bodies', () => {

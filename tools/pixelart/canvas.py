@@ -104,3 +104,12 @@ class Canvas:
         for (x, y), colour in self.cells.items():
             result.putpixel((x, y), (int(colour[0:2], 16), int(colour[2:4], 16), int(colour[4:6], 16), 255))
         return result
+
+
+def strip(frames: list[Image.Image]) -> Image.Image:
+    """Lays frames of one size side by side, as the game loads a sheet."""
+    width, height = frames[0].size
+    result = Image.new("RGBA", (width * len(frames), height))
+    for index, frame in enumerate(frames):
+        result.paste(frame, (index * width, 0))
+    return result

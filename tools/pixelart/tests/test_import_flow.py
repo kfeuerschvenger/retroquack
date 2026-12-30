@@ -65,10 +65,10 @@ CONFIG = {
 }
 
 
-def run_import(tmp_path, source):
+def run_import(tmp_path, source, config=CONFIG):
     out = tmp_path / "lpc"
     catalogue = tmp_path / "catalogue.json"
-    lpc_import.import_catalogue(CONFIG, source, out, catalogue)
+    lpc_import.import_catalogue(config, source, out, catalogue)
     return out, catalogue
 
 
@@ -195,3 +195,94 @@ def test_main_returns_zero_when_the_import_succeeds(tmp_path, monkeypatch):
     set_arguments(monkeypatch, tmp_path)
     assert lpc_import.main() == 0
     assert (tmp_path / "c.json").is_file()
+
+
+WING_LAYERS = [{"source": "wings/fg", "z": 3}, {"source": "wings/bg", "z": 2}]
+WINGED = {**CONFIG, "pieces": {"extra": {"wings": {"layers": WING_LAYERS, "dye": "body:light", "flap": "bat"}}}}
+
+
+class WingSource(FakeSource):
+    """Also serves the jump of the wings."""
+
+    def __init__(self, jump_frames=5, jump_colour=INK, **options):
+        super().__init__(**options)
+        self.jump_frames = jump_frames
+        self.jump_colour = jump_colour
+
+    def read(self, path: str) -> bytes:
+        if path.endswith("/jump.png"):
+            self.reads.append(path)
+            return png(self.jump_frames, self.jump_colour)
+        if path.startswith("palette_definitions/"):
+            return json.dumps({"base": ["#101010"], "light": ["#101010"] * 6}).encode()
+        if path.startswith("spritesheets/wings/"):
+            # A small mark, so that moving a frame never pushes a pixel out of it.
+            sheet = Image.new("RGBA", (ANIMATIONS[Path(path).stem] * FRAME, 4 * FRAME))
+            sheet.putpixel((20, 40), INK)
+            buffer = io.BytesIO()
+            sheet.save(buffer, format="PNG")
+            return buffer.getvalue()
+        return super().read(path)
+
+    def _credits(self) -> bytes:
+        names = [f"body/slim/{name}" for name in ANIMATIONS]
+        names += [f"wings/{layer}/{name}" for layer in ("fg", "bg") for name in (*ANIMATIONS, "jump")]
+        return (CREDITS_HEADER + "".join(f"{name}.png, Ana, CC0, https://a.test/x\n" for name in names)).encode()
+
+
+class MarkedJump(WingSource):
+    """A jump with one small mark in each frame."""
+
+    def read(self, path: str) -> bytes:
+        if not path.endswith("/jump.png"):
+            return super().read(path)
+        self.reads.append(path)
+        sheet = Image.new("RGBA", (self.jump_frames * FRAME, 4 * FRAME))
+        for column in range(self.jump_frames):
+            for row in range(4):
+                sheet.putpixel((column * FRAME + 20, row * FRAME + 40), self.jump_colour)
+        buffer = io.BytesIO()
+        sheet.save(buffer, format="PNG")
+        return buffer.getvalue()
+
+
+def test_import_puts_the_flap_under_the_animations_of_a_winged_piece_only(tmp_path):
+    out, catalogue_file = run_import(tmp_path, MarkedJump(), WINGED)
+    assert Image.open(out / "extra-wings.png").size == (576, 1536)
+    assert Image.open(out / "body.png").size == (576, 1280)
+    assert Image.open(out / "extra-wings.png").crop((0, 1280, 576, 1536)).getbbox()
+    catalogue = json.loads(catalogue_file.read_text(encoding="utf-8"))
+    assert catalogue["pieces"]["extra"]["wings"]["flap"] is True
+    assert "flap" not in catalogue["body"]
+
+
+def test_import_credits_the_files_of_the_flap_and_says_what_was_done(tmp_path):
+    out, _catalogue = run_import(tmp_path, MarkedJump(), WINGED)
+    credits_text = (out / "CREDITS.txt").read_text(encoding="utf-8-sig")
+    assert "## wings/bg/jump.png" in credits_text
+    assert "## wings/fg/jump.png" in credits_text
+    assert lpc_import.wing_flap.CREDIT_NOTES["bat"] in credits_text
+    assert lpc_import.wing_flap.CREDIT_NOTES["lizard"] not in credits_text
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        (MarkedJump(jump_frames=4), "extra-wings: jump is"),
+        (MarkedJump(jump_colour=(250, 0, 0, 255)), "extra-wings: jump has 0%"),
+    ],
+)
+def test_import_checks_the_files_that_only_the_flap_reads(tmp_path, source, message):
+    with pytest.raises(ImportProblem, match=message):
+        run_import(tmp_path, source, WINGED)
+
+
+def test_import_reports_every_piece_whose_flap_cannot_be_made(tmp_path):
+    wings = {"layers": [WING_LAYERS[1]], "dye": "body:light", "flap": "bat"}
+    moth = {"layers": WING_LAYERS, "dye": "body:light", "flap": "moth"}
+    config = {**CONFIG, "pieces": {"extra": {"wings": wings, "moth": moth}}}
+    source = MarkedJump()
+    with pytest.raises(ImportProblem) as raised:
+        run_import(tmp_path, source, config)
+    assert "extra-wings: a bat flap needs a fg layer" in str(raised.value)
+    assert "extra-moth: moth is not a kind of wing" in str(raised.value)

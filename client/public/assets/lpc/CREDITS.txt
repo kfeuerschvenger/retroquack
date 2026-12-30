@@ -2,6 +2,10 @@
 
 The character sprites in this folder come from the Liberated Pixel Cup collection. They were repacked by `tools/pixelart/lpc_import.py`. Each one keeps the licences listed here, which are separate from the licence of the code.
 
+The raised, spread and recover frames of the bat wings in the flap are frames of the jump, moved over the idle shoulders, and the bottom one is the idle frame. Seen from behind, their part above the neck goes behind the head, without the strut between the tips.
+
+The flap frames of the lizard wings are derived work: new drawings in the style and colours of the lizard wing art, made by `tools/pixelart/wing_flap.py`, under the licences of that art.
+
 ## beards/beard/5oclock_shadow/emote.png
 
 - Authors: JaidynReiman,Thane Brimhall (pennomi),laetissima
@@ -574,6 +578,12 @@ The character sprites in this folder come from the Liberated Pixel Cup collectio
 - Licences: OGA-BY 3.0
 - Source: <https://opengameart.org/content/lpc-wings-new-animations>
 
+## body/wings/bat/lizard/adult/bg/jump.png
+
+- Authors: ElizaWy,JaidynReiman
+- Licences: OGA-BY 3.0
+- Source: <https://opengameart.org/content/lpc-wings-new-animations>
+
 ## body/wings/bat/lizard/adult/bg/run.png
 
 - Authors: ElizaWy,JaidynReiman
@@ -599,6 +609,12 @@ The character sprites in this folder come from the Liberated Pixel Cup collectio
 - Source: <https://opengameart.org/content/lpc-wings-new-animations>
 
 ## body/wings/bat/lizard/adult/fg/idle.png
+
+- Authors: ElizaWy,JaidynReiman
+- Licences: OGA-BY 3.0
+- Source: <https://opengameart.org/content/lpc-wings-new-animations>
+
+## body/wings/bat/lizard/adult/fg/jump.png
 
 - Authors: ElizaWy,JaidynReiman
 - Licences: OGA-BY 3.0

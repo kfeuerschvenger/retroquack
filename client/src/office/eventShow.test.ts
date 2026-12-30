@@ -1,15 +1,22 @@
+import { TILE } from '@retroquack/shared';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
-import { officeFrameIndex } from './paint.ts';
+import { officeFrameIndex } from './officeSheet.ts';
 import { EventShow, type ShowFrame, type LampWearer } from './EventShow.ts';
 
+vi.mock('phaser', () => ({ default: { BlendModes: { NORMAL: 0, ERASE: 17 }, Renderer: { Events: { RESTORE_WEBGL: 'restorewebgl' } } } }));
+
 const METHODS = ['setOrigin', 'setDepth', 'setVisible', 'setScale', 'setTexture', 'setPosition', 'setAlpha', 'setScrollFactor', 'clear', 'fillStyle', 'fillRect', 'fillCircle', 'fillTriangle'] as const;
-type Fake = Record<(typeof METHODS)[number], ReturnType<typeof vi.fn>>;
+type Fake = Record<(typeof METHODS)[number], ReturnType<typeof vi.fn>> & { tilePositionX: number; depth: number };
 
 /** A picture or a drawing of the scene. Every method answers it, so that calls chain. */
 function fake(): Fake {
-  const object = {} as Fake;
+  const object = { tilePositionX: 0, depth: 0 } as Fake;
   for (const name of METHODS) {object[name] = vi.fn(() => object);}
+  object.setDepth.mockImplementation((depth: number) => {
+    object.depth = depth;
+    return object;
+  });
   return object;
 }
 
@@ -17,13 +24,14 @@ function fake(): Fake {
 function fakeScene() {
   const drawings: Fake[] = [];
   const images: { key: string; image: Fake }[] = [];
-  const textures = new Map<string, ReturnType<typeof texture>>();
-  function texture(key: string, width: number, height: number) {
-    const context = { clearRect: vi.fn(), fillRect: vi.fn(), drawImage: vi.fn(), putImageData: vi.fn(), createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), fillStyle: '', globalAlpha: 1, globalCompositeOperation: '' };
-    return { key, width, height, context, canvas: {}, refresh: vi.fn() };
-  }
+  const dark = { setOrigin: vi.fn(), setScale: vi.fn(), setDepth: vi.fn(), setVisible: vi.fn(), clear: vi.fn(), fill: vi.fn(), stamp: vi.fn(), render: vi.fn() };
+  for (const method of Object.values(dark)) {method.mockReturnValue(dark);}
+  const floors = { tiles: fake(), still: fake() };
   const scene = {
     add: {
+      tileSprite: () => floors.tiles,
+      rectangle: () => floors.still,
+      renderTexture: () => dark,
       graphics: () => {
         const drawing = fake();
         drawings.push(drawing);
@@ -36,18 +44,18 @@ function fakeScene() {
       },
     },
     textures: {
-      createCanvas: (key: string, width: number, height: number) => {
-        const made = texture(key, width, height);
-        textures.set(key, made);
-        return made;
-      },
+      createCanvas: (_key: string, width: number, height: number) => ({
+        context: { fillRect: vi.fn(), putImageData: vi.fn(), createImageData: () => ({ data: new Uint8ClampedArray(width * height * 4) }) },
+        refresh: vi.fn(),
+      }),
     },
+    renderer: { on: vi.fn() },
   };
   const show = new EventShow(scene as unknown as Phaser.Scene);
   const imagesOf = (key: string) => images.filter((made) => made.key === key).map((made) => made.image);
   const visible = (key: string) => imagesOf(key)[0]?.setVisible.mock.lastCall?.[0] as boolean;
-  const [tiles, rays] = drawings as [Fake, Fake];
-  return { show, tiles, rays, textures, imagesOf, visible };
+  const [rays] = drawings as [Fake];
+  return { show, floors, rays, dark, imagesOf, visible };
 }
 
 const ANA: LampWearer = { x: 100, y: 200, frame: officeFrameIndex('idle', 'right', 0), depth: 200, alpha: 1, dressed: true };
@@ -56,15 +64,16 @@ const disco = (elapsedMs: number) => ({ event: 'disco' as const, elapsedMs });
 const blackout = (elapsedMs: number) => ({ event: 'blackout' as const, elapsedMs });
 
 describe('the show of an event', () => {
-  it('lights the tiles of a disco once for each change of colour, and clears them at the end', () => {
-    const { show, tiles, visible } = fakeScene();
+  it('lights the tiles of a disco, moves them on with each change of colour, and hides them at the end', () => {
+    const { show, floors, visible } = fakeScene();
     show.draw(frame({ view: disco(0) }));
-    show.draw(frame({ view: disco(100) }));
-    expect(tiles.clear).toHaveBeenCalledOnce();
-    expect(tiles.fillRect.mock.calls.length).toBeGreaterThan(1);
+    expect(floors.tiles.setVisible).toHaveBeenLastCalledWith(true);
+    expect(floors.tiles.tilePositionX).toBe(0);
     expect(visible('mirror-ball-1')).toBe(true);
+    show.draw(frame({ view: disco(500) }));
+    expect(floors.tiles.tilePositionX).toBe(TILE);
     show.draw(frame({}));
-    expect(tiles.clear).toHaveBeenCalledTimes(2);
+    expect(floors.tiles.setVisible).toHaveBeenLastCalledWith(false);
     expect(visible('mirror-ball-1')).toBe(false);
   });
 
@@ -79,35 +88,36 @@ describe('the show of an event', () => {
     expect(ball?.setPosition).toHaveBeenLastCalledWith(600, 150);
   });
 
-  it('tints the floor once, as a whole, with reduced motion', () => {
-    const { show, tiles } = fakeScene();
-    show.draw(frame({ view: disco(0), reducedMotion: true }));
+  it('tints the floor as a whole, without tiles, with reduced motion', () => {
+    const { show, floors } = fakeScene();
     show.draw(frame({ view: disco(5000), reducedMotion: true }));
-    expect(tiles.fillRect).toHaveBeenCalledOnce();
-  });
-
-  it('makes each picture of light once, before any blackout', () => {
-    const { textures } = fakeScene();
-    for (const key of ['beam-up', 'beam-down', 'beam-left', 'beam-right', 'duck-light']) {
-      expect(textures.get(key)?.context.putImageData).toHaveBeenCalledOnce();
-    }
-  });
-
-  it('darkens the office around the beams, and draws again only when something moves or turns', () => {
-    const { show, textures, imagesOf, visible } = fakeScene();
-    const dark = textures.get('darkness')!;
-    show.draw(frame({ view: blackout(0), reducedMotion: true }));
-    show.draw(frame({ view: blackout(500), reducedMotion: true }));
-    expect(dark.refresh).toHaveBeenCalledOnce();
-    // The beam and the glow of the duck, each to take the dark away and then to tint.
-    expect(dark.context.drawImage).toHaveBeenCalledTimes(4);
-    expect(visible('darkness')).toBe(true);
-    expect(imagesOf('helmet-down')).toHaveLength(1);
-    show.draw(frame({ view: blackout(600), reducedMotion: true, wearers: [{ ...ANA, frame: officeFrameIndex('idle', 'up', 0) }] }));
-    expect(dark.refresh).toHaveBeenCalledTimes(2);
+    expect(floors.still.setVisible).toHaveBeenLastCalledWith(true);
+    expect(floors.tiles.setVisible).not.toHaveBeenCalledWith(true);
     show.draw(frame({}));
-    expect(visible('darkness')).toBe(false);
+    expect(floors.still.setVisible).toHaveBeenLastCalledWith(false);
+  });
+
+  it('darkens the office around the beams and the ducks only in a blackout', () => {
+    const { show, dark, imagesOf } = fakeScene();
+    show.draw(frame({ view: disco(0) }));
+    expect(dark.render).not.toHaveBeenCalled();
+    show.draw(frame({ view: blackout(0) }));
+    expect(dark.stamp.mock.calls.map(([key]) => key)).toEqual(['beam-right', 'duck-light', 'beam-right', 'duck-light']);
+    expect(dark.setVisible).toHaveBeenLastCalledWith(true);
+    expect(imagesOf('helmet-down')).toHaveLength(1);
+    show.draw(frame({}));
+    expect(dark.setVisible).toHaveBeenLastCalledWith(false);
     expect(imagesOf('helmet-down')[0]?.setVisible).toHaveBeenLastCalledWith(false);
+  });
+
+  it('flickers the beams, and holds them still with reduced motion', () => {
+    const drawings = (reducedMotion: boolean) => {
+      const { show, dark } = fakeScene();
+      for (const elapsedMs of [0, 170, 500]) {show.draw(frame({ view: blackout(elapsedMs), reducedMotion }));}
+      return dark.render.mock.calls.length;
+    };
+    expect(drawings(false)).toBe(3);
+    expect(drawings(true)).toBe(1);
   });
 
   it('puts a helmet over the head of each wearer only in a blackout, turned as they face', () => {
@@ -121,6 +131,17 @@ describe('the show of an event', () => {
     expect(helmet?.setVisible).toHaveBeenLastCalledWith(true);
     show.draw(frame({ view: blackout(0), wearers: [{ ...ANA, dressed: false }] }));
     expect(helmet?.setVisible).toHaveBeenLastCalledWith(false);
+  });
+
+  it('writes the depth of a helmet only when its wearer moves up or down, so that the dark does not sort the office on every frame', () => {
+    const { show, imagesOf } = fakeScene();
+    show.draw(frame({ view: blackout(0) }));
+    const helmet = imagesOf('helmet-down')[0];
+    show.draw(frame({ view: blackout(16), wearers: [{ ...ANA, x: 140 }] }));
+    expect(helmet?.setDepth).toHaveBeenCalledOnce();
+    show.draw(frame({ view: blackout(32), wearers: [{ ...ANA, depth: 210 }] }));
+    expect(helmet?.setDepth).toHaveBeenCalledTimes(2);
+    expect(helmet?.setDepth).toHaveBeenLastCalledWith(210.5);
   });
 
   it('lowers the beacon with two sweeping beams', () => {
@@ -141,7 +162,9 @@ describe('the show of an event', () => {
   });
 
   it('fails loudly when its textures exist already', () => {
-    const scene = { add: { graphics: fake, image: fake }, textures: { createCanvas: () => null } };
-    expect(() => new EventShow(scene as unknown as Phaser.Scene)).toThrow('darkness');
+    // Only the pattern of the disco floor, which is made first, gets a texture.
+    const createCanvas = (key: string) => (key === 'disco-floor' ? { context: { fillRect: vi.fn() }, refresh: vi.fn() } : null);
+    const scene = { add: { graphics: fake, image: fake, tileSprite: fake, rectangle: fake, renderTexture: fake }, textures: { createCanvas } };
+    expect(() => new EventShow(scene as unknown as Phaser.Scene)).toThrow('beam-up');
   });
 });

@@ -1,8 +1,11 @@
 import { DIRECTIONS, facing, type Direction, type Point } from '@retroquack/shared';
 import type Phaser from 'phaser';
 import { es } from '../ui/es.ts';
+import { setDepthIfChanged } from './depth.ts';
+import { effectsOf } from './Effects.ts';
 import { shadowTexture } from './textures.ts';
 import { Track } from './Track.ts';
+import { GooseTrail, type Emit } from './trails.ts';
 
 const FRAME = 48;
 const COLUMNS = 6;
@@ -27,10 +30,13 @@ export class Goose {
   private direction: Direction = 'up';
   private position: Point;
   private readonly centre: Point = { x: 0, y: 0 };
+  private readonly trail = new GooseTrail();
+  private readonly raise: Emit;
 
   constructor(scene: Phaser.Scene, at: Point) {
     this.position = { x: at.x, y: at.y };
     this.track = new Track(at);
+    this.raise = (burst, x, y) => effectsOf(scene).explode(burst, x, y);
     for (const name of ['chase', 'honk'] as const) {
       for (const [row, direction] of DIRECTIONS.entries()) {
         const key = `goose:${name}:${direction}`;
@@ -59,15 +65,17 @@ export class Goose {
   }
 
   /** `float` is how far over the floor it is drawn, while the shadow stays on it. */
-  update(time: number, float: number): void {
+  update(time: number, seconds: number, float: number): void {
     const next = this.track.at(time);
     const dx = next.x - this.position.x;
     const dy = next.y - this.position.y;
     this.position = { x: next.x, y: next.y };
+    this.trail.follow(next.x, next.y, seconds, float > 0, this.raise);
     const moving = dx !== 0 || dy !== 0;
     if (moving) {this.direction = facing(dx, dy, this.direction);}
     this.sprite.play(`goose:${moving ? 'chase' : 'honk'}:${this.direction}`, true);
-    this.sprite.setPosition(next.x, next.y - float).setDepth(next.y);
+    this.sprite.setPosition(next.x, next.y - float);
+    setDepthIfChanged(this.sprite, next.y);
     this.shadow.setPosition(next.x, next.y - 1);
   }
 

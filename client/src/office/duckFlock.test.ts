@@ -6,6 +6,9 @@ import { LEAVE_MS } from './duckRain.ts';
 import { DuckFlock } from './DuckFlock.ts';
 
 vi.mock('./textures.ts', () => ({ createGlow: vi.fn(), shadowTexture: () => 'shadow' }));
+vi.mock('phaser', () => ({ default: {} }));
+const { explode } = vi.hoisted(() => ({ explode: vi.fn() }));
+vi.mock('./Effects.ts', () => ({ effectsOf: () => ({ explode }) }));
 
 /** A picture of the scene that remembers what was done to it. Every method answers it, so that calls chain. */
 function picture() {
@@ -15,6 +18,7 @@ function picture() {
     y: 0,
     active: true,
     frame: { name: 0 },
+    depth: 0,
     anims: { timeScale: 1 },
     on: vi.fn((event: string, listener: (...args: unknown[]) => void) => {
       listeners.set(event, listener);
@@ -27,7 +31,10 @@ function picture() {
       return made;
     }),
     setOrigin: vi.fn(() => made),
-    setDepth: vi.fn(() => made),
+    setDepth: vi.fn((depth: number) => {
+      made.depth = depth;
+      return made;
+    }),
     setAlpha: vi.fn(() => made),
     setFrame: vi.fn(() => made),
     setInteractive: vi.fn(() => made),
@@ -43,11 +50,16 @@ function fakeScene() {
   const texts: string[] = [];
   const bubbles: ReturnType<typeof picture>[] = [];
   const animations = new Set<string>();
+  const images: ReturnType<typeof picture>[] = [];
   const scene = {
     anims: { exists: (key: string) => animations.has(key), create: vi.fn(({ key }: { key: string }) => animations.add(key)) },
     textures: { exists: () => false },
     add: {
-      image: () => picture(),
+      image: () => {
+        const made = picture();
+        images.push(made);
+        return made;
+      },
       sprite: (x: number, y: number, key: string) => {
         const made = picture();
         made.setPosition(x, y);
@@ -66,7 +78,7 @@ function fakeScene() {
     tweens: { add: vi.fn() },
   };
   const spritesOf = (key: string) => sprites.filter((sprite) => sprite.key === key).map((sprite) => sprite.made);
-  return { scene: scene as unknown as Phaser.Scene, create: scene.anims.create, time: scene.time, spritesOf, texts, bubbles };
+  return { scene: scene as unknown as Phaser.Scene, create: scene.anims.create, time: scene.time, spritesOf, images, texts, bubbles };
 }
 
 const SETTLED = { falling: false, reducedMotion: false };
@@ -157,6 +169,20 @@ describe('the flock', () => {
     expect(duck?.setInteractive).toHaveBeenCalledTimes(2);
   });
 
+  it('writes the depth of a bird and its glow only when it changes, so that a still floor is not sorted again', () => {
+    const { scene, spritesOf, images } = fakeScene();
+    const flock = new DuckFlock(scene, vi.fn());
+    flock.sync(stateWith(['resident'], true), 0, SETTLED);
+    flock.update(0, 0.016, 0);
+    const glow = images.filter((image) => image.setFrame.mock.calls.length > 0);
+    const sprites = [...spritesOf('duck'), ...spritesOf('goose'), ...glow];
+    const writes = () => sprites.map((sprite) => sprite.setDepth.mock.calls.length);
+    const first = writes();
+    flock.update(16, 0.016, 0);
+    expect(writes()).toEqual(first);
+    expect(sprites.map((sprite) => sprite.depth)).toEqual([200, 632, 199.5]);
+  });
+
   it('gives each bird a glow, the goose included', () => {
     const { scene } = fakeScene();
     const flock = new DuckFlock(scene, vi.fn());
@@ -215,5 +241,47 @@ describe('the flock', () => {
     const glows: { x: number; y: number }[] = [];
     flock.addGlows(glows);
     expect(glows).toEqual([]);
+  });
+});
+
+describe('what the birds raise', () => {
+  const tick = 1 / 60;
+  /** Draws the flock at each frame of a time, while the state has the duck or the goose move along the floor. */
+  function run(flock: DuckFlock, from: number, ms: number, state: (time: number) => OfficeRoomState, float = 0) {
+    for (let time = from; time < from + ms; time += 1000 / 60) {
+      flock.sync(state(time), time, SETTLED);
+      flock.update(time, tick, float);
+    }
+  }
+
+  const raised = () => explode.mock.calls.map(([burst]) => burst as string);
+  const duckAt = (x: number) => ({ ...stateWith([]), ducks: new Map([['resident', { x, y: 200, rain: false }]]) }) as unknown as OfficeRoomState;
+
+  it('is dust and two feathers for a poked duck that dashes off', () => {
+    explode.mockClear();
+    const flock = new DuckFlock(fakeScene().scene, vi.fn());
+    run(flock, 0, 300, () => duckAt(100));
+    flock.act({ id: 'resident', action: 'quack' });
+    run(flock, 300, 700, () => duckAt(100));
+    run(flock, 1000, 800, (time) => duckAt(100 + Math.round(((time - 1000) * 170) / 1000)));
+    expect(raised()).toContain('shedTwo');
+    expect(raised()).toContain('scamper');
+  });
+
+  it('is heavy dust for the charging goose', () => {
+    explode.mockClear();
+    const flock = new DuckFlock(fakeScene().scene, vi.fn());
+    run(flock, 0, 800, (time) => ({ ...stateWith([]), goose: { present: true, x: 480, y: 600 - Math.round(time / 3) } }) as unknown as OfficeRoomState);
+    expect(raised()).toContain('stomp');
+  });
+
+  it('is a cloud where a rain duck comes down, once, and none for a fade', () => {
+    for (const [arrivals, clouds] of [[FALLING, 1], [FADING, 0]] as const) {
+      explode.mockClear();
+      const flock = new DuckFlock(fakeScene().scene, vi.fn());
+      flock.sync(rainOf(1), 0, arrivals);
+      for (let time = 0; time < 1500; time += 1000 / 60) {flock.update(time, tick, 0);}
+      expect(raised().filter((burst) => burst === 'landing')).toHaveLength(clouds);
+    }
   });
 });

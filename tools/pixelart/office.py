@@ -1,4 +1,4 @@
-"""Draws the office: floor, walls, furniture and wall decoration, on the 32 px grid.
+"""Draws what stands and hangs in the office: furniture, objects and wall decoration, on the 32 px grid.
 
 Furniture is seen from the front and slightly above, so each piece shows a lit top surface and a darker front.
 
@@ -10,44 +10,10 @@ from __future__ import annotations
 from PIL import Image
 
 from canvas import BLUE, GREEN, INK, METAL, ORANGE, PINK, PURPLE, RED, TEAL, WHITE, WOOD, YELLOW, Canvas
-
-
-def floor(variant: int) -> Image.Image:
-    """A tile of long wooden planks, 8 px each.
-
-    Only one plank in four ends inside a tile, so boards span several tiles.
-    """
-    c = Canvas(32, 32)
-    joint_plank, joint_x = [(0, 21), (2, 9), (3, 26), (1, 14)][variant]
-    for plank in range(4):
-        y = plank * 8
-        c.rect(0, y, 32, 8, WOOD[4])
-        c.rect(0, y + 7, 32, 1, WOOD[3])
-    # One light streak and one dark one per tile. More than that reads as noise behind the characters.
-    c.rect((variant * 9 + 3) % 20, (variant * 2 + 1) % 4 * 8 + 3, 7, 1, WOOD[5])
-    c.rect((variant * 13 + 8) % 22, (variant + 2) % 4 * 8 + 5, 5, 1, WOOD[3])
-    c.rect(joint_x, joint_plank * 8, 1, 7, WOOD[3])
-    return c.image()
-
-
-def wall() -> Image.Image:
-    """A wall section, 32x96: cap, painted surface and skirting board."""
-    c = Canvas(32, 96)
-    c.rect(0, 0, 32, 10, TEAL[0])
-    c.rect(0, 9, 32, 1, INK)
-    c.rect(0, 10, 32, 76, TEAL[3])
-    c.rect(0, 10, 32, 3, TEAL[1])
-    c.rect(0, 13, 32, 2, TEAL[2])
-    c.rect(0, 62, 32, 24, TEAL[2])
-    c.rect(0, 61, 32, 1, TEAL[4])
-    c.rect(0, 62, 32, 1, TEAL[1])
-    c.rect(31, 63, 1, 23, TEAL[1])
-    c.rect(0, 63, 1, 23, TEAL[3])
-    c.rect(0, 86, 32, 9, METAL[4])
-    c.rect(0, 86, 32, 2, METAL[5])
-    c.rect(0, 93, 32, 2, METAL[3])
-    c.rect(0, 95, 32, 1, INK)
-    return c.image()
+from desk_things import SPRITES as DESK_THINGS
+from furniture import SPRITES as VARIED_FURNITURE
+from plants import SPRITES as PLANTS
+from room import SURFACES
 
 
 def window() -> Image.Image:
@@ -102,85 +68,6 @@ def board(opened: bool) -> Image.Image:
     c.panel(20, 57, 120, 3, [METAL[1], METAL[2], METAL[4]])
     for x, colour in ((32, RED[2]), (42, BLUE[2]), (52, GREEN[2])):
         c.rect(x, 56, 7, 2, colour)
-    c.outline()
-    return c.image()
-
-
-def desk() -> Image.Image:
-    """A wide desk with a drawer unit, 112x58."""
-    c = Canvas(112, 58)
-    c.rect(6, 30, 5, 27, METAL[2])
-    c.rect(6, 30, 1, 27, METAL[4])
-    c.rect(11, 31, 64, 14, METAL[0])
-    c.rect(11, 31, 64, 3, INK)
-    c.panel(74, 29, 32, 28, [METAL[3], METAL[4], METAL[5]])
-    for y in (33, 41, 49):
-        c.rect(75, y + 6, 30, 1, METAL[2])
-        c.rect(85, y + 1, 10, 2, METAL[1])
-    c.rect(74, 29, 32, 2, METAL[2])
-    c.rect(1, 1, 110, 24, WOOD[4])
-    c.rect(1, 1, 110, 1, WOOD[5])
-    for x, y, w in ((8, 6, 26), (50, 10, 34), (20, 16, 40), (70, 20, 28), (6, 21, 18)):
-        c.rect(x, y, w, 1, WOOD[3])
-    c.rect(1, 25, 110, 5, WOOD[2])
-    c.rect(1, 25, 110, 1, WOOD[3])
-    c.rect(1, 29, 110, 1, WOOD[1])
-    c.outline()
-    return c.image()
-
-
-def computer() -> Image.Image:
-    """A monitor showing code, with its keyboard, 44x42."""
-    c = Canvas(44, 42)
-    c.rect(18, 25, 8, 5, METAL[1])
-    c.panel(12, 29, 20, 3, [METAL[1], METAL[2], METAL[3]])
-    c.panel(1, 1, 42, 25, [METAL[0], METAL[1], METAL[2]])
-    c.rect(3, 3, 38, 20, BLUE[0])
-    code = (
-        (0, 9, PURPLE[2]),
-        (3, 14, BLUE[3]),
-        (3, 8, GREEN[4]),
-        (6, 17, YELLOW[3]),
-        (6, 10, BLUE[3]),
-        (3, 5, PINK[1]),
-    )
-    for row, (indent, length, colour) in enumerate(code):
-        c.rect(5 + indent, 5 + row * 3, length, 1, colour)
-        if row in (1, 3):
-            c.rect(7 + indent + length, 5 + row * 3, 5, 1, WHITE)
-    c.px(41, 24, GREEN[4])
-    c.panel(7, 35, 24, 6, [METAL[2], METAL[4], METAL[5]])
-    for y in (36, 38):
-        for x in range(9, 29, 2):
-            c.px(x, y, METAL[2])
-    c.ball(36, 38, 2.6, 3, [METAL[3], METAL[4], METAL[5]])
-    c.outline()
-    return c.image()
-
-
-def mug() -> Image.Image:
-    """A red coffee mug, 12x13."""
-    c = Canvas(12, 13)
-    c.rect(1, 3, 7, 8, RED[2])
-    c.rect(1, 3, 2, 8, RED[3])
-    c.rect(6, 3, 2, 8, RED[1])
-    c.rect(2, 2, 5, 1, RED[3])
-    c.rect(2, 3, 5, 1, WOOD[0])
-    for x, y in ((8, 5), (9, 5), (9, 6), (9, 7), (8, 8)):
-        c.px(x, y, RED[1])
-    c.outline()
-    return c.image()
-
-
-def papers() -> Image.Image:
-    """A folder with loose sheets, 22x16."""
-    c = Canvas(22, 16)
-    c.rect(2, 4, 16, 10, YELLOW[2])
-    c.rect(2, 4, 6, 1, YELLOW[3])
-    c.rect(5, 2, 14, 10, METAL[5])
-    c.rect(5, 11, 14, 1, METAL[3])
-    for y in (4, 6, 8):
-        c.rect(7, y, 10 - y % 3, 1, METAL[2])
     c.outline()
     return c.image()
 
@@ -283,50 +170,6 @@ def splat_paper() -> Image.Image:
     return c.image()
 
 
-def plant() -> Image.Image:
-    """A tall potted plant, 44x66."""
-    c = Canvas(44, 66)
-    stems = (
-        (21, 46, 10, 22),
-        (21, 46, 33, 20),
-        (21, 46, 21, 12),
-        (21, 46, 6, 34),
-        (21, 46, 37, 33),
-        (21, 46, 14, 10),
-        (21, 46, 30, 9),
-    )
-    for x0, y0, x1, y1 in stems:
-        for step in range(40):
-            t = step / 39
-            c.px(round(x0 + (x1 - x0) * t * t), round(y0 + (y1 - y0) * t), GREEN[1])
-    leaves = (
-        (6, 33, 5, 4),
-        (37, 32, 5.5, 4),
-        (10, 21, 6.5, 5),
-        (33, 19, 6.5, 5),
-        (14, 10, 6, 5),
-        (30, 8, 6, 5),
-        (21, 27, 7, 6),
-        (22, 15, 6.5, 7),
-        (15, 36, 5.5, 4),
-        (28, 36, 5.5, 4),
-    )
-    for x, y, rx, ry in leaves:
-        c.ball(x, y, rx, ry, GREEN)
-        for step in range(int(rx)):
-            c.px(round(x - rx / 2 + step), round(y + 1 - step / 3), GREEN[1])
-    c.rect(12, 46, 20, 18, WHITE)
-    c.rect(26, 46, 6, 18, METAL[4])
-    c.rect(30, 46, 2, 18, METAL[3])
-    c.rect(13, 63, 18, 1, METAL[3])
-    c.rect(10, 43, 24, 5, WHITE)
-    c.rect(10, 47, 24, 1, METAL[3])
-    c.rect(29, 43, 5, 5, METAL[4])
-    c.rect(13, 43, 18, 2, WOOD[0])
-    c.outline()
-    return c.image()
-
-
 def cabinet(opened: bool) -> Image.Image:
     """The filing cabinet, 46x84. The open one has its top drawer out, with folders inside."""
     c = Canvas(46, 84)
@@ -362,21 +205,6 @@ def cabinet(opened: bool) -> Image.Image:
         c.rect(15, 41, 15, 1, METAL[5])
         c.rect(5, 50, 35, 3, METAL[0])
     c.outline()
-    return c.image()
-
-
-def rug() -> Image.Image:
-    """A soft rug with a border, 160x96."""
-    c = Canvas(160, 96)
-    c.rect(1, 1, 158, 94, TEAL[2])
-    for x, y in ((1, 1), (158, 1), (1, 94), (158, 94)):
-        c.px(x, y, None)
-    c.rect(5, 5, 150, 86, TEAL[4])
-    c.rect(7, 7, 146, 82, TEAL[3])
-    for y in range(12, 86, 12):
-        for x in range(13 + (y // 12 % 2) * 8, 148, 16):
-            c.pattern(x, y, [".a.", "aaa", ".a."], {"a": TEAL[4]})
-    c.outline(TEAL[1])
     return c.image()
 
 
@@ -447,28 +275,6 @@ def cooler() -> Image.Image:
     c.rect(9, 31, 3, 3, BLUE[2])
     c.rect(15, 31, 3, 3, RED[2])
     c.rect(7, 41, 13, 1, METAL[0])
-    c.outline()
-    return c.image()
-
-
-def sofa() -> Image.Image:
-    """A two seat sofa seen from the front, 112x54."""
-    c = Canvas(112, 54)
-    ramp = [ORANGE[0], ORANGE[1], ORANGE[2]]
-    for x in (10, 96):
-        c.rect(x, 48, 5, 5, WOOD[1])
-    c.panel(8, 1, 96, 28, ramp)
-    c.rect(55, 2, 1, 26, ORANGE[0])
-    c.rect(9, 2, 94, 2, YELLOW[2])
-    c.panel(12, 26, 43, 12, ramp)
-    c.panel(56, 26, 44, 12, ramp)
-    c.rect(12, 38, 88, 11, ORANGE[1])
-    c.rect(12, 38, 88, 1, ORANGE[0])
-    c.rect(12, 47, 88, 2, ORANGE[0])
-    for x in (1, 99):
-        c.panel(x, 14, 12, 35, ramp)
-        c.rect(x + 1, 15, 10, 4, YELLOW[2])
-    c.panel(18, 12, 18, 16, [TEAL[2], TEAL[4], BLUE[3]])
     c.outline()
     return c.image()
 
@@ -870,18 +676,13 @@ def emote(name: str) -> Image.Image:
 
 
 SPRITES = {
-    "floor-1": lambda: floor(0),
-    "floor-2": lambda: floor(1),
-    "floor-3": lambda: floor(2),
-    "floor-4": lambda: floor(3),
-    "wall": wall,
+    **SURFACES,
+    **VARIED_FURNITURE,
+    **DESK_THINGS,
+    **PLANTS,
     "window": window,
     "board-closed": lambda: board(False),
     "board-open": lambda: board(True),
-    "desk": desk,
-    "computer": computer,
-    "mug": mug,
-    "papers": papers,
     **{f"chair-{facing}": lambda facing=facing: chair(facing) for facing in ("down", "up", "left", "right")},
     "chair-back": chair_back,
     "daze": daze,
@@ -889,15 +690,12 @@ SPRITES = {
     "tomato": tomato,
     "splat-tomato": splat_tomato,
     "splat-paper": splat_paper,
-    "plant": plant,
     "cabinet-closed": lambda: cabinet(False),
     "cabinet-open": lambda: cabinet(True),
-    "rug": rug,
     "clock": clock,
     "poster": poster,
     "bin": bin_,
     "cooler": cooler,
-    "sofa": sofa,
     "low-table": low_table,
     "bookshelf": bookshelf,
     "coffee-counter": coffee_counter,

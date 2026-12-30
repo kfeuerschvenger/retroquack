@@ -189,7 +189,8 @@ function paint(texture: Phaser.Textures.CanvasTexture, colour: (x: number, y: nu
   texture.refresh();
 }
 
-function createTexture(scene: Phaser.Scene, key: string, width: number, height: number): Phaser.Textures.CanvasTexture {
+/** A blank canvas texture under a key that must be free. */
+export function createTexture(scene: Phaser.Scene, key: string, width: number, height: number): Phaser.Textures.CanvasTexture {
   const texture = scene.textures.createCanvas(key, width, height);
   if (!texture) {throw new Error(`The texture ${key} already exists`);}
   return texture;

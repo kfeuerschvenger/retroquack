@@ -69,6 +69,8 @@ export interface PaintedLayer {
   file: string;
   z: number;
   ramps: Ramp[];
+  /** Whether the sheet has rows of a wing flap. */
+  flap?: boolean;
 }
 
 /** Lists the sheets of a character from the one at the back to the one at the front, with the colours each one needs. */
@@ -81,7 +83,7 @@ export function paintedLayers(look: Look): PaintedLayer[] {
       ramps.push({ from: palette[piece.dye.from], to: palette[dye] });
     }
     if (piece.eyes) {ramps.push({ from: palettes.eye[SOURCE_EYES], to: palettes.eye[look.eyes] });}
-    return piece.layers.map(({ files, z: depth }) => ({ file: files[look.body], z: depth, ramps }));
+    return piece.layers.map(({ files, z: depth }) => ({ file: files[look.body], z: depth, ramps, ...(piece.flap && { flap: true }) }));
   };
   const layers = paint(CATALOGUE.body, look.skin);
   for (const category of CATEGORIES) {
