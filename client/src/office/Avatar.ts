@@ -1,4 +1,4 @@
-import { DEFAULT_LOOK, type Direction, type Emote, type Point } from '@retroquack/shared';
+import { CARRIED_MUG, DEFAULT_LOOK, type Direction, type Emote, type Point } from '@retroquack/shared';
 import Phaser from 'phaser';
 import { SEAT_LIFT, showsDaze, staggerOffset } from './chairLook.ts';
 import type { LampWearer } from './EventShow.ts';
@@ -88,7 +88,7 @@ export class Avatar {
       .setOrigin(0.5, 1)
       .setDepth(isMe ? NAME_DEPTH + 1 : NAME_DEPTH);
     this.bubble = scene.add.image(at.x, at.y, 'emote-heart').setOrigin(0.5, 1).setDepth(NAME_DEPTH + 2).setVisible(false);
-    this.cup = scene.add.image(at.x, at.y, 'mug').setDepth(NAME_DEPTH).setVisible(false);
+    this.cup = scene.add.image(at.x, at.y, CARRIED_MUG.sprite, CARRIED_MUG.frame).setDepth(NAME_DEPTH).setVisible(false);
     this.daze = scene.add.image(at.x, at.y, 'daze').setDepth(NAME_DEPTH).setVisible(false);
     this.place(at);
   }

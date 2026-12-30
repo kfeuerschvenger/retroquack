@@ -28,8 +28,8 @@ import { useInPlace } from './useInPlace.ts';
 
 const SHADOW_DEPTH = 1;
 const OFFICE_SPRITES = [
-  'wall', 'window', 'desk', 'computer', 'mug', 'papers',
-  'chair-left', 'chair-right', 'chair-up', 'chair-back', 'daze', 'plant', 'rug', 'clock',
+  'wall', 'window',
+  'chair-left', 'chair-right', 'chair-up', 'chair-back', 'daze', 'rug', 'clock',
   'poster', 'bin', 'cooler', 'sofa', 'low-table', 'bookshelf', 'meeting-table', 'arrow', 'mirror-ball-1', 'mirror-ball-2', 'beacon-1', 'beacon-2', 'helmet-down', 'helmet-up', 'helmet-left', 'helmet-right',
   // The pictures of the objects that people use are the ones that their declarations name.
   ...OBJECT_SPRITES,
@@ -218,7 +218,7 @@ export class OfficeScene extends Phaser.Scene {
     addBackdrop(this);
     for (const prop of PROPS) {
       if (prop.shadow) {this.addShadow(prop, prop.shadow);}
-      this.add.image(prop.x, prop.y, prop.sprite).setOrigin(0.5, 1).setDepth(prop.y + (prop.lift ?? 0));
+      this.add.image(prop.x, prop.y, prop.sprite, prop.frame).setOrigin(0.5, 1).setDepth(prop.y + (prop.lift ?? 0));
     }
     this.furniture = OBJECT_IDS.map((id) => {
       const { sprites, lift, arrow, shadow } = declarationOf(id);

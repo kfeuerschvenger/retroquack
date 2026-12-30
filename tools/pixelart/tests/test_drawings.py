@@ -1,5 +1,6 @@
 """Checks that hold for every drawn sprite."""
 
+import re
 import sys
 from pathlib import Path
 
@@ -10,7 +11,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from build import drawings  # noqa: E402
 from canvas import PALETTE, Canvas  # noqa: E402
+from desk_things import COMPUTERS, MUGS, PAPERS  # noqa: E402
+from furniture import DESKS  # noqa: E402
 from office import word  # noqa: E402
+from plants import PLANTS  # noqa: E402
 from room import crack, dark_board, knot, nailed_plank, picture_trace, scratch, socket  # noqa: E402
 
 SPRITES = drawings()
@@ -155,3 +159,63 @@ def test_canvas_rejects_a_colour_outside_the_palette():
     canvas = Canvas(1, 1)
     with pytest.raises(ValueError, match="palette"):
         canvas.px(0, 0, "123456")
+
+
+LAYOUT = Path(__file__).resolve().parents[3] / "shared" / "src" / "layout.ts"
+# Each sheet of variants: the constant of the layout that names its frames, its drawings and the size of one.
+VARIANTS = {
+    "desks": ("DESK", DESKS, (112, 58)),
+    "plants": ("PLANT", PLANTS, (44, 66)),
+    "computers": ("COMPUTER", COMPUTERS, (44, 42)),
+    "mugs": ("MUG", MUGS, (12, 13)),
+    "papers": ("PAPER", PAPERS, (22, 16)),
+}
+# The lowest row and the columns that each sprite touches the floor or the furniture with, which a variant keeps from
+# the one that it replaces.
+FOOTINGS = {
+    "desks": (57, [*range(6, 11), *range(74, 106)]),
+    "plants": (64, [*range(12, 32)]),
+    "mugs": (11, [*range(1, 8)]),
+    "papers": (14, [*range(2, 18)]),
+    "sofa": (53, [*range(10, 15), *range(96, 101)]),
+}
+
+
+def footing(image):
+    """The lowest row that a picture paints, and the columns that it paints there."""
+    bottom = image.getbbox()[3] - 1
+    return bottom, [x for x in range(image.width) if image.getpixel((x, bottom))[3]]
+
+
+def layout_names(constant):
+    """The names that the layout gives to frames, with the frame of each."""
+    block = re.search(rf"const {constant} = \{{([^}}]*)\}} as const", LAYOUT.read_text(encoding="utf-8"))
+    return {name: int(frame) for name, frame in re.findall(r"(\w+): (\d+)", block.group(1))}
+
+
+@pytest.mark.parametrize("name", VARIANTS)
+def test_each_frame_of_a_sheet_is_the_drawing_that_the_layout_names(name):
+    constant, drawers, (width, height) = VARIANTS[name]
+    assert SPRITES[name].size == (width * len(drawers), height)
+    names = layout_names(constant)
+    assert len(names) == len(drawers)
+    cells = frames(name, width)
+    for variant, frame in names.items():
+        assert cells[frame].tobytes() == drawers[variant]().image().tobytes(), variant
+    assert len({cell.tobytes() for cell in cells}) == len(cells)
+
+
+@pytest.mark.parametrize("name", [name for name in VARIANTS if name in FOOTINGS])
+def test_each_variant_stands_where_the_sprite_that_it_replaces_stood(name):
+    for cell in frames(name, VARIANTS[name][2][0]):
+        assert footing(cell) == FOOTINGS[name]
+
+
+def test_the_sofa_keeps_its_size_and_its_feet():
+    assert SPRITES["sofa"].size == (112, 54)
+    assert footing(SPRITES["sofa"]) == FOOTINGS["sofa"]
+
+
+def test_the_laptop_stands_on_the_row_of_the_monitor_that_it_shares_a_sheet_with():
+    monitor, laptop = frames("computers", 44)
+    assert footing(monitor)[0] == footing(laptop)[0] == 41

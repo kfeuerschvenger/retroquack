@@ -10,6 +10,9 @@ from __future__ import annotations
 from PIL import Image
 
 from canvas import BLUE, GREEN, INK, METAL, ORANGE, PINK, PURPLE, RED, TEAL, WHITE, WOOD, YELLOW, Canvas
+from desk_things import SPRITES as DESK_THINGS
+from furniture import SPRITES as VARIED_FURNITURE
+from plants import SPRITES as PLANTS
 from room import SURFACES
 
 
@@ -65,85 +68,6 @@ def board(opened: bool) -> Image.Image:
     c.panel(20, 57, 120, 3, [METAL[1], METAL[2], METAL[4]])
     for x, colour in ((32, RED[2]), (42, BLUE[2]), (52, GREEN[2])):
         c.rect(x, 56, 7, 2, colour)
-    c.outline()
-    return c.image()
-
-
-def desk() -> Image.Image:
-    """A wide desk with a drawer unit, 112x58."""
-    c = Canvas(112, 58)
-    c.rect(6, 30, 5, 27, METAL[2])
-    c.rect(6, 30, 1, 27, METAL[4])
-    c.rect(11, 31, 64, 14, METAL[0])
-    c.rect(11, 31, 64, 3, INK)
-    c.panel(74, 29, 32, 28, [METAL[3], METAL[4], METAL[5]])
-    for y in (33, 41, 49):
-        c.rect(75, y + 6, 30, 1, METAL[2])
-        c.rect(85, y + 1, 10, 2, METAL[1])
-    c.rect(74, 29, 32, 2, METAL[2])
-    c.rect(1, 1, 110, 24, WOOD[4])
-    c.rect(1, 1, 110, 1, WOOD[5])
-    for x, y, w in ((8, 6, 26), (50, 10, 34), (20, 16, 40), (70, 20, 28), (6, 21, 18)):
-        c.rect(x, y, w, 1, WOOD[3])
-    c.rect(1, 25, 110, 5, WOOD[2])
-    c.rect(1, 25, 110, 1, WOOD[3])
-    c.rect(1, 29, 110, 1, WOOD[1])
-    c.outline()
-    return c.image()
-
-
-def computer() -> Image.Image:
-    """A monitor showing code, with its keyboard, 44x42."""
-    c = Canvas(44, 42)
-    c.rect(18, 25, 8, 5, METAL[1])
-    c.panel(12, 29, 20, 3, [METAL[1], METAL[2], METAL[3]])
-    c.panel(1, 1, 42, 25, [METAL[0], METAL[1], METAL[2]])
-    c.rect(3, 3, 38, 20, BLUE[0])
-    code = (
-        (0, 9, PURPLE[2]),
-        (3, 14, BLUE[3]),
-        (3, 8, GREEN[4]),
-        (6, 17, YELLOW[3]),
-        (6, 10, BLUE[3]),
-        (3, 5, PINK[1]),
-    )
-    for row, (indent, length, colour) in enumerate(code):
-        c.rect(5 + indent, 5 + row * 3, length, 1, colour)
-        if row in (1, 3):
-            c.rect(7 + indent + length, 5 + row * 3, 5, 1, WHITE)
-    c.px(41, 24, GREEN[4])
-    c.panel(7, 35, 24, 6, [METAL[2], METAL[4], METAL[5]])
-    for y in (36, 38):
-        for x in range(9, 29, 2):
-            c.px(x, y, METAL[2])
-    c.ball(36, 38, 2.6, 3, [METAL[3], METAL[4], METAL[5]])
-    c.outline()
-    return c.image()
-
-
-def mug() -> Image.Image:
-    """A red coffee mug, 12x13."""
-    c = Canvas(12, 13)
-    c.rect(1, 3, 7, 8, RED[2])
-    c.rect(1, 3, 2, 8, RED[3])
-    c.rect(6, 3, 2, 8, RED[1])
-    c.rect(2, 2, 5, 1, RED[3])
-    c.rect(2, 3, 5, 1, WOOD[0])
-    for x, y in ((8, 5), (9, 5), (9, 6), (9, 7), (8, 8)):
-        c.px(x, y, RED[1])
-    c.outline()
-    return c.image()
-
-
-def papers() -> Image.Image:
-    """A folder with loose sheets, 22x16."""
-    c = Canvas(22, 16)
-    c.rect(2, 4, 16, 10, YELLOW[2])
-    c.rect(2, 4, 6, 1, YELLOW[3])
-    c.rect(5, 2, 14, 10, METAL[5])
-    c.rect(5, 11, 14, 1, METAL[3])
-    for y in (4, 6, 8):
-        c.rect(7, y, 10 - y % 3, 1, METAL[2])
     c.outline()
     return c.image()
 
@@ -242,50 +166,6 @@ def splat_paper() -> Image.Image:
         c.ball(x, y, radius, radius, [METAL[3], METAL[4], METAL[5], WHITE])
     for x, y in ((1, 3), (16, 2), (15, 11), (2, 12)):
         c.rect(x, y, 1, 1, WHITE)
-    c.outline()
-    return c.image()
-
-
-def plant() -> Image.Image:
-    """A tall potted plant, 44x66."""
-    c = Canvas(44, 66)
-    stems = (
-        (21, 46, 10, 22),
-        (21, 46, 33, 20),
-        (21, 46, 21, 12),
-        (21, 46, 6, 34),
-        (21, 46, 37, 33),
-        (21, 46, 14, 10),
-        (21, 46, 30, 9),
-    )
-    for x0, y0, x1, y1 in stems:
-        for step in range(40):
-            t = step / 39
-            c.px(round(x0 + (x1 - x0) * t * t), round(y0 + (y1 - y0) * t), GREEN[1])
-    leaves = (
-        (6, 33, 5, 4),
-        (37, 32, 5.5, 4),
-        (10, 21, 6.5, 5),
-        (33, 19, 6.5, 5),
-        (14, 10, 6, 5),
-        (30, 8, 6, 5),
-        (21, 27, 7, 6),
-        (22, 15, 6.5, 7),
-        (15, 36, 5.5, 4),
-        (28, 36, 5.5, 4),
-    )
-    for x, y, rx, ry in leaves:
-        c.ball(x, y, rx, ry, GREEN)
-        for step in range(int(rx)):
-            c.px(round(x - rx / 2 + step), round(y + 1 - step / 3), GREEN[1])
-    c.rect(12, 46, 20, 18, WHITE)
-    c.rect(26, 46, 6, 18, METAL[4])
-    c.rect(30, 46, 2, 18, METAL[3])
-    c.rect(13, 63, 18, 1, METAL[3])
-    c.rect(10, 43, 24, 5, WHITE)
-    c.rect(10, 47, 24, 1, METAL[3])
-    c.rect(29, 43, 5, 5, METAL[4])
-    c.rect(13, 43, 18, 2, WOOD[0])
     c.outline()
     return c.image()
 
@@ -395,28 +275,6 @@ def cooler() -> Image.Image:
     c.rect(9, 31, 3, 3, BLUE[2])
     c.rect(15, 31, 3, 3, RED[2])
     c.rect(7, 41, 13, 1, METAL[0])
-    c.outline()
-    return c.image()
-
-
-def sofa() -> Image.Image:
-    """A two seat sofa seen from the front, 112x54."""
-    c = Canvas(112, 54)
-    ramp = [ORANGE[0], ORANGE[1], ORANGE[2]]
-    for x in (10, 96):
-        c.rect(x, 48, 5, 5, WOOD[1])
-    c.panel(8, 1, 96, 28, ramp)
-    c.rect(55, 2, 1, 26, ORANGE[0])
-    c.rect(9, 2, 94, 2, YELLOW[2])
-    c.panel(12, 26, 43, 12, ramp)
-    c.panel(56, 26, 44, 12, ramp)
-    c.rect(12, 38, 88, 11, ORANGE[1])
-    c.rect(12, 38, 88, 1, ORANGE[0])
-    c.rect(12, 47, 88, 2, ORANGE[0])
-    for x in (1, 99):
-        c.panel(x, 14, 12, 35, ramp)
-        c.rect(x + 1, 15, 10, 4, YELLOW[2])
-    c.panel(18, 12, 18, 16, [TEAL[2], TEAL[4], BLUE[3]])
     c.outline()
     return c.image()
 
@@ -819,13 +677,12 @@ def emote(name: str) -> Image.Image:
 
 SPRITES = {
     **SURFACES,
+    **VARIED_FURNITURE,
+    **DESK_THINGS,
+    **PLANTS,
     "window": window,
     "board-closed": lambda: board(False),
     "board-open": lambda: board(True),
-    "desk": desk,
-    "computer": computer,
-    "mug": mug,
-    "papers": papers,
     **{f"chair-{facing}": lambda facing=facing: chair(facing) for facing in ("down", "up", "left", "right")},
     "chair-back": chair_back,
     "daze": daze,
@@ -833,14 +690,12 @@ SPRITES = {
     "tomato": tomato,
     "splat-tomato": splat_tomato,
     "splat-paper": splat_paper,
-    "plant": plant,
     "cabinet-closed": lambda: cabinet(False),
     "cabinet-open": lambda: cabinet(True),
     "clock": clock,
     "poster": poster,
     "bin": bin_,
     "cooler": cooler,
-    "sofa": sofa,
     "low-table": low_table,
     "bookshelf": bookshelf,
     "coffee-counter": coffee_counter,
