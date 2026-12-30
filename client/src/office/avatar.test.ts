@@ -4,13 +4,22 @@ import { Avatar } from './Avatar.ts';
 import { officeFrameIndex } from './officeSheet.ts';
 
 vi.mock('phaser', () => ({ default: { Animations: { Events: { ANIMATION_COMPLETE: 'animationcomplete' } } } }));
-vi.mock('./looks.ts', () => ({ looksOf: () => ({ acquire: async () => 'look', release: () => {} }) }));
+vi.mock('./looks.ts', () => ({ looksOf: () => ({ acquire: async (text: string) => text, release: () => {}, winged: (text: string) => text.startsWith('winged') }) }));
 vi.mock('./textures.ts', () => ({ shadowTexture: () => 'shadow' }));
 const { explode } = vi.hoisted(() => ({ explode: vi.fn() }));
 vi.mock('./Effects.ts', () => ({ effectsOf: () => ({ explode }) }));
 
-/** A picture of the scene that keeps its depth. Every method answers it, so that calls chain. */
+/** A picture of the scene that keeps its depth and what it plays. Every method answers it, so that calls chain. */
 function picture() {
+  const anims = {
+    isPlaying: false,
+    timeScale: 1,
+    currentAnim: null as { key: string } | null,
+    currentFrame: null as { index: number } | null,
+    stop: vi.fn(() => {
+      anims.isPlaying = false;
+    }),
+  };
   const made = {
     depth: 0,
     setDepth: vi.fn((depth: number) => {
@@ -24,25 +33,35 @@ function picture() {
     setTexture: () => made,
     setAlpha: () => made,
     setText: () => made,
-    play: vi.fn<(key: string, keepGoing?: boolean) => void>(),
+    play: vi.fn((asked: string | { key: string; startFrame: number }, keepGoing?: boolean) => {
+      const config = typeof asked === 'string' ? { key: asked, startFrame: 0 } : asked;
+      if (keepGoing && anims.isPlaying && anims.currentAnim?.key === config.key) {return;}
+      anims.isPlaying = true;
+      anims.currentAnim = { key: config.key };
+      anims.currentFrame = { index: config.startFrame + 1 };
+    }),
+    setFrame: vi.fn((frame: number) => {
+      made.frame.name = frame;
+    }),
+    anims,
     frame: { name: 0 },
   };
   return made;
 }
 
 /** A person whose look is drawn, facing down, with what plays on them. */
-async function dressed() {
+async function dressed(look = 'a look') {
   const sprite = picture();
   const scene = { add: { image: picture, text: picture, sprite: () => sprite } };
   const avatar = new Avatar(scene as unknown as Phaser.Scene, { x: 100, y: 200 }, true);
-  avatar.describe('Ana', 'a look', true, false);
+  avatar.describe('Ana', look, true, false);
   await vi.waitFor(() => expect(sprite.play).toHaveBeenCalled());
   /** The animation that shows after a frame in which the person moved or stood. */
-  const frame = (moving: boolean) => {
-    avatar.animate(moving, 0.016);
-    return sprite.play.mock.lastCall?.[0].split(':')[1];
+  const frame = (moving: boolean, reducedMotion = false) => {
+    avatar.animate(moving, 0.016, reducedMotion);
+    return sprite.anims.currentAnim?.key.split(':')[1];
   };
-  return { avatar, frame };
+  return { avatar, frame, sprite };
 }
 
 describe('an avatar', () => {
@@ -101,6 +120,111 @@ describe('the pose of an avatar', () => {
   });
 });
 
+describe('an avatar with wings', () => {
+  it('flies in low gravity, hovering or moving, and walks and stands again when it ends', async () => {
+    const { avatar, frame } = await dressed('winged');
+    expect(frame(true)).toBe('walk');
+    avatar.float(10);
+    expect(frame(true)).toBe('flap');
+    expect(frame(false)).toBe('flap');
+    avatar.float(0);
+    expect(frame(false)).toBe('idle');
+    expect(frame(true)).toBe('walk');
+  });
+
+  it('beats faster while it moves and goes on from the same step, without starting again', async () => {
+    const { avatar, frame, sprite } = await dressed('winged');
+    avatar.float(10);
+    frame(false);
+    sprite.anims.currentFrame = { index: 4 };
+    sprite.play.mockClear();
+    frame(true);
+    expect(sprite.anims.timeScale).toBe(14 / 8);
+    expect(sprite.anims.currentFrame).toEqual({ index: 4 });
+    frame(false);
+    expect(sprite.anims.timeScale).toBe(1);
+    expect(sprite.anims.currentFrame).toEqual({ index: 4 });
+  });
+
+  it('asks for a plain key, except to flap', async () => {
+    const { avatar, frame, sprite } = await dressed('winged');
+    frame(true);
+    expect(sprite.play).toHaveBeenLastCalledWith('winged:walk:down', true);
+    avatar.float(10);
+    frame(true);
+    expect(sprite.play).toHaveBeenLastCalledWith({ key: 'winged:flap:down', startFrame: 0 }, true);
+  });
+
+  it('keeps its step when it turns round', async () => {
+    const { avatar, frame, sprite } = await dressed('winged');
+    avatar.float(10);
+    frame(true);
+    sprite.anims.currentFrame = { index: 5 };
+    avatar.direction = 'left';
+    frame(true);
+    expect(sprite.anims.currentAnim?.key).toBe('winged:flap:left');
+    expect(sprite.anims.currentFrame).toEqual({ index: 5 });
+  });
+
+  it('keeps its step when it changes clothes, and runs once the new ones have no wings', async () => {
+    const { avatar, frame, sprite } = await dressed('winged');
+    avatar.float(10);
+    frame(false);
+    sprite.anims.currentFrame = { index: 3 };
+    avatar.describe('Ana', 'winged too', true, false);
+    await vi.waitFor(() => expect(sprite.anims.currentAnim?.key).toBe('winged too:flap:down'));
+    expect(sprite.anims.currentFrame).toEqual({ index: 3 });
+    avatar.describe('Ana', 'plain', true, false);
+    await vi.waitFor(() => expect(sprite.anims.currentAnim?.key).toBe('plain:idle:down'));
+    expect(frame(true)).toBe('run');
+    expect(sprite.anims.timeScale).toBe(1);
+  });
+
+  it('takes off with a new look that has wings, put on while floating', async () => {
+    const { avatar, frame, sprite } = await dressed();
+    avatar.float(10);
+    expect(frame(true)).toBe('run');
+    avatar.describe('Ana', 'winged', true, false);
+    await vi.waitFor(() => expect(sprite.anims.currentAnim?.key).toBe('winged:flap:down'));
+    expect(frame(true)).toBe('flap');
+  });
+
+  it('holds its wings open and still with reduced motion, and follows a change of the setting', async () => {
+    const { avatar, frame, sprite } = await dressed('winged');
+    avatar.float(10);
+    frame(true);
+    frame(true, true);
+    expect(sprite.anims.isPlaying).toBe(false);
+    expect(sprite.frame.name).toBe(officeFrameIndex('flap', 'down', 1));
+    avatar.direction = 'left';
+    frame(false, true);
+    expect(sprite.frame.name).toBe(officeFrameIndex('flap', 'left', 1));
+    frame(false);
+    expect(sprite.anims.isPlaying).toBe(true);
+    avatar.float(0);
+    expect(frame(false, true)).toBe('idle');
+  });
+
+  it('stays seated on the chair while floating', async () => {
+    const { avatar, frame } = await dressed('winged');
+    avatar.float(10);
+    avatar.riding = true;
+    expect(frame(true)).toBe('sit');
+    avatar.riding = false;
+    expect(frame(true)).toBe('flap');
+  });
+
+  it('shows only the bubble of a wave while it flies, and drops a wave when it takes off', async () => {
+    const { avatar, frame } = await dressed('winged');
+    avatar.emote('wave');
+    expect(frame(false)).toBe('emote');
+    avatar.float(10);
+    expect(frame(false)).toBe('flap');
+    avatar.emote('wave');
+    expect(frame(false)).toBe('flap');
+  });
+});
+
 describe('the dust of an avatar', () => {
   it('is raised by the foot that lands as it runs', async () => {
     const { avatar } = await dressed();
@@ -108,10 +232,10 @@ describe('the dust of an avatar', () => {
     explode.mockClear();
     const landing = officeFrameIndex('run', 'right', 1);
     const sprite = avatar.sprite as unknown as { frame: { name: number } };
-    avatar.animate(true, 0.016);
+    avatar.animate(true, 0.016, false);
     avatar.place({ x: 103, y: 200 });
     sprite.frame.name = landing;
-    avatar.animate(true, 0.016);
+    avatar.animate(true, 0.016, false);
     expect(explode).toHaveBeenCalledExactlyOnceWith('step', 94, 200);
   });
 

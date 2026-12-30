@@ -2991,7 +2991,8 @@
     "dye": {
      "material": "body",
      "from": "light"
-    }
+    },
+    "flap": true
    },
    "bat_wings": {
     "layers": [
@@ -3013,7 +3014,8 @@
     "dye": {
      "material": "body",
      "from": "light"
-    }
+    },
+    "flap": true
    }
   }
  }

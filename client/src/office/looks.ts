@@ -1,6 +1,6 @@
 import { DEFAULT_LOOK, DIRECTIONS, lookSchema, type Look } from '@retroquack/shared';
 import type Phaser from 'phaser';
-import { OFFICE_ANIMATIONS, OFFICE_PLAYBACK, officeFrameIndex } from './officeSheet.ts';
+import { hasWings, OFFICE_ANIMATIONS, OFFICE_PLAYBACK, officeAnimations, officeFrameIndex } from './officeSheet.ts';
 import { inTurn, paintOfficeCharacter } from './paint.ts';
 import { addSheet } from './textures.ts';
 
@@ -44,6 +44,11 @@ export class LookTextures {
     }
   }
 
+  /** Whether whoever wears a look has wings, and so a flap among their animations. */
+  winged(text: string): boolean {
+    return hasWings(readLook(text));
+  }
+
   /** Stops wearing a look. The last one to stop removes its texture. */
   release(text: string): void {
     const entry = this.entries.get(text);
@@ -60,7 +65,7 @@ export class LookTextures {
       // Adding the texture and its animations is a piece of work of its own, taken in turn with the drawing of the others. Whoever waits for the look holds it, so it cannot be released before this ends.
       await inTurn(() => {
         addSheet(this.scene, entry.key, canvas);
-        this.createAnimations(entry.key);
+        this.createAnimations(entry.key, this.winged(text));
       });
       return entry.key;
     } catch (error) {
@@ -69,8 +74,8 @@ export class LookTextures {
     }
   }
 
-  private createAnimations(key: string): void {
-    for (const animation of OFFICE_ANIMATIONS) {
+  private createAnimations(key: string, winged: boolean): void {
+    for (const animation of officeAnimations(winged)) {
       const { steps, frameRate, repeat } = OFFICE_PLAYBACK[animation];
       for (const direction of DIRECTIONS) {
         this.scene.anims.create({

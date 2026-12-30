@@ -2,7 +2,7 @@ import { DEFAULT_LOOK, DIRECTIONS } from '@retroquack/shared';
 import type Phaser from 'phaser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LookTextures } from './looks.ts';
-import { OFFICE_ANIMATIONS, poseOf } from './officeSheet.ts';
+import { officeAnimations, poseOf } from './officeSheet.ts';
 import { inTurn } from './paint.ts';
 
 const painted = vi.hoisted(() => ({ calls: 0, fail: false }));
@@ -37,6 +37,7 @@ function scene() {
 }
 
 const look = (name: string) => JSON.stringify({ ...DEFAULT_LOOK, name });
+const WINGED = JSON.stringify({ ...DEFAULT_LOOK, wear: { ...DEFAULT_LOOK.wear, extra: { piece: 'bat_wings', dye: 'light' } } });
 
 beforeEach(() => {
   painted.calls = 0;
@@ -93,7 +94,7 @@ describe('the textures of the looks', () => {
     expect(second).toBe(first);
     expect(painted.calls).toBe(1);
     expect(added.keys).toEqual(new Set([first]));
-    expect(animations.size).toBe(OFFICE_ANIMATIONS.length * DIRECTIONS.length);
+    expect(animations.size).toBe(officeAnimations(false).length * DIRECTIONS.length);
     looks.release(look('a'));
     expect(added.keys.has(first)).toBe(true);
     looks.release(look('a'));
@@ -107,14 +108,33 @@ describe('the textures of the looks', () => {
     ['run', [0, 1, 2, 3, 4, 5, 6, 7], 24, -1],
     ['emote', [0, 1, 2, 2, 1, 2, 2, 2, 0], 5, 0],
     ['sit', [2], 1, -1],
+    ['flap', [0, 0, 1, 2, 3, 3], 8, -1],
   ] as const)('plays %s through its steps, at its rate, in every direction', async (animation, steps, frameRate, repeat) => {
     const { fake, animations } = scene();
-    const key = await new LookTextures(fake).acquire(look('a'));
+    const key = await new LookTextures(fake).acquire(WINGED);
     for (const direction of DIRECTIONS) {
       const created = animations.get(`${key}:${animation}:${direction}`);
       expect(created).toMatchObject({ frameRate, repeat });
       expect(created?.frames.map(({ frame }) => poseOf(frame))).toEqual(steps.map((step) => ({ animation, direction, step })));
     }
+  });
+
+  it('gives a flap only to a look with wings, and takes every animation away with the look', async () => {
+    const { fake, animations } = scene();
+    const looks = new LookTextures(fake);
+    await looks.acquire(look('a'));
+    expect([...animations.keys()].filter((key) => key.includes(':flap:'))).toHaveLength(0);
+    await looks.acquire(WINGED);
+    expect([...animations.keys()].filter((key) => key.includes(':flap:'))).toHaveLength(DIRECTIONS.length);
+    looks.release(WINGED);
+    looks.release(look('a'));
+    expect(animations.size).toBe(0);
+  });
+
+  it('tells which looks have wings', () => {
+    const looks = new LookTextures(scene().fake);
+    expect(looks.winged(WINGED)).toBe(true);
+    expect(looks.winged(JSON.stringify(DEFAULT_LOOK))).toBe(false);
   });
 
   it('gives another look another texture, and paints a look again once nobody has it', async () => {

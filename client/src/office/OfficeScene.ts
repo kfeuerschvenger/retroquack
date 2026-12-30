@@ -173,7 +173,7 @@ export class OfficeScene extends Phaser.Scene {
       avatar.direction = facing(dx, dy, avatar.direction);
       avatar.jolt(now, this.reducedMotion);
       avatar.place(target);
-      avatar.animate(Math.hypot(dx, dy) > 0.01, seconds);
+      avatar.animate(Math.hypot(dx, dy) > 0.01, seconds, this.reducedMotion);
     }
     this.updateEvent(now, seconds);
     this.drawChair();
@@ -462,7 +462,7 @@ export class OfficeScene extends Phaser.Scene {
     me.direction = facing(dx, dy, me.direction);
     if (!moved && this.bridge.inputLocked && objectToFace(this.furniture, me, Boolean(this.session.state.chair?.rider))) {me.direction = 'up';}
     me.place(next);
-    me.animate(moved, seconds);
+    me.animate(moved, seconds, this.reducedMotion);
     if (moved) {this.bridge.update({ hasMoved: true });}
   }
 
