@@ -4,11 +4,13 @@ import { SEAT_LIFT, showsDaze, staggerOffset } from './chairLook.ts';
 import type { LampWearer } from './EventShow.ts';
 import { shakeOffset, showsCup } from './coffeeLook.ts';
 import { setDepthIfChanged } from './depth.ts';
+import { effectsOf } from './Effects.ts';
 import { looksOf, type LookTextures } from './looks.ts';
-import { officeFrameIndex, type OfficeAnimation } from './officeSheet.ts';
+import { officeFrameIndex, poseOf, type OfficeAnimation } from './officeSheet.ts';
 import { isRetryable } from './paint.ts';
 import { stanceOf } from './stance.ts';
 import { shadowTexture } from './textures.ts';
+import { PersonTrail, type Emit, type PersonMotion } from './trails.ts';
 
 /** The height of a character frame, and the row of it where the feet touch the floor. */
 const FRAME_HEIGHT = 64;
@@ -69,8 +71,14 @@ export class Avatar {
   private wearing: string | null = null;
   private waving = false;
   private gone = false;
+  private readonly scene: Phaser.Scene;
+  private readonly trail = new PersonTrail();
+  /** What the trail is told. It is filled again on each frame. */
+  private readonly motion: PersonMotion = { x: 0, y: 0, seconds: 0, cups: 0, seated: false, floating: false, frame: null };
+  private readonly raise: Emit = (burst, x, y) => effectsOf(this.scene).explode(burst, x, y);
 
   constructor(scene: Phaser.Scene, at: Point, isMe: boolean) {
+    this.scene = scene;
     this.looks = looksOf(scene);
     this.shadow = scene.add.image(at.x, at.y - 1, shadowTexture(scene, SHADOW_WIDTH)).setDepth(1);
     // The character stays hidden until it is drawn. Its name already shows where it is.
@@ -144,6 +152,7 @@ export class Avatar {
   /** The chair ran into this person. */
   stagger(time: number): void {
     this.bumpedAt = time;
+    if (this.lift === 0) {this.raise('crash', this.x, this.y);}
   }
 
   /** Shows the effect of the coffee and of a bump at a moment. It runs each frame, and draws again only when something changes. */
@@ -193,6 +202,19 @@ export class Avatar {
     if (moving) {this.waving = false;}
     if (this.bubbleLeft > 0 && (this.bubbleLeft -= seconds) <= 0) {this.bubble.setVisible(false);}
     if (!this.waving) {this.play(this.stance(moving));}
+    this.leaveDust(seconds);
+  }
+
+  private leaveDust(seconds: number): void {
+    const { motion } = this;
+    motion.x = this.x;
+    motion.y = this.y;
+    motion.seconds = seconds;
+    motion.cups = this.cups;
+    motion.seated = this.seated;
+    motion.floating = this.lift > 0;
+    motion.frame = this.texture === null ? null : poseOf(Number(this.sprite.frame.name));
+    this.trail.follow(motion, this.raise);
   }
 
   emote(emote: Emote): void {

@@ -9,4 +9,6 @@ export const OFFICE_SHEETS = {
   computers: { frameWidth: 44, frameHeight: 42 },
   mugs: { frameWidth: 12, frameHeight: 13 },
   papers: { frameWidth: 22, frameHeight: 16 },
+  puffs: { frameWidth: 24, frameHeight: 16 },
+  feathers: { frameWidth: 16, frameHeight: 12 },
 } as const;

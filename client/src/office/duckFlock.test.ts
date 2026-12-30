@@ -6,6 +6,9 @@ import { LEAVE_MS } from './duckRain.ts';
 import { DuckFlock } from './DuckFlock.ts';
 
 vi.mock('./textures.ts', () => ({ createGlow: vi.fn(), shadowTexture: () => 'shadow' }));
+vi.mock('phaser', () => ({ default: {} }));
+const { explode } = vi.hoisted(() => ({ explode: vi.fn() }));
+vi.mock('./Effects.ts', () => ({ effectsOf: () => ({ explode }) }));
 
 /** A picture of the scene that remembers what was done to it. Every method answers it, so that calls chain. */
 function picture() {
@@ -238,5 +241,47 @@ describe('the flock', () => {
     const glows: { x: number; y: number }[] = [];
     flock.addGlows(glows);
     expect(glows).toEqual([]);
+  });
+});
+
+describe('what the birds raise', () => {
+  const tick = 1 / 60;
+  /** Draws the flock at each frame of a time, while the state has the duck or the goose move along the floor. */
+  function run(flock: DuckFlock, from: number, ms: number, state: (time: number) => OfficeRoomState, float = 0) {
+    for (let time = from; time < from + ms; time += 1000 / 60) {
+      flock.sync(state(time), time, SETTLED);
+      flock.update(time, tick, float);
+    }
+  }
+
+  const raised = () => explode.mock.calls.map(([burst]) => burst as string);
+  const duckAt = (x: number) => ({ ...stateWith([]), ducks: new Map([['resident', { x, y: 200, rain: false }]]) }) as unknown as OfficeRoomState;
+
+  it('is dust and two feathers for a poked duck that dashes off', () => {
+    explode.mockClear();
+    const flock = new DuckFlock(fakeScene().scene, vi.fn());
+    run(flock, 0, 300, () => duckAt(100));
+    flock.act({ id: 'resident', action: 'quack' });
+    run(flock, 300, 700, () => duckAt(100));
+    run(flock, 1000, 800, (time) => duckAt(100 + Math.round(((time - 1000) * 170) / 1000)));
+    expect(raised()).toContain('shedTwo');
+    expect(raised()).toContain('scamper');
+  });
+
+  it('is heavy dust for the charging goose', () => {
+    explode.mockClear();
+    const flock = new DuckFlock(fakeScene().scene, vi.fn());
+    run(flock, 0, 800, (time) => ({ ...stateWith([]), goose: { present: true, x: 480, y: 600 - Math.round(time / 3) } }) as unknown as OfficeRoomState);
+    expect(raised()).toContain('stomp');
+  });
+
+  it('is a cloud where a rain duck comes down, once, and none for a fade', () => {
+    for (const [arrivals, clouds] of [[FALLING, 1], [FADING, 0]] as const) {
+      explode.mockClear();
+      const flock = new DuckFlock(fakeScene().scene, vi.fn());
+      flock.sync(rainOf(1), 0, arrivals);
+      for (let time = 0; time < 1500; time += 1000 / 60) {flock.update(time, tick, 0);}
+      expect(raised().filter((burst) => burst === 'landing')).toHaveLength(clouds);
+    }
   });
 });

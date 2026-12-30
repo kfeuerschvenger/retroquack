@@ -37,7 +37,7 @@ export class DuckFlock {
         this.leaving.delete(duck);
       }
     }
-    this.goose?.update(time, float);
+    this.goose?.update(time, seconds, float);
   }
 
   /** Adds the middle of each bird, which glows faintly in the dark. */
