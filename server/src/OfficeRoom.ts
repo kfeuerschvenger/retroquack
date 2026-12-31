@@ -7,6 +7,7 @@ import { CoffeeBar } from './CoffeeBar.ts';
 import { DuckPond } from './DuckPond.ts';
 import { FacilitatorRole } from './FacilitatorRole.ts';
 import { FeedbackDesk } from './FeedbackDesk.ts';
+import { FloorMarks } from './FloorMarks.ts';
 import { actionHandlers } from './handlers/actions.ts';
 import { archiveHandlers } from './handlers/archive.ts';
 import { chaosHandlers } from './handlers/chaos.ts';
@@ -75,7 +76,11 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     const context = { retroId: () => state.retro.id, phase: () => this.director.phase };
     const addressOf = (session: string) => this.guests.get(session)?.address;
     const storage = () => deps.storage;
-    this.director = new RetroDirector(state, storage, () => deps.now(), () => this.role.publishMarks(), (change) => retro.phaseChanged(change));
+    this.director = new RetroDirector(state, storage, () => deps.now(), () => this.role.publishMarks(), (change) => {
+      // The marks belong to the meeting that ends here. Discarding a retro that never met leaves them.
+      if (change.reason === 'closed') {this.throwables.clear();}
+      retro.phaseChanged(change);
+    });
     this.votes = new VoteBooth(storage, context, {
       show: (view) => {
         state.retro.vote = view ? JSON.stringify(view) : '';
@@ -99,7 +104,8 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     this.ducks = new DuckPond({ state, floor: this.floor, chaos: this.chaos, now: () => deps.now(), emit: (event) => this.broadcast('duck', event) });
     this.coffee = new CoffeeBar({ state, chaos: this.chaos, now: () => deps.now() });
     this.chairs = new OfficeChairs({ state, chaos: this.chaos, now: () => deps.now(), positionOf: (session) => this.guests.get(session)?.guard.position, bump: (id) => this.broadcast('bump', { id }) });
-    this.throwables = new Throwables({ state, chaos: this.chaos, now: () => deps.now(), positionOf: (session) => this.guests.get(session)?.guard.position });
+    const marks = new FloorMarks(state, (mark) => this.laterState?.add(mark));
+    this.throwables = new Throwables({ state, chaos: this.chaos, marks, now: () => deps.now(), positionOf: (session) => this.guests.get(session)?.guard.position });
     this.role = new FacilitatorRole(state, deps, this.director, this.votes, { peers: () => this.clients, addressOf, vacated: () => this.chaos.endFocus() });
     const retro = new RetroDesk(deps, this.role, this.director, this.notes, this.votes);
     const features: RoomContext = {
@@ -192,6 +198,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     this.deps.images?.tickets.revoke(client.sessionId);
     this.director.forget(client.sessionId);
     this.director.recount();
+    if (this.state.people.size === 0) {this.throwables.clear();}
   }
 
   private tick(seconds: number): void {
@@ -199,6 +206,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     this.ducks.tick(seconds);
     this.coffee.tick();
     this.chairs.tick();
+    this.throwables.tick();
   }
 
   private spawnPoint(): Point {

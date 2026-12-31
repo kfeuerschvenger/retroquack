@@ -25,10 +25,12 @@ def drawings() -> dict[str, Image.Image]:
     from effects import feather_sheet, puff_sheet
     from goose import goose_sheet
     from office import SPRITES
+    from throws import SHEETS as THROW_SHEETS
 
     sprites = {name: draw() for name, draw in SPRITES.items()}
     birds = {"duck": duck_sheet(), "goose": goose_sheet(), "incognito-duck": incognito()}
-    return {**sprites, **birds, "puffs": puff_sheet(), "feathers": feather_sheet()}
+    throws = {name: draw() for name, draw in THROW_SHEETS.items()}
+    return {**sprites, **birds, **throws, "puffs": puff_sheet(), "feathers": feather_sheet()}
 
 
 def contact_sheet(sprites: dict[str, Image.Image]) -> Image.Image:

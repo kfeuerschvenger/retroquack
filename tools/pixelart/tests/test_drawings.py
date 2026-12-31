@@ -10,7 +10,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from build import drawings  # noqa: E402
-from canvas import PALETTE, Canvas  # noqa: E402
+from canvas import INK, METAL, PALETTE, WHITE, Canvas  # noqa: E402
 from desk_things import COMPUTERS, MUGS, PAPERS  # noqa: E402
 from effects import feather, puff  # noqa: E402
 from furniture import DESKS  # noqa: E402
@@ -21,7 +21,7 @@ from room import crack, dark_board, knot, nailed_plank, picture_trace, scratch, 
 SPRITES = drawings()
 
 
-@pytest.mark.parametrize("name", SPRITES)
+@pytest.mark.parametrize("name", [name for name in SPRITES if name != "flight-shadows"])
 def test_uses_only_palette_colours_and_full_opacity(name):
     for _, (red, green, blue, alpha) in SPRITES[name].getcolors(1 << 20):
         assert alpha in (0, 255)
@@ -115,6 +115,7 @@ def test_the_rows_of_the_chair_sheet_are_in_the_order_in_which_the_layout_names_
 
 
 def test_each_throwable_and_its_splat_are_their_own_picture():
+    # A page of 0.17.0 loads them.
     pictures = [SPRITES[name] for name in ("paper-ball", "tomato", "splat-paper", "splat-tomato")]
     assert len({picture.tobytes() for picture in pictures}) == 4
     assert (0xD2, 0x4B, 0x47, 255) in [colour for _, colour in SPRITES["splat-tomato"].getcolors(1 << 20)]
@@ -123,6 +124,55 @@ def test_each_throwable_and_its_splat_are_their_own_picture():
 def frames(name, width):
     sheet = SPRITES[name]
     return [sheet.crop((x, 0, x + width, sheet.height)) for x in range(0, sheet.width, width)]
+
+
+def colours(image):
+    """The colours of what is drawn of a picture, without their opacity."""
+    return {"%02x%02x%02x" % colour[:3] for _, colour in image.getcolors(1 << 20) if colour[3]}
+
+
+# The client names a frame of these by its number, so their sizes and counts are a contract with it.
+@pytest.mark.parametrize(
+    "name, size, count",
+    [
+        ("throw-marks", (32, 18), 7),
+        ("throw-balls", (16, 16), 8),
+        ("tomato-pop", (32, 22), 5),
+        ("juice-drops", (8, 8), 3),
+        ("paper-bits", (10, 8), 4),
+        ("flight-shadows", (10, 6), 3),
+    ],
+)
+def test_each_sheet_of_the_throws_has_the_frames_that_the_client_asks_for(name, size, count):
+    assert SPRITES[name].size == (size[0] * count, size[1])
+    pictures = frames(name, size[0])
+    assert all(picture.getbbox() for picture in pictures)
+    assert len({picture.tobytes() for picture in pictures}) == count
+
+
+def test_the_last_frame_of_a_pop_has_the_shape_of_its_mark():
+    marks = frames("throw-marks", 32)
+    for variant, wet in enumerate(frames("tomato-pop", 32)[2:]):
+        # The landing point is at 13 of a pop frame and at 9 of a mark, and the shine of the wet one adds no pixel.
+        placed = Image.new("RGBA", wet.size)
+        placed.paste(marks[variant], (0, 13 - 9))
+        assert wet.getchannel("A").tobytes() == placed.getchannel("A").tobytes()
+
+
+def test_a_mark_of_paper_is_darker_than_the_paper_in_the_air():
+    for mark in frames("throw-marks", 32)[3:]:
+        counts = {"%02x%02x%02x" % colour[:3]: count for count, colour in mark.getcolors(1 << 20) if colour[3]}
+        assert WHITE not in counts
+        assert counts[METAL[4]] > counts.get(METAL[5], 0)
+    assert any(WHITE in colours(flake) for flake in frames("paper-bits", 10))
+
+
+def test_the_shadow_of_a_throw_is_a_faint_ink_that_shrinks_as_it_rises():
+    shadows = frames("flight-shadows", 10)
+    assert all(colours(shadow) == {INK} for shadow in shadows)
+    assert max(shadow.getchannel("A").getextrema()[1] for shadow in shadows) < 128
+    widths = [shadow.getbbox()[2] - shadow.getbbox()[0] for shadow in shadows]
+    assert widths == sorted(widths, reverse=True)
 
 
 def test_the_floor_sheet_holds_twelve_different_tiles_and_the_plain_one_is_the_first():

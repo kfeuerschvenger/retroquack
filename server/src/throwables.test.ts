@@ -1,7 +1,8 @@
-import { ChaosState, OfficeRoomState, Person, THROW_FLIGHT_MS, THROW_HIT_DISTANCE, THROW_IN_FLIGHT_MAX, THROW_INTERVAL_MS, THROW_REACH, type Phase, type Point } from '@retroquack/shared';
+import { ChaosState, OfficeRoomState, Person, restPoint, THROW_FLIGHT_MS, THROW_HIT_DISTANCE, THROW_IN_FLIGHT_MAX, THROW_INTERVAL_MS, THROW_MARK_MAX, THROW_REACH, type Phase, type Point, type ThrowKind } from '@retroquack/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { ChaosDesk } from './ChaosDesk.ts';
 import { chaosHandlers } from './handlers/chaos.ts';
+import { FloorMarks } from './FloorMarks.ts';
 import type { RoomContext } from './handlers/context.ts';
 import { Throttles } from './Throttles.ts';
 import { Throwables } from './Throwables.ts';
@@ -20,15 +21,21 @@ function office() {
   const clock = { now: 100_000 };
   const phase: { current: Phase } = { current: 'discussion' };
   const chaos = new ChaosDesk(state, () => phase.current, () => clock.now);
-  const throwables = new Throwables({ state, chaos, now: () => clock.now, positionOf: (session) => positions.get(session) });
+  const marks = new FloorMarks(state, () => {});
+  const throwables = new Throwables({ state, chaos, marks, now: () => clock.now, positionOf: (session) => positions.get(session) });
   enter('ana', START);
   const launch = (target: Point = TARGET, session = 'ana') => throwables.launch(session, 'tomato', target);
-  return { state, chaos, throwables, clock, phase, enter, launch };
+  const land = () => {
+    clock.now += THROW_FLIGHT_MS;
+    throwables.tick();
+  };
+  const lying = () => [...state.floorMarks.values()].map(({ id, kind, x, y }) => ({ id, kind, x, y }));
+  return { state, chaos, throwables, clock, phase, enter, launch, land, lying };
 }
 
 describe('a throw', () => {
   it('goes from where the server holds the thrower to the point that was asked for', () => {
-    expect(office().launch({ x: 400.4, y: 299.6 })).toEqual({ thrower: 'ana', kind: 'tomato', from: START, to: TARGET, hit: null });
+    expect(office().launch({ x: 400.4, y: 299.6 })).toEqual({ thrower: 'ana', kind: 'tomato', from: START, to: TARGET, hit: null, mark: 1 });
   });
 
   it('is refused past the reach, off the floor and from somebody who is not in', () => {
@@ -96,6 +103,80 @@ describe('a throw', () => {
   });
 });
 
+describe('the mark of a throw', () => {
+  it('is left when the throw lands, not when it leaves, also by one that hits somebody', () => {
+    const { enter, launch, land, lying, throwables, clock } = office();
+    enter('luis', TARGET);
+    const thrown = launch();
+    clock.now += THROW_FLIGHT_MS - 1;
+    throwables.tick();
+    expect(lying()).toEqual([]);
+    land();
+    expect(lying()).toEqual([{ id: thrown?.mark, kind: 'tomato', ...TARGET }]);
+  });
+
+  it('holds its id, kind and place and nothing of who threw it', () => {
+    const { launch, land, state } = office();
+    launch();
+    land();
+    expect(Object.keys(state.floorMarks.toJSON()['1'] ?? {}).sort()).toEqual(['id', 'kind', 'x', 'y']);
+  });
+
+  it('of paper lies where the ball stops after its bounces, to either side', () => {
+    const { throwables, land, lying } = office();
+    const throwAt = (kind: ThrowKind, x: number) => throwables.launch('ana', kind, { x, y: START.y });
+    throwAt('paper', 400);
+    throwAt('paper', 100);
+    land();
+    expect(lying().map(({ x }) => x)).toEqual([412, 88]);
+    expect(restPoint('tomato', START, TARGET)).toEqual(TARGET);
+  });
+
+  it('is not left where furniture stands, though the throw still goes', () => {
+    const { launch, land, lying } = office();
+    // Inside the obstacle of the middle desk.
+    expect(launch({ x: 150, y: 335 })).toMatchObject({ mark: null });
+    land();
+    expect(lying()).toEqual([]);
+  });
+
+  it('is one of at most 40, and past that the oldest goes first', () => {
+    const { launch, land, lying } = office();
+    for (let thrown = 0; thrown < THROW_MARK_MAX + 2; thrown += 1) {
+      launch();
+      land();
+    }
+    expect(lying().map(({ id }) => id)).toEqual(Array.from({ length: THROW_MARK_MAX }, (_, index) => index + 3));
+  });
+
+  it('stays through focus mode and private writing, which cut the throws in the air', () => {
+    const { chaos, phase, clock, launch, land, lying, throwables } = office();
+    launch();
+    land();
+    launch();
+    chaos.setFocus(true);
+    clock.now += 500;
+    chaos.setFocus(false);
+    land();
+    expect(lying()).toHaveLength(1);
+    launch();
+    phase.current = 'writing';
+    land();
+    throwables.tick();
+    expect(lying()).toHaveLength(1);
+  });
+
+  it('goes with the rest when the floor is cleared, and so does a throw still in the air', () => {
+    const { launch, land, lying, throwables } = office();
+    launch();
+    land();
+    launch();
+    throwables.clear();
+    land();
+    expect(lying()).toEqual([]);
+  });
+});
+
 describe('the message of a throw', () => {
   it('announces what the server decided, and makes a connection wait only after a throw that went', () => {
     const { throwables, clock, enter } = office();
@@ -110,7 +191,7 @@ describe('the message of a throw', () => {
     send(TARGET);
     clock.now += THROW_INTERVAL_MS - 1;
     send(TARGET);
-    expect(announce).toHaveBeenCalledExactlyOnceWith('thrown', { thrower: 'ana', kind: 'paper', from: START, to: TARGET, hit: 'luis' });
+    expect(announce).toHaveBeenCalledExactlyOnceWith('thrown', { thrower: 'ana', kind: 'paper', from: START, to: TARGET, hit: 'luis', mark: 1 });
     clock.now += 1;
     send(TARGET);
     expect(announce).toHaveBeenCalledTimes(2);

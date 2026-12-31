@@ -25,7 +25,7 @@ import { OFFICE_SHEETS } from './sheets.ts';
 import { createTexture, daylightTexture, shadowTexture } from './textures.ts';
 import { duckTarget, objectTarget } from './targets.ts';
 import { snapAim, ThrowAim, type AimBody } from './throwAim.ts';
-import { THROW_SPRITES, ThrowView } from './ThrowView.ts';
+import { ThrowView } from './ThrowView.ts';
 import { Track } from './Track.ts';
 
 const SHADOW_DEPTH = 1;
@@ -35,7 +35,6 @@ const OFFICE_SPRITES = [
   'poster', 'bin', 'cooler', 'sofa', 'low-table', 'bookshelf', 'meeting-table', 'arrow', 'mirror-ball-1', 'mirror-ball-2', 'beacon-1', 'beacon-2', 'helmet-down', 'helmet-up', 'helmet-left', 'helmet-right',
   // The pictures of the objects that people use are the ones that their declarations name.
   ...OBJECT_SPRITES,
-  ...THROW_SPRITES,
   ...EMOTES.map((emote) => `emote-${emote}`),
 ];
 
@@ -155,7 +154,7 @@ export class OfficeScene extends Phaser.Scene {
     });
     this.errand = this.buildErrand();
     this.flock = new DuckFlock(this, (duck) => this.throwAim.clickTarget(() => this.pokeDuck(duck)));
-    this.throws = new ThrowView(this);
+    this.throws = new ThrowView(this, (session) => this.avatarOf(session));
     this.buildAtmosphere();
     this.show = new EventShow(this);
     this.listen();
@@ -369,7 +368,7 @@ export class OfficeScene extends Phaser.Scene {
   private drawThrows(now: number): void {
     const aiming = this.bridge.getState().aim !== null && this.canMove();
     this.throws.showAim(aiming ? { from: this.me, target: this.aimTarget(), cooling: this.throwAim.cooling } : null);
-    this.throws.update(now, this.reducedMotion, (id) => this.avatarOf(id)?.chest);
+    this.throws.update(now, this.reducedMotion);
   }
 
   private release(): void {
@@ -409,7 +408,7 @@ export class OfficeScene extends Phaser.Scene {
       avatar.destroy();
       this.colleagues.delete(key);
     }
-    this.throws.quiet(state.chaos?.focus ?? false, state.retro?.phase ?? '');
+    this.throws.sync(state);
     this.flock.sync(state, now, { falling: rainIsFalling(state.chaos, this.session), reducedMotion: this.reducedMotion });
     this.drawZones();
   }

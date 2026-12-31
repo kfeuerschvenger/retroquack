@@ -9,11 +9,13 @@ import { BURSTS, type Burst, type Layer, type Pose, type Speck } from './particl
 const MAX_PARTICLES = 150;
 const MAX_FEATHERS = 12;
 
-/** The sheet and the depth of each layer. Dust and resting feathers lie over the shadows and under everybody, so they never cross a face. A falling feather is in front of people and under their names. */
+/** The sheet and the depth of each layer. What a throw flings is in front of people, as what falls is. Dust and resting feathers lie over the shadows and under everybody, so they never cross a face. A falling feather is in front of people and under their names. */
 const LAYERS: Record<Layer, { texture: string; depth: number; feathers: boolean }> = {
   dust: { texture: 'puffs', depth: 1.5, feathers: false },
   restingFeather: { texture: 'feathers', depth: 1.6, feathers: true },
   fallingFeather: { texture: 'feathers', depth: 943, feathers: true },
+  juice: { texture: 'juice-drops', depth: 943, feathers: false },
+  scraps: { texture: 'paper-bits', depth: 943, feathers: false },
 };
 
 type Particle = Phaser.GameObjects.Particles.Particle;
@@ -30,6 +32,7 @@ const EFFECTS = new WeakMap<Phaser.Scene, Effects>();
 
 export class Effects {
   private readonly emitters: Record<Layer, Phaser.GameObjects.Particles.ParticleEmitter>;
+  private readonly all: readonly Phaser.GameObjects.Particles.ParticleEmitter[];
   /** Particles are reused, and so is what is kept of each one. */
   private readonly lives = new WeakMap<Particle, Life>();
   /** The speck of the particle that is being born. */
@@ -41,7 +44,10 @@ export class Effects {
       dust: this.emitterOf(scene, 'dust'),
       restingFeather: this.emitterOf(scene, 'restingFeather'),
       fallingFeather: this.emitterOf(scene, 'fallingFeather'),
+      juice: this.emitterOf(scene, 'juice'),
+      scraps: this.emitterOf(scene, 'scraps'),
     };
+    this.all = Object.values(this.emitters);
     const unfollow = subscribeMotion(() => this.follow(reducedMotion()));
     const { SHUTDOWN, DESTROY } = Phaser.Scenes.Events;
     // A scene that starts again makes new emitters, since Phaser destroys these.
@@ -64,10 +70,11 @@ export class Effects {
   }
 
   private fits({ layer }: Speck): boolean {
-    const { dust, restingFeather, fallingFeather } = this.emitters;
-    const feathers = restingFeather.getAliveParticleCount() + fallingFeather.getAliveParticleCount();
-    if (LAYERS[layer].feathers && feathers >= MAX_FEATHERS) {return false;}
-    return feathers + dust.getAliveParticleCount() < MAX_PARTICLES;
+    const { restingFeather, fallingFeather } = this.emitters;
+    if (LAYERS[layer].feathers && restingFeather.getAliveParticleCount() + fallingFeather.getAliveParticleCount() >= MAX_FEATHERS) {return false;}
+    let alive = 0;
+    for (const emitter of this.all) {alive += emitter.getAliveParticleCount();}
+    return alive < MAX_PARTICLES;
   }
 
   private spawn(speck: Speck, x: number, y: number): void {
@@ -78,7 +85,7 @@ export class Effects {
   private follow(reduced: boolean): void {
     this.reduced = reduced;
     if (!reduced) {return;}
-    for (const emitter of Object.values(this.emitters)) {
+    for (const emitter of this.all) {
       // Phaser uses a particle again by adding to its place, and killing all of them, unlike a natural death, leaves it where it was.
       emitter.forEachAlive((particle) => particle.setPosition(), this);
       emitter.killAll();
