@@ -1,9 +1,10 @@
-import { CloseCode, Room, type Server } from '@colyseus/core';
+import { CloseCode, matchMaker, Room, type Server } from '@colyseus/core';
 import { schema, t } from '@colyseus/schema';
 import { Client, type Room as ClientRoom } from '@colyseus/sdk';
-import { CHAIRS, DEFAULT_LOOK, Floor, FLOOR_BOUNDS, OBSTACLES, OfficeRoomState, ROOM_NAME, THROW_FLIGHT_MS, type ChairId, type ServerMessages } from '@retroquack/shared';
+import { CHAIRS, DEFAULT_LOOK, Floor, FLOOR_BOUNDS, OBSTACLES, OfficeRoomState, RESIDENT_DUCK_ID, ROOM_NAME, THROW_FLIGHT_MS, type ChairId, type ServerMessages } from '@retroquack/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createOfficeDeps, startServer } from './createServer.ts';
+import type { DuckPond } from './DuckPond.ts';
 import type { OfficeDeps } from './OfficeDeps.ts';
 import { OfficeRoom } from './OfficeRoom.ts';
 import { openStorage, type Storage } from './storage/Storage.ts';
@@ -64,7 +65,7 @@ afterAll(async () => {
 async function join<State>(name: string, State: new () => State, options: object): Promise<ClientRoom<unknown, State>> {
   const client = new Client(`http://localhost:${PORT}`);
   const room = (await client.join(ROOM_NAME, { key: KEY, character: { name, look: DEFAULT_LOOK }, ...options }, State as never)) as unknown as ClientRoom<unknown, State>;
-  for (const type of ['marks', 'clock', 'rideStarted', 'bump', 'correct', 'thrown']) {room.onMessage(type, () => {});}
+  for (const type of ['marks', 'clock', 'rideStarted', 'bump', 'correct', 'thrown', 'duck']) {room.onMessage(type, () => {});}
   await vi.waitFor(() => expect((room.state as OfficeRoomState).people?.get(room.sessionId)).toBeDefined());
   return room;
 }
@@ -90,6 +91,20 @@ async function walkTo(room: Office | OldOffice, to: { x: number; y: number }): P
     }
     from = end;
   }
+}
+
+/** Far from where people appear and from where this file walks them, so that nobody wakes a duck that sleeps there. */
+const NAP_SPOT = { x: 120, y: 590 };
+
+/** Puts the resident duck to sleep at `NAP_SPOT` without a roll of chance, and waits until a page hears of it. */
+async function nap(room: Office): Promise<void> {
+  const [listing] = await matchMaker.query({ name: ROOM_NAME });
+  const local = listing && matchMaker.getLocalRoomById(listing.roomId);
+  const { ducks } = local as unknown as { ducks: DuckPond };
+  const { members } = ducks as unknown as { members: Map<string, { brain: object }> };
+  Object.assign(members.get(RESIDENT_DUCK_ID)?.brain ?? {}, { position: { ...NAP_SPOT }, path: [], sleeping: true });
+  ducks.tick(0);
+  await vi.waitFor(() => expect(room.state.ducks.get(RESIDENT_DUCK_ID)?.asleep).toBe(true));
 }
 
 /** Who rides each chair, as one page sees it. */
@@ -162,6 +177,32 @@ describe('the chairs in the room', () => {
     expect(warned).not.toHaveBeenCalled();
     warned.mockRestore();
     for (const room of [old, luis]) {await room.leave();}
+  });
+
+  it('keep a page of 0.17.0 in step while the duck naps, which it never hears of', async () => {
+    const warned = vi.spyOn(console, 'warn');
+    const old: OldOffice = await join('Ana', State017, {});
+    const luis = await enter('Luis');
+    // Far from the duck, which sleeps only while nobody is near.
+    await walkTo(old, { x: 900, y: 580 });
+    await walkTo(luis, { x: 860, y: 580 });
+    const napping = (room: Office) => room.state.ducks.get(RESIDENT_DUCK_ID)?.asleep;
+    expect(napping(luis)).toBe(false);
+    await nap(luis);
+    const late = await enter('Sol');
+    await vi.waitFor(() => expect(napping(late)).toBe(true));
+    // What it reads after the duck would be garbled by the unknown field, so a step taken afterwards is what it must still see.
+    await walkTo(old, { x: 880, y: 560 });
+    await vi.waitFor(() => expect(old.state.people.get(old.sessionId)?.x).toBe(880));
+    const duck = old.state.ducks.get(RESIDENT_DUCK_ID);
+    expect('asleep' in (duck ?? {})).toBe(false);
+    expect([duck?.x, duck?.y]).toEqual([luis.state.ducks.get(RESIDENT_DUCK_ID)?.x, luis.state.ducks.get(RESIDENT_DUCK_ID)?.y]);
+    luis.send('pokeDuck', { id: RESIDENT_DUCK_ID });
+    await vi.waitFor(() => expect(napping(luis)).toBe(false));
+    expect(napping(late)).toBe(false);
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
+    for (const room of [old, luis, late]) {await room.leave();}
   });
 
   it('keep the list of who comes back after a lost connection, and of who shares it', async () => {

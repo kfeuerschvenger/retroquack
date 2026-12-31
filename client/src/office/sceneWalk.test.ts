@@ -30,6 +30,7 @@ interface Wiring {
   drawChairs: () => void;
   throws: object;
   responses: { listen: () => never[]; sync: Mock; play: Mock; update: Mock };
+  ambient: { listen: () => () => void; welcome: Mock; seen: Mock; update: Mock };
   game: object;
   time: object;
   input: object;
@@ -88,6 +89,7 @@ function office() {
   scene.chairViews = [];
   scene.throws = { showAim: vi.fn(), update: vi.fn(), sync: vi.fn() };
   scene.responses = { listen: () => [], sync: vi.fn(), play: vi.fn(), update: vi.fn() };
+  scene.ambient = { listen: () => () => {}, welcome: vi.fn(), seen: vi.fn(), update: vi.fn() };
   scene.game = { loop: { rawDelta: FRAME_MS } };
   scene.time = { now: 0 };
   scene.input = { keyboard: { addKeys: () => keys, on: (name: string, handler: () => void) => on(name, handler) }, on };

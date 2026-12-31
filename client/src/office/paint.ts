@@ -122,8 +122,9 @@ export function frameArea(animation: Animation, direction: Direction, step: numb
 }
 
 /** Where a layer has what a frame of the office shows. Wings flap in rows of their own, under the animations, while the rest of the character holds still in its first idle frame, since breathing would move the shoulders under the wings. */
-function sourceArea({ animation, direction, step }: OfficeFrame, flaps: boolean): Area {
-  if (animation !== 'flap') {return frameArea(animation, direction, step);}
+function sourceArea({ animation, direction, step, body }: OfficeFrame, { flap: flaps, head }: PaintedLayer): Area {
+  // In a glance only what is worn on the head turns with it.
+  if (animation !== 'flap') {return frameArea(animation, head ? direction : (body ?? direction), step);}
   if (!flaps) {return frameArea('idle', direction, 0);}
   return { x: step * FRAME, y: SHEET.height + DIRECTIONS.indexOf(direction) * FRAME, width: FRAME, height: FRAME };
 }
@@ -146,9 +147,9 @@ type Place = (pen: CanvasRenderingContext2D, image: CanvasImageSource, layer: Pa
 export function paintOfficeCharacter(look: Look): Promise<HTMLCanvasElement> {
   const layers = paintedLayers(look);
   const winged = layers.some((layer) => layer.flap);
-  const place: Place = (pen, image, { flap }) => {
+  const place: Place = (pen, image, layer) => {
     for (const [index, frame] of officeFrames(winged).entries()) {
-      const from = sourceArea(frame, Boolean(flap));
+      const from = sourceArea(frame, layer);
       const to = officeFrameArea(index);
       pen.drawImage(image, from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height);
     }

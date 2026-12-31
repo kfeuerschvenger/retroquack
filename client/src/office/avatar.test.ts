@@ -1,7 +1,9 @@
+import type { Direction } from '@retroquack/shared';
 import type Phaser from 'phaser';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Avatar } from './Avatar.ts';
-import { officeFrameIndex } from './officeSheet.ts';
+import { gestureAt, type Rhythm } from './idle.ts';
+import { officeFrameIndex, officeGlanceIndex, poseOf } from './officeSheet.ts';
 
 vi.mock('phaser', () => ({ default: { Animations: { Events: { ANIMATION_COMPLETE: 'animationcomplete' } }, TintModes: { FILL: 1 } } }));
 vi.mock('./looks.ts', () => ({ looksOf: () => ({ acquire: async (text: string) => text, release: () => {}, winged: (text: string) => text.startsWith('winged') }) }));
@@ -29,7 +31,7 @@ function picture() {
     on: () => made,
     setOrigin: () => made,
     setVisible: () => made,
-    setPosition: () => made,
+    setPosition: vi.fn<(x: number, y: number) => unknown>(),
     setTexture: () => made,
     setAlpha: () => made,
     setTint: vi.fn(() => made),
@@ -55,14 +57,15 @@ function picture() {
 /** A person whose look is drawn, facing down, with what plays on them. */
 async function dressed(look = 'a look') {
   const sprite = picture();
-  const scene = { add: { image: picture, text: picture, sprite: () => sprite } };
+  const scene = { add: { image: picture, text: picture, sprite: () => sprite }, cameras: { main: { worldView: { y: 0 } } } };
   const avatar = new Avatar(scene as unknown as Phaser.Scene, { x: 100, y: 200 }, true);
   avatar.describe('Ana', look, true, false);
-  await vi.waitFor(() => expect(sprite.play).toHaveBeenCalled());
+  await vi.waitFor(() => expect(avatar.headlamp.dressed).toBe(true));
   /** The animation that shows after a frame in which the person moved or stood. */
   const frame = (moving: boolean, reducedMotion = false) => {
     avatar.animate(moving, 0.016, reducedMotion);
-    return sprite.anims.currentAnim?.key.split(':')[1];
+    // Somebody who stands shows a frame that the clock picks, and no animation.
+    return sprite.anims.isPlaying ? sprite.anims.currentAnim?.key.split(':')[1] : poseOf(Number(sprite.frame.name)).animation;
   };
   return { avatar, frame, sprite };
 }
@@ -227,7 +230,7 @@ describe('an avatar with wings', () => {
     await vi.waitFor(() => expect(sprite.anims.currentAnim?.key).toBe('winged too:flap:down'));
     expect(sprite.anims.currentFrame).toEqual({ index: 3 });
     avatar.describe('Ana', 'plain', true, false);
-    await vi.waitFor(() => expect(sprite.anims.currentAnim?.key).toBe('plain:idle:down'));
+    await vi.waitFor(() => expect(frame(false)).toBe('idle'));
     expect(frame(true)).toBe('run');
     expect(sprite.anims.timeScale).toBe(1);
   });
@@ -301,3 +304,180 @@ describe('the dust of an avatar', () => {
     expect(explode).toHaveBeenCalledOnce();
   });
 });
+
+/** A moment at which somebody with the rhythm that a roll of 0 gives breathes in, and one at which they do not. */
+const INHALING = 100;
+const EXHALING = 2000;
+/** The first moment of each gesture of that rhythm, within a few minutes. */
+const gestureTimes = (rhythm: Rhythm) => Array.from({ length: 3000 }, (_, index) => index * 100).filter((time) => gestureAt(time, rhythm) !== 'none');
+
+describe('an avatar that stands', () => {
+  const standing = (step: 0 | 1, direction: Direction = 'down') => officeFrameIndex('idle', direction, step);
+  const calmRhythm = () => vi.spyOn(Math, 'random').mockReturnValue(0);
+  const shown = (sprite: { frame: { name: number } }) => sprite.frame.name;
+
+  it('breathes as the clock says, and not while it walks', async () => {
+    calmRhythm();
+    const { avatar, frame, sprite } = await dressed();
+    avatar.idle(INHALING, false);
+    expect(shown(sprite)).toBe(standing(1));
+    avatar.idle(EXHALING, false);
+    expect(shown(sprite)).toBe(standing(0));
+    frame(true);
+    avatar.idle(INHALING, false);
+    expect(sprite.anims.isPlaying).toBe(true);
+    expect(shown(sprite)).toBe(standing(0));
+  });
+
+  it('shows the same at a moment whether it has just stopped or has stood for long', async () => {
+    calmRhythm();
+    const walker = await dressed();
+    const still = await dressed();
+    for (const time of [INHALING, EXHALING]) {still.avatar.idle(time, false);}
+    walker.frame(true);
+    walker.frame(false);
+    for (const { avatar } of [walker, still]) {avatar.idle(INHALING, false);}
+    expect(shown(walker.sprite)).toBe(shown(still.sprite));
+  });
+
+  it('turns its head over a body that stays, or stretches by a pixel, now and then', async () => {
+    calmRhythm();
+    const { avatar, sprite } = await dressed();
+    const drawn = vi.spyOn(sprite, 'setPosition');
+    const rhythm = { offset: 0, breathMs: 2600, seed: 0 };
+    const seen = new Set<string>();
+    for (const time of gestureTimes(rhythm)) {
+      avatar.idle(time, false);
+      seen.add(`${shown(sprite)} ${drawn.mock.lastCall?.[1] ?? 200}`);
+    }
+    expect([...seen].toSorted()).toEqual([`${standing(0)} 199`, `${standing(1)} 199`, `${officeGlanceIndex('down', 'left')} 200`, `${officeGlanceIndex('down', 'right')} 200`].toSorted());
+  });
+
+  it.each([
+    ['trembles with a third coffee', (avatar: Avatar) => (avatar.cups = 3)],
+    ['floats', (avatar: Avatar) => avatar.float(10)],
+    ['shakes from a throw', (avatar: Avatar) => {
+      avatar.hit(1000);
+      avatar.jolt(1000, false);
+    }],
+    ['reels from a bump', (avatar: Avatar) => {
+      avatar.stagger(1000);
+      avatar.jolt(1000, false);
+    }],
+  ])('holds still while it %s', async (_name, disturb) => {
+    calmRhythm();
+    const { avatar, sprite } = await dressed();
+    disturb(avatar);
+    avatar.idle(INHALING, false);
+    expect(shown(sprite)).toBe(standing(0));
+  });
+
+  it('holds still while its person is away, and breathes again once they are back', async () => {
+    calmRhythm();
+    const { avatar, sprite } = await dressed();
+    avatar.describe('Ana', 'a look', false, false);
+    const poses = [INHALING, ...gestureTimes({ offset: 0, breathMs: 2600, seed: 0 })].map((time) => {
+      avatar.idle(time, false);
+      return shown(sprite);
+    });
+    expect(new Set(poses)).toEqual(new Set([standing(0)]));
+    avatar.describe('Ana', 'a look', true, false);
+    avatar.idle(INHALING, false);
+    expect(shown(sprite)).toBe(standing(1));
+  });
+
+  it('keeps its seat on the chair and its wave', async () => {
+    calmRhythm();
+    const { avatar, frame, sprite } = await dressed();
+    avatar.emote('wave');
+    avatar.idle(INHALING, false);
+    expect(frame(false)).toBe('emote');
+    avatar.riding = true;
+    frame(false);
+    sprite.setFrame.mockClear();
+    avatar.idle(INHALING, false);
+    expect(sprite.setFrame).not.toHaveBeenCalled();
+  });
+
+  it('is still with reduced motion', async () => {
+    calmRhythm();
+    const { avatar, sprite } = await dressed();
+    avatar.idle(INHALING, false);
+    avatar.idle(INHALING, true);
+    expect(shown(sprite)).toBe(standing(0));
+  });
+});
+
+describe('an avatar that comes in', () => {
+  async function arriving() {
+    const made = await dressed();
+    const drawn = vi.spyOn(made.sprite, 'setPosition');
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(10_000);
+    explode.mockClear();
+    made.avatar.dropIn();
+    /** Where the character is drawn at a time after it came in. */
+    const height = (passed: number, reducedMotion = false) => {
+      made.avatar.jolt(10_000 + passed, reducedMotion);
+      return drawn.mock.lastCall?.[1];
+    };
+    return { ...made, height, clock };
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('falls from over the view to its place, bounces once and raises one cloud', async () => {
+    const { height } = await arriving();
+    expect(height(0)).toBeLessThan(100);
+    expect(height(400)).toBeLessThan(200);
+    expect(height(500)).toBe(200);
+    expect(height(625)).toBe(190);
+    expect(height(760)).toBe(200);
+    expect(explode).toHaveBeenCalledExactlyOnceWith('landing', 100, 200);
+  });
+
+  it('wears its helmet at the depth that the character is drawn at, falling or not', async () => {
+    const { avatar, height } = await arriving();
+    height(100);
+    expect(avatar.headlamp.depth).toBe(940);
+    height(800);
+    expect(avatar.headlamp.depth).toBe(200);
+  });
+
+  it('keeps its place on the floor, which the camera follows, and walks at once', async () => {
+    const { avatar, height, frame } = await arriving();
+    height(100);
+    expect([avatar.ground.x, avatar.ground.y]).toEqual([100, 200]);
+    avatar.place({ x: 110, y: 200 });
+    expect(frame(true)).toBe('walk');
+  });
+
+  it('is put on the floor at once, without dust, when reduced motion is turned on meanwhile', async () => {
+    const { height } = await arriving();
+    height(0);
+    expect(height(100, true)).toBe(200);
+    expect(height(600)).toBe(200);
+    expect(explode).not.toHaveBeenCalled();
+  });
+
+  it('raises no cloud for a fall that a hidden tab missed', async () => {
+    const { height } = await arriving();
+    height(0);
+    expect(height(5000)).toBe(200);
+    expect(explode).not.toHaveBeenCalled();
+  });
+
+  it('waits to be drawn, and does not fall once it has stood there for long', async () => {
+    const sprite = picture();
+    const drawn = vi.spyOn(sprite, 'setPosition');
+    const scene = { add: { image: picture, text: picture, sprite: () => sprite }, cameras: { main: { worldView: { y: 0 } } } };
+    const avatar = new Avatar(scene as unknown as Phaser.Scene, { x: 100, y: 200 }, false);
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    avatar.dropIn();
+    avatar.describe('Ana', 'a look', true, false);
+    clock.mockReturnValue(9000);
+    await vi.waitFor(() => expect(avatar.headlamp.dressed).toBe(true));
+    avatar.jolt(9100, false);
+    expect(drawn.mock.lastCall?.[1] ?? 200).toBe(200);
+  });
+});
+

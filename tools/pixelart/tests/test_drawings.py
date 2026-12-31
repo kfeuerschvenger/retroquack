@@ -17,6 +17,7 @@ from furniture import DESKS  # noqa: E402
 from office import UPHOLSTERY, chair, word  # noqa: E402
 from plants import PLANTS  # noqa: E402
 from room import crack, dark_board, knot, nailed_plank, picture_trace, scratch, socket  # noqa: E402
+from screens import LAPTOP, MONITOR  # noqa: E402
 
 SPRITES = drawings()
 
@@ -258,6 +259,15 @@ FOOTINGS = {
 }
 
 
+# The sheets whose frames have more rows under the one that the layout names.
+ROWS = {"plants": 2}
+
+
+def first_row(name, width, height):
+    """The frames of a sheet that show a variant at rest."""
+    return [picture.crop((0, 0, width, height)) for picture in frames(name, width)]
+
+
 def footing(image):
     """The lowest row that a picture paints, and the columns that it paints there."""
     bottom = image.getbbox()[3] - 1
@@ -273,10 +283,10 @@ def layout_names(constant, source=LAYOUT):
 @pytest.mark.parametrize("name", VARIANTS)
 def test_each_frame_of_a_sheet_is_the_drawing_that_the_layout_names(name):
     constant, drawers, (width, height) = VARIANTS[name]
-    assert SPRITES[name].size == (width * len(drawers), height)
+    assert SPRITES[name].size == (width * len(drawers), height * ROWS.get(name, 1))
     names = layout_names(constant)
     assert len(names) == len(drawers)
-    cells = frames(name, width)
+    cells = first_row(name, width, height)
     for variant, frame in names.items():
         assert cells[frame].tobytes() == drawers[variant]().image().tobytes(), variant
     assert len({cell.tobytes() for cell in cells}) == len(cells)
@@ -284,7 +294,7 @@ def test_each_frame_of_a_sheet_is_the_drawing_that_the_layout_names(name):
 
 @pytest.mark.parametrize("name", [name for name in VARIANTS if name in FOOTINGS])
 def test_each_variant_stands_where_the_sprite_that_it_replaces_stood(name):
-    for cell in frames(name, VARIANTS[name][2][0]):
+    for cell in first_row(name, *VARIANTS[name][2]):
         assert footing(cell) == FOOTINGS[name]
 
 
@@ -383,3 +393,75 @@ def test_only_the_dome_of_the_button_moves_and_it_goes_down():
 
 def test_the_steam_is_soft():
     assert 0 < SPRITES["coffee-steam"].getchannel("A").getextrema()[1] < 255
+
+
+def cells(name, width, height):
+    """The frames of a sheet of several rows, row by row."""
+    sheet = SPRITES[name]
+    return [
+        [sheet.crop((x, y, x + width, y + height)) for x in range(0, sheet.width, width)]
+        for y in range(0, sheet.height, height)
+    ]
+
+
+# The client names a frame of these by its number, so their sizes and counts are a contract with it.
+@pytest.mark.parametrize(
+    "name, size, sheet",
+    [
+        ("screens-monitor", (38, 20), (24, 6)),
+        ("screens-laptop", (22, 15), (12, 6)),
+        ("clock-hands", (22, 22), (60, 3)),
+        ("cooler-bubbles", (28, 68), (4, 1)),
+        ("duck-sleep", (32, 32), (2, 1)),
+        ("sleep-z", (16, 24), (3, 1)),
+        ("mug-steam", (8, 14), (4, 1)),
+    ],
+)
+def test_each_ambient_sheet_has_the_size_and_the_frames_that_the_client_asks_for(name, size, sheet):
+    assert SPRITES[name].size == (size[0] * sheet[0], size[1] * sheet[1])
+
+
+# Where the glass of each computer lies in its picture, and the column of the computers sheet that holds it.
+@pytest.mark.parametrize("screen, computer", [(MONITOR, 0), (LAPTOP, 1)])
+def test_the_first_step_of_the_code_is_what_the_computer_shows_at_rest(screen, computer):
+    name = "screens-laptop" if computer else "screens-monitor"
+    glass = frames("computers", 44)[computer].crop(
+        (screen.left, screen.top, screen.left + screen.width, screen.top + screen.height)
+    )
+    assert cells(name, screen.width, screen.height)[0][0].tobytes() == glass.tobytes()
+
+
+@pytest.mark.parametrize("name, size", [("screens-monitor", (38, 20)), ("screens-laptop", (22, 15))])
+def test_every_program_of_a_screen_changes_and_fills_the_glass(name, size):
+    programs = cells(name, *size)
+    for program in programs:
+        drawn = [frame for frame in program if frame.getbbox()]
+        assert len({frame.tobytes() for frame in drawn}) > 1
+        assert all(frame.getchannel("A").getextrema() == (255, 255) for frame in drawn)
+
+
+def test_the_first_frame_of_the_cooler_is_the_still_cooler_and_the_others_bubble():
+    glug = frames("cooler-bubbles", 28)
+    assert glug[0].tobytes() == SPRITES["cooler"].tobytes()
+    assert len({frame.tobytes() for frame in glug}) == 4
+
+
+def test_the_face_of_the_clock_has_the_shape_of_the_still_clock_and_no_hand():
+    face, still = SPRITES["clock-face"], SPRITES["clock"]
+    assert face.getchannel("A").tobytes() == still.getchannel("A").tobytes()
+    assert INK not in colours(face.crop((8, 5, 16, 12)))
+
+
+def test_each_hand_of_the_clock_starts_on_the_pivot_and_turns_with_its_position():
+    for row in cells("clock-hands", 22, 22):
+        assert all(hand_at.getpixel((10, 10))[3] == 255 for hand_at in row)
+        assert row[0].getbbox()[1] < row[30].getbbox()[1]
+        assert row[15].getbbox()[2] > row[45].getbbox()[2]
+
+
+def test_the_moved_plants_keep_their_pots_and_differ_above_them():
+    resting, moved = cells("plants", 44, 66)
+    for still, swayed in zip(resting, moved):
+        assert still.tobytes() != swayed.tobytes()
+        assert still.crop((0, 56, 44, 66)).tobytes() == swayed.crop((0, 56, 44, 66)).tobytes()
+

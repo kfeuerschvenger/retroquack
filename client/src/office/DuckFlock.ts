@@ -1,5 +1,6 @@
 import type { DuckEvent, OfficeRoomState, Point } from '@retroquack/shared';
 import type Phaser from 'phaser';
+import type { Doze } from './ambientFrames.ts';
 import { Duck } from './Duck.ts';
 import { fallDelay, type Arrivals } from './duckRain.ts';
 import { Goose } from './Goose.ts';
@@ -22,6 +23,11 @@ export class DuckFlock {
   sync(state: OfficeRoomState, time: number, arrivals: Arrivals): void {
     this.syncDucks(state, time, arrivals);
     this.syncGoose(state, time);
+  }
+
+  /** Draws the breath of whoever sleeps. */
+  doze(doze: Doze): void {
+    for (const duck of this.ducks.values()) {duck.doze(doze);}
   }
 
   act(event: DuckEvent): void {
@@ -66,6 +72,7 @@ export class DuckFlock {
       }
       duck.pokeable = !chaos?.focus && !at.rain;
       duck.rain = at.rain;
+      duck.nap(at.asleep === true ? at : null);
       duck.moveTo(at, time);
     }
     this.dismiss(ducks, time);

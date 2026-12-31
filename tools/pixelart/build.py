@@ -21,17 +21,21 @@ def drawings() -> dict[str, Image.Image]:
     # Isolated mode leaves the script folder off the import path, so it is added before the drawing modules load.
     if str(HERE) not in sys.path:
         sys.path.insert(0, str(HERE))
+    from duck import SHEETS as DUCK_SHEETS
     from duck import duck_sheet, incognito
-    from effects import feather_sheet, puff_sheet
+    from effects import feather_sheet, mug_steam_sheet, puff_sheet
     from goose import goose_sheet
     from objects import SHEETS as OBJECT_SHEETS
     from office import SPRITES
+    from screens import SHEETS as SCREEN_SHEETS
     from throws import SHEETS as THROW_SHEETS
 
     sprites = {name: draw() for name, draw in SPRITES.items()}
     birds = {"duck": duck_sheet(), "goose": goose_sheet(), "incognito-duck": incognito()}
-    sheets = {name: draw() for name, draw in {**THROW_SHEETS, **OBJECT_SHEETS}.items()}
-    return {**sprites, **birds, **sheets, "puffs": puff_sheet(), "feathers": feather_sheet()}
+    drawn = {**THROW_SHEETS, **OBJECT_SHEETS, **DUCK_SHEETS, **SCREEN_SHEETS}
+    sheets = {name: draw() for name, draw in drawn.items()}
+    effects = {"puffs": puff_sheet(), "feathers": feather_sheet(), "mug-steam": mug_steam_sheet()}
+    return {**sprites, **birds, **sheets, **effects}
 
 
 def contact_sheet(sprites: dict[str, Image.Image]) -> Image.Image:
@@ -40,7 +44,7 @@ def contact_sheet(sprites: dict[str, Image.Image]) -> Image.Image:
     body = ASSETS / "lpc" / "body-slim.png"
     if body.is_file():
         images.append(Image.open(body).convert("RGBA").crop((0, 128, 64, 192)))
-    sheet = Image.new("RGBA", (560, 1400), BACKDROP)
+    sheet = Image.new("RGBA", (560, 2000), BACKDROP)
     x = y = 4
     row = 0
     for image in images:

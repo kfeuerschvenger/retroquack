@@ -71,25 +71,33 @@ export interface PaintedLayer {
   ramps: Ramp[];
   /** Whether the sheet has rows of a wing flap. */
   flap?: boolean;
+  /** Whether it is worn on the head, and so turns with it. */
+  head?: boolean;
 }
+
+/** The categories that a head carries with it when it turns. */
+const ON_THE_HEAD: ReadonlySet<Category> = new Set(['head', 'eyebrows', 'hair', 'beard', 'glasses', 'hat']);
+/** The hat that also covers the shoulders. A head in it does not turn, because the shoulders would go with it. */
+const DRAPED_HAT = 'hood';
 
 /** Lists the sheets of a character from the one at the back to the one at the front, with the colours each one needs. */
 export function paintedLayers(look: Look): PaintedLayer[] {
   const { palettes } = CATALOGUE;
-  const paint = (piece: Piece, dye: string | undefined): PaintedLayer[] => {
+  const turns = look.wear.hat?.piece !== DRAPED_HAT;
+  const paint = (piece: Piece, dye: string | undefined, head = false): PaintedLayer[] => {
     const ramps: Ramp[] = [];
     if (piece.dye && dye) {
       const palette = palettes[piece.dye.material];
       ramps.push({ from: palette[piece.dye.from], to: palette[dye] });
     }
     if (piece.eyes) {ramps.push({ from: palettes.eye[SOURCE_EYES], to: palettes.eye[look.eyes] });}
-    return piece.layers.map(({ files, z: depth }) => ({ file: files[look.body], z: depth, ramps, ...(piece.flap && { flap: true }) }));
+    return piece.layers.map(({ files, z: depth }) => ({ file: files[look.body], z: depth, ramps, ...(piece.flap && { flap: true }), ...(head && { head: true }) }));
   };
   const layers = paint(CATALOGUE.body, look.skin);
   for (const category of CATEGORIES) {
     const item = look.wear[category];
     const piece = item && findPiece(category, item.piece);
-    if (piece) {layers.push(...paint(piece, category === 'head' ? look.skin : item.dye));}
+    if (piece) {layers.push(...paint(piece, category === 'head' ? look.skin : item.dye, turns && ON_THE_HEAD.has(category)));}
   }
   return layers.sort((a, b) => a.z - b.z);
 }

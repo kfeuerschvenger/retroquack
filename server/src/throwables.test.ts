@@ -22,7 +22,8 @@ function office() {
   const phase: { current: Phase } = { current: 'discussion' };
   const chaos = new ChaosDesk(state, () => phase.current, () => clock.now);
   const marks = new FloorMarks(state, () => {});
-  const throwables = new Throwables({ state, chaos, marks, now: () => clock.now, positionOf: (session) => positions.get(session) });
+  const landed = vi.fn();
+  const throwables = new Throwables({ state, chaos, marks, now: () => clock.now, positionOf: (session) => positions.get(session), landed });
   enter('ana', START);
   const launch = (target: Point = TARGET, session = 'ana') => throwables.launch(session, 'tomato', target);
   const land = () => {
@@ -30,10 +31,22 @@ function office() {
     throwables.tick();
   };
   const lying = () => [...state.floorMarks.values()].map(({ id, kind, x, y }) => ({ id, kind, x, y }));
-  return { state, chaos, throwables, clock, phase, enter, launch, land, lying };
+  return { state, chaos, throwables, clock, phase, enter, launch, land, lying, landed };
 }
 
 describe('a throw', () => {
+  it('tells where it comes down once it lands, and nothing when focus mode cuts it in flight', () => {
+    const { launch, land, landed, chaos } = office();
+    launch();
+    expect(landed).not.toHaveBeenCalled();
+    land();
+    expect(landed).toHaveBeenCalledExactlyOnceWith(TARGET);
+    launch();
+    chaos.setFocus(true);
+    land();
+    expect(landed).toHaveBeenCalledOnce();
+  });
+
   it('goes from where the server holds the thrower to the point that was asked for', () => {
     expect(office().launch({ x: 400.4, y: 299.6 })).toEqual({ thrower: 'ana', kind: 'tomato', from: START, to: TARGET, hit: null, mark: 1 });
   });

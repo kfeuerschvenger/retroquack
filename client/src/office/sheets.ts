@@ -23,4 +23,11 @@ export const OFFICE_SHEETS = {
   'coffee-counter-shake': { frameWidth: 98, frameHeight: 80 },
   'coffee-steam': { frameWidth: 48, frameHeight: 48 },
   'duck-crate-pop': { frameWidth: 40, frameHeight: 50 },
+  'screens-monitor': { frameWidth: 38, frameHeight: 20 },
+  'screens-laptop': { frameWidth: 22, frameHeight: 15 },
+  'clock-hands': { frameWidth: 22, frameHeight: 22 },
+  'cooler-bubbles': { frameWidth: 28, frameHeight: 68 },
+  'mug-steam': { frameWidth: 8, frameHeight: 14 },
+  'duck-sleep': { frameWidth: 32, frameHeight: 32 },
+  'sleep-z': { frameWidth: 16, frameHeight: 24 },
 } as const;

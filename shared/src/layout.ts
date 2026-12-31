@@ -74,7 +74,7 @@ const MARK = { crack: 0, pictureTrace: 1, socket: 2, scuff: 3, longScuff: 4 } as
 
 export const WALL_PROPS: readonly Prop[] = [
   { sprite: 'window', x: 130, y: 74 },
-  { sprite: 'clock', x: 530, y: 42 },
+  { sprite: 'clock-face', x: 530, y: 42 },
   { sprite: 'poster', x: 640, y: 66 },
   { sprite: 'window', x: 800, y: 74 },
   { sprite: MARKS, frame: MARK.crack, x: 680, y: 34 },
@@ -93,9 +93,9 @@ const DESK = { tidy: 0, ringed: 1, old: 2 } as const;
 const PLANTS = 'plants';
 const PLANT = { leafy: 0, cactus: 1, longLeaves: 2, dry: 3 } as const;
 const COMPUTERS = 'computers';
-const COMPUTER = { monitor: 0, laptop: 1 } as const;
+export const COMPUTER = { monitor: 0, laptop: 1 } as const;
 const MUGS = 'mugs';
-const MUG = { red: 0, duck: 1, green: 2, purple: 3 } as const;
+export const MUG = { red: 0, duck: 1, green: 2, purple: 3 } as const;
 /** The mug that people carry after they used the coffee machine. */
 export const CARRIED_MUG = { sprite: MUGS, frame: MUG.red } as const;
 const PAPERS = 'papers';
@@ -108,7 +108,7 @@ export const PROPS: readonly Prop[] = [
   { sprite: MUGS, frame: MUG.red, x: 168, y: 114, lift: 41 },
   { sprite: PAPERS, frame: PAPER.messy, x: 94, y: 116, lift: 41 },
   { sprite: 'bookshelf', x: 292, y: 126, shadow: 66 },
-  { sprite: 'cooler', x: 690, y: 126, shadow: 28 },
+  { sprite: 'cooler-bubbles', frame: 0, x: 690, y: 126, shadow: 28 },
   { sprite: PLANTS, frame: PLANT.cactus, x: 926, y: 134, shadow: 34 },
   { sprite: 'sofa', x: 450, y: 372, shadow: 112 },
   { sprite: 'low-table', x: 450, y: 424, shadow: 74 },

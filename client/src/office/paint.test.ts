@@ -61,11 +61,23 @@ describe('painting a character for the office', () => {
     expect(copies).toEqual(
       officeFrames(false).map((frame, index) => {
         // A character without wings plays no flap, so each of its animations is one of the whole sheet.
-        const from = frameArea(frame.animation as Animation, frame.direction, frame.step);
+        // The first layer is the body, which stays where it faced while the head glances.
+        const from = frameArea(frame.animation as Animation, frame.body ?? frame.direction, frame.step);
         const to = officeFrameArea(index);
         return [from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height];
       }),
     );
+  });
+
+  it('takes what is worn on the head from where the head turns in a glance, and the rest from where the body faces', async () => {
+    const { paintOfficeCharacter, frameArea } = await load();
+    const { officeFrames, officeGlanceIndex } = await import('./officeSheet.ts');
+    await paintOfficeCharacter(DEFAULT_LOOK);
+    const [scratch] = contexts;
+    const glance = officeGlanceIndex('down', 'left');
+    const rows = layers.map((_layer, index) => scratch.drawImage.mock.calls[index * officeFrames(false).length + glance]?.[2]);
+    expect(layers.some((layer) => layer.head)).toBe(true);
+    expect(rows).toEqual(layers.map((layer) => frameArea('idle', layer.head ? 'left' : 'down', 0).y));
   });
 
   it('downloads each sheet once, draws every layer, recolours it in strips and releases each sheet', async () => {
@@ -87,7 +99,7 @@ describe('painting a character for the office', () => {
     // The strips cover the whole sheet, once.
     const rows = scratch.getImageData.mock.calls.slice(0, 4).map(([, top, , height]) => [top, height]);
     expect(rows.reduce((sum, [, height]) => sum + height, 0)).toBe(sheet.height);
-    expect(rows.map(([top]) => top)).toEqual([0, 176, 352, 528]);
+    expect(rows.map(([top]) => top)).toEqual([0, 192, 384, 576]);
     // Each layer is placed frame by frame.
     expect(scratch.drawImage).toHaveBeenCalledTimes(layers.length * officeFrames(false).length);
   });
