@@ -58,6 +58,19 @@ const released = { dec17: '2026-12-17', dec18: '2026-12-18', dec21: '2026-12-21'
  */
 export const CHANGELOG: readonly ChangelogEntry[] = changelogSchema.parse([
   {
+    version: '0.17.1',
+    date: '2026-12-30',
+    items: [
+      'Tu personaje camina hasta un objeto lejano antes de usarlo.',
+      'Hay tres sillas con ruedas: violeta, roja y verde.',
+      'Los tomates y las bolas de papel golpean de verdad y dejan marcas en el piso hasta que termina la retro.',
+      'El botón rojo, la cafetera, el cajón de patos, las sillas y los muebles responden cuando los usas.',
+      'El engranaje reúne el sonido y el movimiento, y el botón de información muestra la versión y los créditos.',
+      'La oficina tiene vida propia: los monitores cambian, la gente respira y mira alrededor, y los patos duermen la siesta.',
+      'Las sombras siguen la luz de las ventanas, pasan nubes y en el apagón se ve la ciudad de noche.',
+    ],
+  },
+  {
     version: '0.17.0',
     date: '2026-12-30',
     items: [
