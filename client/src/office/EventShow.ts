@@ -1,6 +1,7 @@
 import type { Point } from '@retroquack/shared';
 import type Phaser from 'phaser';
 import { Darkness } from './Darkness.ts';
+import type { Daylight } from './Daylight.ts';
 import { setDepthIfChanged } from './depth.ts';
 import { DiscoFloor } from './DiscoFloor.ts';
 import { beaconAngle, beaconDrop, discoStep, lampScale, type EventView } from './eventView.ts';
@@ -61,7 +62,10 @@ export class EventShow {
   private readonly lamp: Phaser.GameObjects.Image;
   private readonly rays: Phaser.GameObjects.Graphics;
 
-  constructor(scene: Phaser.Scene) {
+  private readonly daylight: Pick<Daylight, 'during'>;
+
+  constructor(scene: Phaser.Scene, daylight: Pick<Daylight, 'during'>) {
+    this.daylight = daylight;
     this.scene = scene;
     this.floor = new DiscoFloor(scene);
     // What hangs from the ceiling stays in its place on the screen while the camera follows a walk.
@@ -75,6 +79,7 @@ export class EventShow {
   draw(frame: ShowFrame): void {
     const { view } = frame;
     const dark = view?.event === 'blackout' ? view : null;
+    this.daylight.during(view?.event ?? null);
     this.disco(view?.event === 'disco' ? view : null, frame);
     this.blackout(dark, frame);
     this.wear(dark ? frame.wearers : NOBODY);

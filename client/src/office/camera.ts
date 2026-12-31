@@ -27,9 +27,8 @@ export function cameraFollow(reduced: boolean): number {
   return reduced ? 1 : CAMERA_FOLLOW;
 }
 
-/** Puts the parts of the office that move on their own in line with the setting of the animations. The camera is missing until the office is built. */
-export function applyMotion(reduced: boolean, dust: readonly { setVisible: (visible: boolean) => unknown }[], camera?: { setLerp: (x: number, y: number) => unknown }): void {
-  for (const emitter of dust) {emitter.setVisible(!reduced);}
+/** Puts the camera in line with the setting of the animations. It is missing until the office is built. */
+export function applyMotion(reduced: boolean, camera?: { setLerp: (x: number, y: number) => unknown }): void {
   camera?.setLerp(cameraFollow(reduced), cameraFollow(reduced));
 }
 

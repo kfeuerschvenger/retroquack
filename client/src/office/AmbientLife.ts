@@ -1,5 +1,5 @@
 /**
- * What moves in the office while nobody does anything: the screens, the clock, the cooler, the plants, the steam of a mug, the sleeping duck and the small gestures of people. One clock drives all of it, and a picture is touched only when what it shows changes.
+ * What moves in the office while nobody does anything: the sky of the windows, the screens, the clock, the cooler, the plants, the steam of a mug, the sleeping duck and the small gestures of people. One clock drives all of it, and a picture is touched only when what it shows changes.
  */
 import { COMPUTER, MUG, PROPS, WALL_PROPS, type Prop } from '@retroquack/shared';
 import type Phaser from 'phaser';
@@ -43,6 +43,8 @@ export interface AmbientDeps {
   props: readonly PlacedProp[];
   people: () => Iterable<Idler>;
   ducks: { doze: (doze: Doze) => void };
+  /** The sky of the windows and the beams under it. */
+  sky: { tick: (time: number, reducedMotion: boolean) => void };
 }
 
 const depthOf = ({ y, lift = 0 }: Prop): number => y + lift + OVER;
@@ -129,5 +131,6 @@ export class AmbientLife {
     for (const moving of this.moving) {show(moving, time, reducedMotion);}
     for (const person of this.deps.people()) {person.idle(time, reducedMotion);}
     this.deps.ducks.doze(dozeAt(time, reducedMotion));
+    this.deps.sky.tick(time, reducedMotion);
   }
 }

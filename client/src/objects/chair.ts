@@ -68,6 +68,8 @@ const declarationOfChair = ({ id, row }: Chair): ObjectDeclaration => ({
   contact: true,
   taken: (session) => takenFrom(session, id),
   shadow: 30,
+  // The frame of a chair is a whole tile, and the chair fills three quarters of it.
+  castHeight: 24,
 });
 
 export const CHAIR_OBJECTS = Object.fromEntries(CHAIRS.map((chair) => [chair.id, declarationOfChair(chair)])) as Record<ChairId, ObjectDeclaration>;

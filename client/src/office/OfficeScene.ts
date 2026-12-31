@@ -1,5 +1,5 @@
 import {
-  CHAIRS, chairRiddenBy, DAYLIGHT, EMOTES, facing, isChairId, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, PLACES, voteZones, WALL_HEIGHT, WORLD, frameSeconds, reportRoute, walkKeys, walkPath, travelSpeed,
+  CHAIRS, chairRiddenBy, EMOTES, facing, isChairId, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, PLACES, voteZones, WORLD, frameSeconds, reportRoute, walkKeys, walkPath, travelSpeed,
   type ChairId, type Point, type VoteZone,
 } from '@retroquack/shared';
 import Phaser from 'phaser';
@@ -13,6 +13,7 @@ import { AttentionTurns } from './attentionTurns.ts';
 import { Avatar } from './Avatar.ts';
 import { addBackdrop } from './backdrop.ts';
 import { ChairView } from './ChairView.ts';
+import { Daylight } from './Daylight.ts';
 import { applyMotion, cameraFollow, cameraZoom, screenTop, standingOffset } from './camera.ts';
 import { DuckFlock } from './DuckFlock.ts';
 import { Errand } from './errand.ts';
@@ -25,15 +26,14 @@ import { addProps, type PlacedProp } from './props.ts';
 import { isWithin, nearestYielding, REACH } from './reach.ts';
 import { warmShaders } from './shaderWarmup.ts';
 import { OFFICE_SHEETS } from './sheets.ts';
-import { createTexture, daylightTexture, shadowTexture } from './textures.ts';
+import { shadowTexture } from './textures.ts';
 import { duckTarget, objectTarget } from './targets.ts';
 import { snapAim, ThrowAim, type AimBody } from './throwAim.ts';
 import { ThrowView } from './ThrowView.ts';
 import { Track } from './Track.ts';
 
-const SHADOW_DEPTH = 1;
 const OFFICE_SPRITES = [
-  'wall', 'window',
+  'wall', 'skirting-shadow',
   'daze', 'rug', 'clock-face',
   'poster', 'bin', 'sofa', 'low-table', 'bookshelf', 'meeting-table', 'arrow', 'mirror-ball-1', 'mirror-ball-2', 'beacon-1', 'beacon-2', 'helmet-down', 'helmet-up', 'helmet-left', 'helmet-right',
   // The pictures of the objects that people use are the ones that their declarations name.
@@ -49,13 +49,6 @@ const ZONE_DEPTH = 0.5;
 /** How opaque the fill and the outline of a zone are while the vote is open and once it ended. */
 const ZONE_FILL_ALPHA = { open: 0.55, ended: 0.28 };
 const ZONE_LINE_ALPHA = { open: 0.85, ended: 0.45 };
-
-/** The size of the patch of daylight that each window throws. */
-const DAYLIGHT_SIZE = { width: 230, height: 208 };
-/** The depth of the dust over everything but the names and the bubbles. */
-const DUST_DEPTH = 901;
-/** How opaque a speck of dust is at the brightest moment of its life. */
-const DUST_PEAK_ALPHA = 0.7;
 
 /** The destination mark that appears where a walk ends: its width, its colour and how opaque it starts. */
 const MARKER_WIDTH = 18;
@@ -83,7 +76,6 @@ export class OfficeScene extends Phaser.Scene {
   private readonly bridge: OfficeBridge;
   private readonly session: OfficeSession;
   private reducedMotion: boolean;
-  private dust: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   private readonly floor = new Floor(FLOOR_BOUNDS, OBSTACLES);
   private readonly colleagues = new Map<string, Colleague>();
   private me!: Avatar;
@@ -94,6 +86,7 @@ export class OfficeScene extends Phaser.Scene {
   private throws!: ThrowView;
   private responses!: ObjectResponses;
   private ambient!: AmbientLife;
+  private daylight!: Daylight;
   private throwAim!: ThrowAim;
   /** How far over the floor a running event makes things float. */
   private floating = 0;
@@ -129,7 +122,7 @@ export class OfficeScene extends Phaser.Scene {
   /** Follows the setting of the animations while the office is open. */
   setReducedMotion(reduced: boolean): void {
     this.reducedMotion = reduced;
-    applyMotion(reduced, this.dust, this.cameras?.main);
+    applyMotion(reduced, this.cameras?.main);
   }
 
   preload(): void {
@@ -161,8 +154,8 @@ export class OfficeScene extends Phaser.Scene {
     this.flock = new DuckFlock(this, (duck) => this.throwAim.clickTarget(() => this.pokeDuck(duck)));
     this.throws = new ThrowView(this, (session) => this.avatarOf(session));
     this.responses = new ObjectResponses(this, { session: this.session, bridge: this.bridge, object: (object) => this.find(object) });
-    this.buildAtmosphere();
-    this.show = new EventShow(this);
+    this.daylight = new Daylight(this, this.reducedMotion);
+    this.show = new EventShow(this, this.daylight);
     this.ambient = this.buildAmbient(props);
     this.me.dropIn();
     this.listen();
@@ -232,47 +225,23 @@ export class OfficeScene extends Phaser.Scene {
 
   private buildAmbient(props: readonly PlacedProp[]): AmbientLife {
     const people = () => [this.me, ...[...this.colleagues.values()].map(({ avatar }) => avatar)];
-    return new AmbientLife(this, { session: this.session, props, people, ducks: this.flock });
+    return new AmbientLife(this, { session: this.session, props, people, ducks: this.flock, sky: this.daylight });
   }
 
   private buildRoom(): PlacedProp[] {
     addBackdrop(this);
     const props = addProps(this);
     this.furniture = OBJECT_IDS.map((id) => {
-      const { sprites, lift, arrow, shadow, kind } = declarationOf(id);
+      const { sprites, lift, arrow, shadow, castHeight, kind } = declarationOf(id);
       const { at, spot } = PLACES[id];
       return new Furniture(this, {
-        id, at, spot, sprites, lift, arrow, shadow, kind,
+        id, at, spot, sprites, lift, arrow, shadow, castHeight, kind,
         onUse: () => this.throwAim.clickTarget(() => triggerObject(this.bridge, id)),
       });
     });
     this.zoneLayer = this.add.graphics().setDepth(ZONE_DEPTH);
     this.chairViews = CHAIRS.map(({ id, row }) => ({ id, view: new ChairView(this, this.find(id), row) }));
     return props;
-  }
-
-  private buildAtmosphere(): void {
-    const daylight = daylightTexture(this, DAYLIGHT_SIZE.width, DAYLIGHT_SIZE.height);
-    for (const x of DAYLIGHT) {this.add.image(x, WALL_HEIGHT, daylight).setOrigin(0).setDepth(SHADOW_DEPTH).setBlendMode(Phaser.BlendModes.ADD);}
-    const dust = createTexture(this, 'dust', 1, 1);
-    dust.context.fillStyle = '#fff6d8';
-    dust.context.fillRect(0, 0, 1, 1);
-    dust.refresh();
-    this.dust = DAYLIGHT.map((x) => this.addDust(x).setVisible(!this.reducedMotion));
-  }
-
-  private addDust(left: number): Phaser.GameObjects.Particles.ParticleEmitter {
-    return this.add
-      .particles(left, 0, 'dust', {
-        x: { min: 16, max: 176 },
-        y: { min: 100, max: 280 },
-        lifespan: { min: 4000, max: 7000 },
-        speedX: { min: 1, max: 6 },
-        speedY: { min: -4, max: 3 },
-        alpha: { onEmit: () => 0, onUpdate: (_p: unknown, _k: unknown, t: number) => Math.sin(t * Math.PI) * DUST_PEAK_ALPHA },
-        frequency: 260,
-      })
-      .setDepth(DUST_DEPTH);
   }
 
   private listen(): void {

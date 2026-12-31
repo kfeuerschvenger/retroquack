@@ -25,6 +25,7 @@ def drawings() -> dict[str, Image.Image]:
     from duck import duck_sheet, incognito
     from effects import feather_sheet, mug_steam_sheet, puff_sheet
     from goose import goose_sheet
+    from light import SHEETS as LIGHT_SHEETS
     from objects import SHEETS as OBJECT_SHEETS
     from office import SPRITES
     from screens import SHEETS as SCREEN_SHEETS
@@ -32,7 +33,7 @@ def drawings() -> dict[str, Image.Image]:
 
     sprites = {name: draw() for name, draw in SPRITES.items()}
     birds = {"duck": duck_sheet(), "goose": goose_sheet(), "incognito-duck": incognito()}
-    drawn = {**THROW_SHEETS, **OBJECT_SHEETS, **DUCK_SHEETS, **SCREEN_SHEETS}
+    drawn = {**THROW_SHEETS, **OBJECT_SHEETS, **DUCK_SHEETS, **SCREEN_SHEETS, **LIGHT_SHEETS}
     sheets = {name: draw() for name, draw in drawn.items()}
     effects = {"puffs": puff_sheet(), "feathers": feather_sheet(), "mug-steam": mug_steam_sheet()}
     return {**sprites, **birds, **sheets, **effects}

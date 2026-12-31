@@ -1,5 +1,7 @@
 import { CATALOGUE } from '@retroquack/shared';
 import type Phaser from 'phaser';
+import { LIGHT_SLANT } from './lightSlant.ts';
+import { shadowAlpha, shadowSize } from './shadowShape.ts';
 
 /** Reads bytes that are written as hexadecimal pairs, the way colours are. */
 function bytes(hex: string): number[] {
@@ -15,20 +17,12 @@ const GLOW_ALPHA = bytes('ff ff c8 a0 7c 5c 3e 24 10');
 const GLOW_EDGE = bytes('ff fa cd');
 const GLOW_HALO = bytes('ff cd 3c');
 
-/** The shadow is a flat colour, denser at its core than at its rim. The core reaches this share of the squared distance to the rim. */
+/** The colour of every shadow. */
 const SHADOW_COLOUR = bytes('27 19 20');
-const SHADOW_CORE_ALPHA = 80;
-const SHADOW_RIM_ALPHA = 40;
-const SHADOW_CORE_REACH = 0.6;
-/** The height of a shadow follows its width, within these limits. */
-const SHADOW_HEIGHT_RATIO = 0.35;
-const SHADOW_MIN_HEIGHT = 6;
-const SHADOW_MAX_HEIGHT = 14;
 
 /** The patch of daylight is a slanted beam cut in stripes, and it fades in a few steps from top to bottom. */
 const DAYLIGHT_COLOUR = bytes('ff f0 be');
 const DAYLIGHT_BEAM_WIDTH = 92;
-const DAYLIGHT_SLANT = 0.55;
 const DAYLIGHT_STRIPE_PERIOD = 31;
 const DAYLIGHT_STRIPE_GAP = 2;
 const DAYLIGHT_STEPS = 4;
@@ -141,25 +135,13 @@ function lowerEnvelope(line: Float64Array, out: Float64Array, hull: Int32Array, 
   }
 }
 
-/** The opacity of the shadow at a squared distance from its centre, where 1 is the rim of the oval. */
-function shadowAlpha(distance: number): number {
-  if (distance > 1) {
-    return 0;
-  }
-  return distance > SHADOW_CORE_REACH ? SHADOW_RIM_ALPHA : SHADOW_CORE_ALPHA;
-}
-
-/** A soft oval shadow, drawn pixel by pixel so that it matches the density of the sprites. */
-export function shadowTexture(scene: Phaser.Scene, width: number): string {
-  const key = `shadow:${width}`;
+/** A soft shadow of an oval `width` pixels wide, cast `reach` rows away from the daylight, drawn pixel by pixel so that it matches the density of the sprites. */
+export function shadowTexture(scene: Phaser.Scene, width: number, reach = 0): string {
+  const key = `shadow:${width}:${reach}`;
   if (!scene.textures.exists(key)) {
-    const height = Math.max(SHADOW_MIN_HEIGHT, Math.round(Math.min(width * SHADOW_HEIGHT_RATIO, SHADOW_MAX_HEIGHT)));
-    const texture = createTexture(scene, key, width, height);
-    paint(texture, (x, y) => {
-      const u = (x + 0.5) / (width / 2) - 1;
-      const v = (y + 0.5) / (height / 2) - 1;
-      return [...SHADOW_COLOUR, shadowAlpha(u * u + v * v)];
-    });
+    const size = shadowSize(width, reach);
+    const texture = createTexture(scene, key, size.width, size.height);
+    paint(texture, (x, y) => [...SHADOW_COLOUR, shadowAlpha(x, y, width, reach)]);
   }
   return key;
 }
@@ -170,7 +152,7 @@ export function daylightTexture(scene: Phaser.Scene, width: number, height: numb
   if (!scene.textures.exists(key)) {
     const texture = createTexture(scene, key, width, height);
     paint(texture, (x, y) => {
-      const along = x - Math.floor(y * DAYLIGHT_SLANT);
+      const along = x - Math.floor(y * LIGHT_SLANT);
       const inside = along >= 0 && along < DAYLIGHT_BEAM_WIDTH && along % DAYLIGHT_STRIPE_PERIOD > DAYLIGHT_STRIPE_GAP;
       // A few steps instead of a smooth gradient, which would look out of place over pixel art.
       const strength = DAYLIGHT_STEPS - Math.floor((y / height) * DAYLIGHT_STEPS);

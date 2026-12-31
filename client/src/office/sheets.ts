@@ -30,4 +30,6 @@ export const OFFICE_SHEETS = {
   'mug-steam': { frameWidth: 8, frameHeight: 14 },
   'duck-sleep': { frameWidth: 32, frameHeight: 32 },
   'sleep-z': { frameWidth: 16, frameHeight: 24 },
+  'window-layers': { frameWidth: 96, frameHeight: 60 },
+  clouds: { frameWidth: 20, frameHeight: 6 },
 } as const;

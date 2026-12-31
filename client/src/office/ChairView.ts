@@ -26,7 +26,7 @@ export class ChairView {
 
   /** Draws it where it is. `rider` faces a way, or is null while it is parked, which shows it from the front. */
   draw(at: Point, rider: Direction | null, height: number): void {
-    this.chair.moveTo(at, chairFrame(this.row, rider ?? 'down'), height, rider === null ? 0 : RIDER_HEADROOM);
+    this.chair.moveTo(at, chairFrame(this.row, rider ?? 'down'), height, rider === null ? 0 : RIDER_HEADROOM, rider !== null);
     this.back.setVisible(rider === 'up').setPosition(at.x, at.y - height + this.chair.sink);
     setDepthIfChanged(this.back, at.y + 0.5);
   }

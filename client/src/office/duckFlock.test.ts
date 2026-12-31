@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { es } from '../ui/es.ts';
 import { LEAVE_MS } from './duckRain.ts';
 import { DuckFlock } from './DuckFlock.ts';
+import { Shadow } from './shadows.ts';
 
 vi.mock('./textures.ts', () => ({ createGlow: vi.fn(), shadowTexture: () => 'shadow' }));
 vi.mock('phaser', () => ({ default: {} }));
@@ -368,5 +369,22 @@ describe('a spin that is heard late', () => {
     spritesOf('duck')[0]?.play.mockClear();
     flock.act({ id: 'resident', action: 'spin' });
     expect(spritesOf('duck')[0]?.play).not.toHaveBeenCalled();
+  });
+});
+
+describe('the shadow of a bird', () => {
+  it('is lifted while the birds float, and put down when they land', () => {
+    const moved = vi.spyOn(Shadow.prototype, 'moveTo');
+    const { scene } = fakeScene();
+    const flock = new DuckFlock(scene as unknown as Phaser.Scene, vi.fn());
+    const state = { ducks: new Map([['resident', { x: 100, y: 200, rain: false }]]), goose: { present: true, x: 300, y: 300 } } as unknown as OfficeRoomState;
+    flock.sync(state, 0, { falling: false, reducedMotion: false });
+    const lifted = (float: number) => {
+      moved.mockClear();
+      flock.update(100, 0.016, float);
+      return moved.mock.calls.map(([, , up]) => up);
+    };
+    expect([lifted(10), lifted(0)]).toEqual([[true, true], [false, false]]);
+    moved.mockRestore();
   });
 });
