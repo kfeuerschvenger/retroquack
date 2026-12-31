@@ -31,7 +31,7 @@ const FLIGHT_FRAME_RATE = 14;
 export const FLIGHT_PACE = FLIGHT_FRAME_RATE / HOVER_FRAME_RATE;
 
 /**
- * How the office plays each animation that it shows. The sheet of a person holds the frames named here and no others, so an animation or a frame that is added here is painted as well. Sitting is for the rider of the chair, and the flap for whoever has wings, so it is the last one and only their sheets hold it.
+ * How the office plays each animation that it shows. The sheet of a person holds the frames named here and no others, so an animation or a frame that is added here is painted as well. Sitting is for the rider of a chair, and the flap for whoever has wings, so it is the last one and only their sheets hold it.
  */
 export const OFFICE_PLAYBACK = {
   idle: { steps: [0, 0, 0, 1], frameRate: 3, repeat: -1 },
@@ -52,6 +52,8 @@ export interface OfficeFrame {
   readonly animation: OfficeAnimation;
   readonly direction: Direction;
   readonly step: number;
+  /** Set on a glance, which is the standing pose of a body that faces this way under a head that faces `direction`. */
+  readonly body?: Direction;
 }
 
 /** The animations that somebody without wings has. */
@@ -63,6 +65,10 @@ export const officeAnimations = (winged: boolean): readonly OfficeAnimation[] =>
 /** Whether a character has wings that can flap. */
 export const hasWings = (look: Look): boolean => paintedLayers(look).some((layer) => layer.flap);
 
+/** Where the head turns to from each way that a body faces. From a side it turns towards whoever looks. */
+const GLANCES: Readonly<Record<Direction, readonly Direction[]>> = { up: [], down: ['left', 'right'], left: ['down'], right: ['down'] };
+const GLANCE_FRAMES: readonly OfficeFrame[] = DIRECTIONS.flatMap((body) => GLANCES[body].map((direction) => ({ animation: 'idle' as const, direction, step: 0, body })));
+
 function framesOf(animations: readonly OfficeAnimation[]): readonly OfficeFrame[] {
   return animations.flatMap((animation) => {
     const steps = [...new Set<number>(OFFICE_PLAYBACK[animation].steps)];
@@ -70,9 +76,9 @@ function framesOf(animations: readonly OfficeAnimation[]): readonly OfficeFrame[
   });
 }
 
-const GROUNDED_FRAMES = framesOf(GROUNDED_ANIMATIONS);
+const GROUNDED_FRAMES = [...framesOf(GROUNDED_ANIMATIONS), ...GLANCE_FRAMES];
 /** Every frame that the office knows. A sheet without wings holds the first of them, so a number means the same in every sheet. */
-const ALL_FRAMES = framesOf(OFFICE_ANIMATIONS);
+const ALL_FRAMES = [...GROUNDED_FRAMES, ...framesOf(['flap'])];
 
 /** The frames of the sheet of a person in the office, each one once, in the order of their numbers. */
 export const officeFrames = (winged: boolean): readonly OfficeFrame[] => (winged ? ALL_FRAMES : GROUNDED_FRAMES);
@@ -91,8 +97,15 @@ export function officeFrameArea(frame: number): Area {
 
 /** The number of the frame that shows a step. */
 export function officeFrameIndex(animation: OfficeAnimation, direction: Direction, step: number): number {
-  const index = ALL_FRAMES.findIndex((frame) => frame.animation === animation && frame.direction === direction && frame.step === step);
+  const index = ALL_FRAMES.findIndex((frame) => !frame.body && frame.animation === animation && frame.direction === direction && frame.step === step);
   if (index < 0) {throw new Error(`Unknown frame: ${animation} ${step}`);}
+  return index;
+}
+
+/** The number of the frame that shows a head turned from the way that the body faces. */
+export function officeGlanceIndex(body: Direction, head: Direction): number {
+  const index = ALL_FRAMES.findIndex((frame) => frame.body === body && frame.direction === head);
+  if (index < 0) {throw new Error(`Unknown glance: ${body} ${head}`);}
   return index;
 }
 

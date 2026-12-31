@@ -1,4 +1,4 @@
-import { isPrivateWriting, type Character, type Emote, type VoteView } from '@retroquack/shared';
+import { isChairId, isPrivateWriting, type Character, type Emote, type VoteView } from '@retroquack/shared';
 import { AnimatePresence } from 'motion/react';
 import { lazy, Suspense, type ComponentProps, type MouseEvent, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { OfficeBridge } from './bridge/officeBridge.ts';
@@ -18,20 +18,20 @@ import { ChairLabel } from './ui/ChairLabel.tsx';
 import { CoffeeLabel } from './ui/CoffeeLabel.tsx';
 import { DuckCrateLabel } from './ui/DuckCrateLabel.tsx';
 import { EmoteBar } from './ui/EmoteBar.tsx';
+import { ErrandAnnouncement } from './ui/ErrandAnnouncement.tsx';
 import { es } from './ui/es.ts';
 import { EventNotice } from './ui/EventNotice.tsx';
 import { FocusBanner } from './ui/FocusBanner.tsx';
 import { GooseNotice } from './ui/GooseNotice.tsx';
 import { HintCard } from './ui/HintCard.tsx';
-import { MotionToggle } from './ui/MotionToggle.tsx';
 import { NewVersionNotice } from './ui/NewVersionNotice.tsx';
 import { ObjectLabel } from './ui/ObjectLabel.tsx';
 import { OfficeBoundary } from './ui/OfficeBoundary.tsx';
 import { OfficeContext, RoomContext, type OfficeContextValue, type RoomContextValue } from './ui/OfficeContext.tsx';
 import { ObjectWindows } from './ui/ObjectWindows.tsx';
+import { PrefsBar } from './ui/PrefsBar.tsx';
 import { RedButtonLabel } from './ui/RedButtonLabel.tsx';
 import { FacilitatorPanel, RetroPanel } from './ui/RetroPanel.tsx';
-import { SoundToggle } from './ui/SoundToggle.tsx';
 import { SpotlightSlot } from './ui/SpotlightSlot.tsx';
 import { useHints, type Hints } from './ui/useHints.ts';
 import { useNews } from './ui/useNews.ts';
@@ -71,7 +71,7 @@ function labelOf(id: ObjectId, bridge: OfficeBridge, facilitating: boolean) {
   if (id === 'redButton') {return <RedButtonLabel key={id} bridge={bridge} />;}
   if (id === 'duckCrate') {return <DuckCrateLabel key={id} bridge={bridge} />;}
   if (id === 'coffee') {return <CoffeeLabel key={id} bridge={bridge} />;}
-  if (id === 'chair') {return <ChairLabel key={id} bridge={bridge} />;}
+  if (isChairId(id)) {return <ChairLabel key={id} bridge={bridge} chair={id} />;}
   return <ObjectLabel key={id} bridge={bridge} id={id} locked={!usableBy(id, facilitating)} />;
 }
 
@@ -179,17 +179,11 @@ export function SharedOffice({ session, character, onCharacter, onLost }: Readon
           {OBJECT_IDS.map((id) => labelOf(id, bridge, facilitating))}
           <EventNotice event={chaosEvent} />
           <GooseNotice present={goose} />
-          <div className="office-prefs">
-            <SoundToggle sound={gongSound} />
-            <MotionToggle />
-          </div>
+          <PrefsBar sound={gongSound} version={version} />
           <ZoneLabels bridge={bridge} vote={vote} standing={standing} />
           <VoteAnnouncement vote={vote} />
+          <ErrandAnnouncement bridge={bridge} />
           {open !== 'board' && <VoteSlot placement="office" />}
-          {version && <p className="version">{es.appVersion(version)}</p>}
-          <a className="credits" href="/creditos.html" target="_blank" rel="noreferrer">
-            {es.credits}
-          </a>
           <FacilitatorPanel onOpenFailed={setOpenFailed} />
           <RetroPanel openFailed={openFailed} />
           {ready && <EmoteBar bridge={bridge} onEmote={emote} refusal={throwRefusal(focus, retroPhase ?? '')} />}

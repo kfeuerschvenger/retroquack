@@ -7,38 +7,16 @@ The bottom row of every standing piece is the line where it touches the floor, w
 
 from __future__ import annotations
 
+import math
+
 from PIL import Image
 
-from canvas import BLUE, GREEN, INK, METAL, ORANGE, PINK, PURPLE, RED, TEAL, WHITE, WOOD, YELLOW, Canvas
+from canvas import BLUE, GREEN, INK, METAL, ORANGE, PINK, PURPLE, RED, TEAL, WHITE, WOOD, YELLOW, Canvas, grid, strip
 from desk_things import SPRITES as DESK_THINGS
 from furniture import SPRITES as VARIED_FURNITURE
+from light import window
 from plants import SPRITES as PLANTS
 from room import SURFACES
-
-
-def window() -> Image.Image:
-    """A wide window with a skyline and a rolled up blind, 96x60."""
-    c = Canvas(96, 60)
-    c.panel(1, 1, 94, 54, [METAL[3], METAL[4], METAL[5]])
-    c.rect(5, 5, 86, 45, BLUE[3])
-    c.rect(5, 26, 86, 24, BLUE[4])
-    for x, y, w in ((12, 17, 14), (16, 15, 7), (58, 21, 18), (63, 19, 8)):
-        c.rect(x, y, w, 2, WHITE)
-    for x, height in ((5, 12), (14, 20), (24, 14), (33, 24), (43, 10), (52, 17), (61, 22), (71, 13), (80, 18)):
-        c.rect(x, 50 - height, 9 if x < 80 else 11, height, BLUE[2] if height % 2 else TEAL[4])
-        for wy in range(50 - height + 3, 48, 4):
-            for wx in range(x + 2, x + 8, 3):
-                c.px(wx, wy, YELLOW[4])
-    for x in (33, 62):
-        c.rect(x, 5, 3, 45, METAL[4])
-        c.rect(x, 5, 1, 45, METAL[5])
-    c.rect(5, 5, 86, 7, METAL[5])
-    for y in (7, 9, 11):
-        c.rect(5, y, 86, 1, METAL[3])
-    c.rect(5, 49, 86, 1, METAL[2])
-    c.panel(0, 54, 96, 5, [METAL[2], METAL[4], METAL[5]])
-    c.outline()
-    return c.image()
 
 
 def board(opened: bool) -> Image.Image:
@@ -72,7 +50,15 @@ def board(opened: bool) -> Image.Image:
     return c.image()
 
 
-def chair_base(c: Canvas) -> None:
+# Shade, base and light of the seat and the backrest of each chair. The order is that of the rows of the chair
+# sheet, which CHAIRS in shared/src/layout.ts names.
+UPHOLSTERY = {"purple": PURPLE, "red": RED[1:4], "green": GREEN[2:5]}
+FACINGS = ("down", "up", "left", "right")
+# The colour of the chair that also has a file for each of its pictures.
+SINGLE_PICTURES = "purple"
+
+
+def chair_base(c: Canvas, ramp: list[str]) -> None:
     """The wheels, the column and the seat of the office chair, whose top is 13 pixels over the floor."""
     c.rect(14, 22, 4, 5, METAL[2])
     c.rect(14, 22, 1, 5, METAL[4])
@@ -81,40 +67,50 @@ def chair_base(c: Canvas) -> None:
     for x, y in ((4, 27), (24, 27), (14, 28)):
         c.rect(x, y, 4, 3, METAL[0])
         c.px(x + 1, y + 1, METAL[3])
-    c.panel(5, 18, 22, 4, [PURPLE[0], PURPLE[1], PURPLE[2]])
+    c.panel(5, 18, 22, 4, ramp)
 
 
-def chair_backrest(c: Canvas, top: int, height: int) -> None:
+def chair_backrest(c: Canvas, top: int, height: int, ramp: list[str]) -> None:
     """The padded back of the chair seen whole, with rounded corners and a seam across it."""
-    c.panel(4, top, 24, height, [PURPLE[0], PURPLE[1], PURPLE[2]])
+    c.panel(4, top, 24, height, ramp)
     for x, y in ((4, top), (27, top), (4, top + height - 1), (27, top + height - 1)):
         c.px(x, y, None)
-    c.rect(8, top + height // 2, 16, 1, PURPLE[0])
-    c.rect(8, top + height // 2 + 1, 16, 1, PURPLE[2])
+    c.rect(8, top + height // 2, 16, 1, ramp[0])
+    c.rect(8, top + height // 2 + 1, 16, 1, ramp[2])
 
 
-def chair(facing: str) -> Image.Image:
-    """The rolling chair as its rider faces one way, 32x32. Facing away, the backrest is a picture of its own."""
+def chair(colour: str, facing: str) -> Image.Image:
+    """One chair as its rider faces one way, 32x32. Facing away, the backrest is a picture of its own."""
+    ramp = UPHOLSTERY[colour]
     c = Canvas(32, 32)
     if facing == "down":
-        chair_backrest(c, 4, 13)
+        chair_backrest(c, 4, 13, ramp)
         c.rect(14, 17, 4, 1, METAL[1])
     elif facing in ("left", "right"):
         x = 23 if facing == "left" else 5
-        c.panel(x, 4, 4, 13, [PURPLE[0], PURPLE[1], PURPLE[2]])
+        c.panel(x, 4, 4, 13, ramp)
         c.rect(x + 1, 17, 2, 1, METAL[1])
-    chair_base(c)
+    chair_base(c, ramp)
     c.outline()
     return c.image()
 
 
-def chair_back() -> Image.Image:
+def chair_back(colour: str) -> Image.Image:
     """The backrest alone, drawn over a rider who faces away. It leaves the shoulders and the head in view."""
     c = Canvas(32, 32)
-    chair_backrest(c, 8, 10)
+    chair_backrest(c, 8, 10, UPHOLSTERY[colour])
     c.rect(14, 18, 4, 1, METAL[1])
     c.outline()
     return c.image()
+
+
+def chair_sheet() -> Image.Image:
+    """One row for each colour, in the order of UPHOLSTERY: down, up, left, right and the backrest alone."""
+    rows = [strip([*(chair(colour, facing) for facing in FACINGS), chair_back(colour)]) for colour in UPHOLSTERY]
+    sheet = Image.new("RGBA", (rows[0].width, sum(row.height for row in rows)))
+    for index, row in enumerate(rows):
+        sheet.paste(row, (0, index * row.height))
+    return sheet
 
 
 def daze() -> Image.Image:
@@ -208,17 +204,68 @@ def cabinet(opened: bool) -> Image.Image:
     return c.image()
 
 
-def clock() -> Image.Image:
-    """A wall clock, 22x22."""
-    c = Canvas(22, 22)
+CLOCK_SIZE = 22
+# The pixel that the hands turn on. The dial is drawn around 10.5, and its ticks stand on column and row 10.
+PIVOT = 10
+# Length in pixels past the pivot, and colour, of the hour, the minute and the second hand.
+HANDS = ((3, INK), (5, INK), (6, RED[2]))
+
+
+def clock_dial() -> Canvas:
+    """The wall clock without its hands, and without its outline yet."""
+    c = Canvas(CLOCK_SIZE, CLOCK_SIZE)
     c.ball(10.5, 10.5, 9.4, 9.4, [RED[1], RED[2], RED[3]])
     c.ball(10.5, 10.5, 7.2, 7.2, [WHITE])
     for x, y in ((10, 4), (10, 16), (4, 10), (16, 10)):
         c.px(x, y, METAL[1])
+    return c
+
+
+def clock_face() -> Image.Image:
+    """The wall clock that the game draws its hands on."""
+    c = clock_dial()
+    c.outline()
+    return c.image()
+
+
+def clock() -> Image.Image:
+    """The wall clock stopped at three, which a page of 0.17.0 loads, 22x22."""
+    c = clock_dial()
     c.rect(10, 6, 1, 5, INK)
     c.rect(11, 10, 4, 1, INK)
     c.outline()
     return c.image()
+
+
+def line(x0: int, y0: int, x1: int, y1: int) -> list[tuple[int, int]]:
+    """The whole pixels of a straight line, by Bresenham."""
+    dx, dy = abs(x1 - x0), -abs(y1 - y0)
+    step_x, step_y = 1 if x0 < x1 else -1, 1 if y0 < y1 else -1
+    error, cells = dx + dy, [(x0, y0)]
+    while (x0, y0) != (x1, y1):
+        twice = 2 * error
+        if twice >= dy:
+            error, x0 = error + dy, x0 + step_x
+        if twice <= dx:
+            error, y0 = error + dx, y0 + step_y
+        cells.append((x0, y0))
+    return cells
+
+
+def hand(kind: int, position: int) -> Image.Image:
+    """One hand alone at one of the 60 positions of the dial, clockwise from twelve."""
+    length, colour = HANDS[kind]
+    angle = math.tau * position / 60
+    end = (PIVOT + round(length * math.sin(angle)), PIVOT - round(length * math.cos(angle)))
+    c = Canvas(CLOCK_SIZE, CLOCK_SIZE)
+    for x, y in line(PIVOT, PIVOT, *end):
+        c.px(x, y, colour)
+    return c.image()
+
+
+def clock_hands() -> Image.Image:
+    """A row for each hand, with its 60 positions."""
+    return grid([[hand(kind, position) for position in range(60)] for kind in range(len(HANDS))])
 
 
 def poster() -> Image.Image:
@@ -259,16 +306,32 @@ def bin_() -> Image.Image:
     return c.image()
 
 
-def cooler() -> Image.Image:
-    """A water cooler, 28x68."""
+# The big bubble of each frame of the cooler, as its left and top. The first frame has none.
+GLUGS = (None, (13, 17), (11, 12), (14, 7))
+# The specks in the water of the first frame. They rise by 4 on each frame and come round after 4 frames.
+SPECKS = ((11, 12), (15, 16), (12, 18))
+BUBBLE = """
+.ww.
+w..b
+w..b
+.bb.
+"""
+
+
+def cooler(step: int = 0) -> Image.Image:
+    """A water cooler, 28x68, at one moment of a glug. A page of 0.17.0 loads the first frame on its own."""
     c = Canvas(28, 68)
     c.ball(13.5, 9, 9, 8, BLUE[2:])
     c.rect(5, 9, 18, 14, BLUE[3])
     c.rect(5, 9, 3, 14, BLUE[4])
     c.rect(20, 9, 3, 14, BLUE[2])
     c.rect(10, 22, 8, 4, BLUE[2])
-    for x, y in ((11, 12), (15, 16), (12, 18)):
-        c.px(x, y, WHITE)
+    for x, y in SPECKS:
+        c.px(x, 5 + (y - 5 - 4 * step) % 16, WHITE)
+    bubble = GLUGS[step]
+    if bubble:
+        left, top = bubble
+        c.pattern(left, top, BUBBLE.split(), {"w": WHITE, "b": BLUE[4]})
     c.panel(3, 25, 22, 41, [METAL[3], METAL[4], WHITE])
     c.rect(21, 26, 3, 39, METAL[3])
     c.rect(7, 31, 13, 11, METAL[1])
@@ -328,8 +391,61 @@ def bookshelf() -> Image.Image:
     return c.image()
 
 
-def coffee_counter() -> Image.Image:
-    """A counter with a coffee machine and a stack of cups, 98x78."""
+# How the machine is in each frame of the counter: how far it has jumped, its lamps, and where the jet of coffee
+# is in its fall. None is the lamps and the jet of the machine at rest.
+BREWS = ((0, None, None), (2, True, 0), (0, False, 1), (0, True, 0))
+# The counter grows upwards in the frames of a serving, to make room for the jump.
+BREW_HEADROOM = 2
+LAMPS = ((19, GREEN[4]), (25, YELLOW[3]), (31, WHITE))
+
+
+def coffee_lamps(c: Canvas, lit: bool | None) -> None:
+    """The three lamps of the machine. While it serves they are big and blink, and its front lights up with them."""
+    if lit is None:
+        for x, colour in ((19, GREEN[4]), (23, YELLOW[3]), (27, WHITE)):
+            c.rect(x, 7, 2, 2, colour)
+        return
+    if lit:
+        c.rect(16, 4, 30, 8, RED[3])
+    for x, colour in LAMPS:
+        c.rect(x, 5, 5, 6, INK)
+        c.rect(x + 1, 6, 3, 4, colour if lit else METAL[1])
+
+
+def coffee_jet(c: Canvas, step: int) -> None:
+    """The coffee that falls from the left nozzle into the cup, with a glint that travels down it."""
+    c.rect(25, 19, 3, 6, WOOD[4])
+    c.rect(25, 19 + step * 3, 1, 3, WOOD[5])
+    c.rect(23, 25, 5, 2, WOOD[3])
+
+
+def coffee_machine(c: Canvas, lit: bool | None, jet: int | None) -> None:
+    """The coffee machine of the counter."""
+    c.panel(14, 2, 34, 34, [METAL[0], METAL[1], METAL[3]])
+    c.rect(16, 4, 30, 8, RED[2])
+    c.rect(16, 4, 30, 1, RED[3])
+    coffee_lamps(c, lit)
+    c.rect(19, 15, 24, 16, METAL[0])
+    for x in (24, 34):
+        c.rect(x, 15, 4, 4, METAL[3])
+    c.rect(22, 25, 8, 6, WHITE)
+    c.rect(28, 25, 2, 6, METAL[4])
+    if jet is not None:
+        coffee_jet(c, jet)
+    c.rect(19, 31, 24, 2, METAL[3])
+
+
+def moved(c: Canvas, height: int, down: int) -> Canvas:
+    """What is painted on a canvas, on one of another height and that much lower."""
+    target = Canvas(c.width, height)
+    for (x, y), colour in c.cells.items():
+        target.px(x, y + down, colour)
+    return target
+
+
+def coffee_counter(step: int = 0, headroom: int = 0) -> Image.Image:
+    """A counter with a coffee machine and a stack of cups, 98x78 and its headroom. While it serves only the
+    machine moves."""
     c = Canvas(98, 78)
     c.rect(1, 30, 96, 12, METAL[5])
     c.rect(1, 41, 96, 4, METAL[3])
@@ -340,23 +456,18 @@ def coffee_counter() -> Image.Image:
         c.rect(x + 2, 49, 26, 23, WOOD[4])
         c.rect(x + 11, 51, 8, 2, METAL[1])
     c.rect(3, 74, 92, 2, WOOD[1])
-    c.panel(14, 2, 34, 34, [METAL[0], METAL[1], METAL[3]])
-    c.rect(16, 4, 30, 8, RED[2])
-    c.rect(16, 4, 30, 1, RED[3])
-    for x, colour in ((19, GREEN[4]), (23, YELLOW[3]), (27, WHITE)):
-        c.rect(x, 7, 2, 2, colour)
-    c.rect(19, 15, 24, 16, METAL[0])
-    for x in (24, 34):
-        c.rect(x, 15, 4, 4, METAL[3])
-    c.rect(22, 25, 8, 6, WHITE)
-    c.rect(28, 25, 2, 6, METAL[4])
-    c.rect(19, 31, 24, 2, METAL[3])
     for n in range(4):
         c.rect(58, 31 - n * 4, 10, 4, WHITE)
         c.rect(58, 34 - n * 4, 10, 1, METAL[3])
     c.rect(76, 22, 12, 14, GREEN[3])
     c.rect(76, 22, 12, 3, GREEN[4])
     c.rect(78, 28, 8, 3, WHITE)
+    jump, lit, jet = BREWS[step]
+    machine = Canvas(98, 78)
+    coffee_machine(machine, lit, jet)
+    # The machine goes over the counter once both have their headroom, so that a jump is not cut off.
+    c = moved(c, 78 + headroom, headroom)
+    c.cells.update(moved(machine, 78 + headroom, headroom - jump).cells)
     c.outline()
     return c.image()
 
@@ -553,8 +664,30 @@ def word(c: Canvas, text: str, top: int, colour: str) -> None:
         x += len(LETTERS[letter][0]) + 1
 
 
-def red_button() -> Image.Image:
-    """The big red button, 43x46: a red dome on a metal post, with the "NO PRESIONAR" sign on a plate in front."""
+# How far the dome goes down: at rest, half sunk and sunk.
+SINKS = (0, 2, 4)
+# The last row on which a sinking dome shows. Under it, it is inside the collar.
+COLLAR_ROW = 11
+
+
+def dome(sink: int) -> Canvas:
+    """The red dome and its shine, moved down and cut where it goes into the collar."""
+    loose = Canvas(43, 46)
+    loose.ball(21, 8, 8.5, 6.5, [RED[0], RED[1], RED[2], RED[3]])
+    loose.rect(14, 11, 15, 1, RED[1])
+    loose.rect(17, 4, 3, 2, WHITE)
+    cut = Canvas(43, 46)
+    for (x, y), colour in loose.cells.items():
+        if sink == 0 or y + sink <= COLLAR_ROW:
+            cut.px(x, y + sink, colour)
+    return cut
+
+
+def red_button(sink: int = 0) -> Image.Image:
+    """The big red button, 43x46: a red dome on a metal post, with the "NO PRESIONAR" sign on a plate in front.
+
+    A sink moves the dome down into its collar.
+    """
     c = Canvas(43, 46)
     c.rect(11, 42, 21, 3, METAL[0])
     c.rect(12, 41, 19, 1, METAL[2])
@@ -562,37 +695,11 @@ def red_button() -> Image.Image:
     c.rect(18, 13, 1, 28, METAL[4])
     c.rect(24, 13, 1, 28, METAL[1])
     c.rect(13, 11, 17, 4, METAL[1])
-    c.ball(21, 8, 8.5, 6.5, [RED[0], RED[1], RED[2], RED[3]])
-    c.rect(14, 11, 15, 1, RED[1])
-    c.rect(17, 4, 3, 2, WHITE)
+    c.cells.update(dome(sink).cells)
     c.panel(1, 19, 41, 17, [YELLOW[1], YELLOW[2], YELLOW[3]])
     c.rect(3, 21, 37, 13, WHITE)
     word(c, "NO", 22, RED[1])
     word(c, "PRESIONAR", 28, INK)
-    c.outline()
-    return c.image()
-
-
-def duck_crate() -> Image.Image:
-    """The crate that ducks come out of, 40x40: slats of wood with a duck that peeks over the rim."""
-    c = Canvas(40, 40)
-    c.ball(20, 11, 6, 6, YELLOW[1:])
-    for x in (17, 22):
-        c.rect(x, 8, 2, 3, INK)
-        c.px(x, 8, WHITE)
-    c.rect(18, 12, 5, 2, ORANGE[2])
-    c.rect(18, 14, 5, 1, ORANGE[1])
-    c.rect(3, 15, 34, 3, WOOD[0])
-    c.panel(2, 18, 36, 21, [WOOD[0], WOOD[2], WOOD[3]])
-    for y in (25, 32):
-        c.rect(3, y, 34, 1, WOOD[0])
-        c.rect(3, y + 1, 34, 1, WOOD[4])
-    for x in (4, 32):
-        c.panel(x, 16, 4, 23, [WOOD[0], WOOD[1], WOOD[3]])
-    # A small duck stencilled on the front says what is inside.
-    c.ball(20, 30, 5, 3, YELLOW[1:4])
-    c.ball(23, 26, 2.5, 2.5, YELLOW[1:4])
-    c.rect(25, 26, 2, 1, ORANGE[2])
     c.outline()
     return c.image()
 
@@ -683,22 +790,33 @@ SPRITES = {
     "window": window,
     "board-closed": lambda: board(False),
     "board-open": lambda: board(True),
-    **{f"chair-{facing}": lambda facing=facing: chair(facing) for facing in ("down", "up", "left", "right")},
-    "chair-back": chair_back,
+    "chairs": chair_sheet,
+    # The single pictures of the purple chair, which a page of 0.17.0 loads. They go with the release after 0.17.1, as
+    # the rest of what LEGACY_CHAIR of shared/src/chairs.ts says.
+    **{f"chair-{facing}": lambda facing=facing: chair(SINGLE_PICTURES, facing) for facing in FACINGS},
+    "chair-back": lambda: chair_back(SINGLE_PICTURES),
     "daze": daze,
+    # The buttons of the throws show these two.
     "paper-ball": paper_ball,
     "tomato": tomato,
+    # The splats are for a page of 0.17.0 and go with the single pictures of the chair.
     "splat-tomato": splat_tomato,
     "splat-paper": splat_paper,
     "cabinet-closed": lambda: cabinet(False),
     "cabinet-open": lambda: cabinet(True),
+    # The game draws "clock-face" and "cooler-bubbles" in place of these two, which a page of 0.17.0 loads. They go
+    # with the release after 0.17.1, as the rest of what LEGACY_CHAIR of shared/src/chairs.ts says.
     "clock": clock,
+    "cooler": cooler,
+    "clock-face": clock_face,
+    "clock-hands": clock_hands,
+    "cooler-bubbles": lambda: strip([cooler(step) for step in range(len(GLUGS))]),
     "poster": poster,
     "bin": bin_,
-    "cooler": cooler,
     "low-table": low_table,
     "bookshelf": bookshelf,
     "coffee-counter": coffee_counter,
+    "coffee-counter-shake": lambda: strip([coffee_counter(step, BREW_HEADROOM) for step in range(len(BREWS))]),
     "meeting-table": meeting_table,
     "arrow": arrow,
     "wardrobe-closed": lambda: wardrobe(False),
@@ -711,7 +829,7 @@ SPRITES = {
     "gong-strike-1": lambda: gong(1),
     "gong-strike-2": lambda: gong(-1),
     "red-button": red_button,
-    "duck-crate": duck_crate,
+    "red-button-press": lambda: strip([red_button(sink) for sink in SINKS]),
     "beacon-1": lambda: beacon(0),
     "beacon-2": lambda: beacon(1),
     **{f"helmet-{facing}": lambda facing=facing: helmet(facing) for facing in ("down", "up", "left", "right")},

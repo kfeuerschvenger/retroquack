@@ -1,5 +1,6 @@
 import type { DuckEvent, OfficeRoomState, Point } from '@retroquack/shared';
 import type Phaser from 'phaser';
+import type { Doze } from './ambientFrames.ts';
 import { Duck } from './Duck.ts';
 import { fallDelay, type Arrivals } from './duckRain.ts';
 import { Goose } from './Goose.ts';
@@ -24,8 +25,19 @@ export class DuckFlock {
     this.syncGoose(state, time);
   }
 
+  /** Draws the breath of whoever sleeps. */
+  doze(doze: Doze): void {
+    for (const duck of this.ducks.values()) {duck.doze(doze);}
+  }
+
   act(event: DuckEvent): void {
     this.ducks.get(event.id)?.act(event);
+  }
+
+  /** Where a duck stands, or null when it is gone or a poke would do nothing. */
+  pokeableAt(id: string): Point | null {
+    const duck = this.ducks.get(id);
+    return duck?.pokeable ? duck.floor : null;
   }
 
   update(time: number, seconds: number, float: number): void {
@@ -60,6 +72,7 @@ export class DuckFlock {
       }
       duck.pokeable = !chaos?.focus && !at.rain;
       duck.rain = at.rain;
+      duck.nap(at.asleep === true ? at : null);
       duck.moveTo(at, time);
     }
     this.dismiss(ducks, time);

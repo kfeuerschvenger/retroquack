@@ -57,7 +57,7 @@ describe('using the duck crate', () => {
   it('says on its label that this person has to wait, and why it is refused while the goose is in', async () => {
     const { room, session } = sessionOf();
     const bridge = new OfficeBridge();
-    bridge.on('act', (id) => runAction(id, { session, bridge }));
+    bridge.on('use', (id) => runAction(id, { session, bridge }));
     bridge.update({ objects: { duckCrate: { x: 10, y: 10, width: 40, height: 40 } } });
     render(
       <OfficeContext.Provider value={{ session } as unknown as OfficeContextValue}>

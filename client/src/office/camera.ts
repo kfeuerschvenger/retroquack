@@ -1,6 +1,9 @@
 import { WORLD, type Point } from '@retroquack/shared';
 
 /** The smallest whole zoom that leaves no empty border around the office. A whole number keeps every sprite pixel the same size on screen. */
+/** How far a shake of the view reaches, in world pixels. The backdrop goes that much past the office, so that a shake at its edge shows no strip of nothing. */
+export const SHAKE_PIXELS = 2;
+
 export function cameraZoom(width: number, height: number): number {
   return Math.max(1, Math.ceil(Math.max(width / WORLD.width, height / WORLD.height)));
 }
@@ -24,9 +27,8 @@ export function cameraFollow(reduced: boolean): number {
   return reduced ? 1 : CAMERA_FOLLOW;
 }
 
-/** Puts the parts of the office that move on their own in line with the setting of the animations. The camera is missing until the office is built. */
-export function applyMotion(reduced: boolean, dust: readonly { setVisible: (visible: boolean) => unknown }[], camera?: { setLerp: (x: number, y: number) => unknown }): void {
-  for (const emitter of dust) {emitter.setVisible(!reduced);}
+/** Puts the camera in line with the setting of the animations. It is missing until the office is built. */
+export function applyMotion(reduced: boolean, camera?: { setLerp: (x: number, y: number) => unknown }): void {
   camera?.setLerp(cameraFollow(reduced), cameraFollow(reduced));
 }
 

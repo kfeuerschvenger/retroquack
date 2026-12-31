@@ -1,7 +1,8 @@
-import { CHAOS_BEACON_MS, CHAOS_EVENT_MS, CHAOS_EVENTS, ChaosState, DUCK_CAP, DUCK_LIFETIME_MS, DUCK_RAIN_COUNT, DUCK_RAIN_SETTLE_MS, Floor, FLOOR_BOUNDS, GOOSE_DOOR, GOOSE_VISIT_MS, OBSTACLES, OfficeRoomState, PLACES, PLAYER_START, RESIDENT_DUCK_ID, DUCK_START, type DuckEvent, type Phase, type Point } from '@retroquack/shared';
+import { CHAOS_BEACON_MS, CHAOS_EVENT_MS, CHAOS_EVENTS, ChaosState, DUCK_CAP, DUCK_LIFETIME_MS, DUCK_RAIN_COUNT, DUCK_RAIN_SETTLE_MS, Floor, FLOOR_BOUNDS, GOOSE_DOOR, GOOSE_VISIT_MS, OBSTACLES, OfficeRoomState, Person, PLACES, PLAYER_START, RESIDENT_DUCK_ID, DUCK_START, type DuckEvent, type Phase, type Point } from '@retroquack/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { ChaosDesk } from './ChaosDesk.ts';
-import { DuckPond } from './DuckPond.ts';
+import { QUIET_BEFORE_NAP_SECONDS } from './DuckBrain.ts';
+import { DUCK_STARTLE_REACH, DUCK_WAKE_REACH, DuckPond } from './DuckPond.ts';
 import { GooseBrain } from './GooseBrain.ts';
 import { chaosHandlers } from './handlers/chaos.ts';
 import type { RoomContext } from './handlers/context.ts';
@@ -278,5 +279,144 @@ describe('the goose looking for its way', () => {
     goose.update(TICK_SECONDS, { x: 540, y: 250 });
     expect(findPath).toHaveBeenCalledTimes(3);
     findPath.mockRestore();
+  });
+});
+
+describe('the nap of the resident duck', () => {
+  /** Far longer than the quiet that it needs, with time to roll for a nap. */
+  const LONG_QUIET_MS = (QUIET_BEFORE_NAP_SECONDS + 60) * 1000;
+
+  const resident = (state: OfficeRoomState) => state.ducks.get(RESIDENT_DUCK_ID);
+  const asleep = (state: OfficeRoomState) => resident(state)?.asleep;
+
+  /** A pond whose duck has been left alone for long, and so sleeps. */
+  function sleeping() {
+    const made = pond();
+    made.run(LONG_QUIET_MS);
+    const at = () => ({ x: resident(made.state)?.x ?? 0, y: resident(made.state)?.y ?? 0 });
+    const visit = (aside: number) => {
+      made.state.people.set('ana', new Person({ name: 'Ana', look: '', x: at().x + aside, y: at().y, online: true }));
+      made.run(TICK_MS);
+    };
+    const quacks = () => made.events.filter((event) => event.action === 'quack').length;
+    return { ...made, at, visit, quacks };
+  }
+
+  it('starts after a quiet while, and not before', () => {
+    const { state, run } = pond();
+    run((QUIET_BEFORE_NAP_SECONDS - 1) * 1000);
+    expect(asleep(state)).toBe(false);
+    run(LONG_QUIET_MS);
+    expect(asleep(state)).toBe(true);
+  });
+
+  it('has been written by the time that the quack of a poke or of a throw is sent', () => {
+    for (const scare of [(ducks: DuckPond) => ducks.poke(RESIDENT_DUCK_ID), (ducks: DuckPond, at: Point) => ducks.disturb(at)]) {
+      const { state, events, ducks, at } = sleeping();
+      const heard: boolean[] = [];
+      const push = events.push.bind(events);
+      events.push = (...sent) => {
+        heard.push(Boolean(asleep(state)));
+        return push(...sent);
+      };
+      scare(ducks, at());
+      expect(heard).toEqual([false]);
+    }
+  });
+
+  it('never starts where the duck would be out of sight', () => {
+    const { state, ducks, run } = pond();
+    const { members } = ducks as unknown as { members: Map<string, { brain: object }> };
+    for (let passed = 0; passed < LONG_QUIET_MS; passed += TICK_MS) {
+      // Behind the sofa, where it is held.
+      Object.assign(members.get(RESIDENT_DUCK_ID)?.brain ?? {}, { position: { x: 450, y: 334 }, path: [] });
+      run(TICK_MS);
+    }
+    expect(asleep(state)).toBe(false);
+  });
+
+  it('keeps the duck where it is', () => {
+    const { run, at } = sleeping();
+    const before = at();
+    run(LONG_QUIET_MS);
+    expect(at()).toEqual(before);
+  });
+
+  it('is only for the resident duck', () => {
+    const { state, release, run } = pond();
+    release(2);
+    run(DUCK_LIFETIME_MS - TICK_MS);
+    expect([...state.ducks.entries()].filter(([, duck]) => duck.asleep).map(([id]) => id)).toEqual([RESIDENT_DUCK_ID]);
+  });
+
+  it('ends with a quack when somebody comes near, and not for somebody far off', () => {
+    const { state, visit, quacks } = sleeping();
+    const before = quacks();
+    visit(DUCK_WAKE_REACH + 5);
+    expect(asleep(state)).toBe(true);
+    visit(DUCK_WAKE_REACH - 5);
+    expect(asleep(state)).toBe(false);
+    expect(quacks()).toBe(before + 1);
+  });
+
+  it('does not start while somebody stays near', () => {
+    const { state, run, ducks } = pond();
+    state.people.set('ana', new Person({ name: 'Ana', look: '', ...DUCK_START, online: true }));
+    for (let passed = 0; passed < LONG_QUIET_MS; passed += TICK_MS) {
+      const near = resident(state);
+      Object.assign(state.people.get('ana') ?? {}, { x: near?.x, y: near?.y });
+      run(TICK_MS);
+    }
+    ducks.tick(TICK_SECONDS);
+    expect(asleep(state)).toBe(false);
+  });
+
+  it('ends with a poke', () => {
+    const { state, ducks, run } = sleeping();
+    ducks.poke(RESIDENT_DUCK_ID);
+    run(TICK_MS);
+    expect(asleep(state)).toBe(false);
+  });
+
+  it('ends with a throw that lands close, and not with one that lands far', () => {
+    const { state, ducks, run, at } = sleeping();
+    const { x, y } = at();
+    ducks.disturb({ x: x + DUCK_STARTLE_REACH + 5, y });
+    run(TICK_MS);
+    expect(asleep(state)).toBe(true);
+    ducks.disturb({ x: x + DUCK_STARTLE_REACH - 5, y });
+    run(TICK_MS);
+    expect(asleep(state)).toBe(false);
+  });
+
+  it('ends with an event, which it stays awake through', () => {
+    const { state, run, clock } = sleeping();
+    state.chaos.event = 'disco';
+    state.chaos.eventEndsAt = clock.now + LONG_QUIET_MS * 2;
+    run(TICK_MS);
+    expect(asleep(state)).toBe(false);
+    run(LONG_QUIET_MS);
+    expect(asleep(state)).toBe(false);
+  });
+
+  it('ends with the goose, which it stays awake through', () => {
+    const { state, release, run } = sleeping();
+    release(DUCK_CAP);
+    run(TICK_MS);
+    expect(state.goose.present).toBe(true);
+    expect(asleep(state)).toBe(false);
+  });
+
+  it('ends at once with focus mode, and needs the quiet again once focus is over', () => {
+    const { state, chaos, clock, run } = sleeping();
+    chaos.setFocus(true);
+    expect(asleep(state)).toBe(false);
+    run(LONG_QUIET_MS);
+    clock.now += 1000;
+    chaos.setFocus(false);
+    run((QUIET_BEFORE_NAP_SECONDS - 1) * 1000);
+    expect(asleep(state)).toBe(false);
+    run(LONG_QUIET_MS);
+    expect(asleep(state)).toBe(true);
   });
 });

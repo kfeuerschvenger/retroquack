@@ -113,3 +113,13 @@ def strip(frames: list[Image.Image]) -> Image.Image:
     for index, frame in enumerate(frames):
         result.paste(frame, (index * width, 0))
     return result
+
+
+def grid(rows: list[list[Image.Image]]) -> Image.Image:
+    """Rows of frames of one size. A short row leaves its last cells empty, so frame numbers stay regular."""
+    width, height = rows[0][0].size
+    sheet = Image.new("RGBA", (width * max(map(len, rows)), height * len(rows)))
+    for top, row in enumerate(rows):
+        for left, frame in enumerate(row):
+            sheet.paste(frame, (left * width, top * height))
+    return sheet

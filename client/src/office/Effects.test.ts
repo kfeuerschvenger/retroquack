@@ -111,7 +111,7 @@ describe('the effects of the office', () => {
   it('are made once for a scene, with one emitter for each layer of each sheet', () => {
     const { scene, effects, emitters } = office();
     expect(effectsOf(scene)).toBe(effects);
-    expect(emitters.map(({ texture, depth }) => [texture, depth])).toEqual([['puffs', 1.5], ['feathers', 1.6], ['feathers', 943]]);
+    expect(emitters.map(({ texture, depth }) => [texture, depth])).toEqual([['puffs', 1.5], ['feathers', 1.6], ['feathers', 943], ['juice-drops', 943], ['paper-bits', 943]]);
   });
 
   it('burst at a point, and each particle goes away after its life', () => {
@@ -177,7 +177,7 @@ describe('the effects of the office', () => {
     const { scene, effects, emitters, close } = office();
     close();
     expect(effectsOf(scene)).not.toBe(effects);
-    expect(emitters).toHaveLength(6);
+    expect(emitters).toHaveLength(10);
   });
 
   it('start still for who has reduced motion already', () => {

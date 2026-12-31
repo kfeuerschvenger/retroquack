@@ -14,6 +14,17 @@ const clamp = (value: number, low: number, high: number) => Math.max(low, Math.m
 /** The classes that show or hide the label and, in aim mode, let a click through it. */
 const visibility = (shown: boolean, aiming: boolean) => `${shown ? 'opacity-100' : 'pointer-events-none opacity-0'} ${aiming ? 'pointer-events-none' : ''}`;
 
+/** The name on a label. `detail` tells objects of one name apart and is only said aloud, after a space that keeps it a word of its own. */
+function LabelName({ name, detail }: Readonly<{ name: string; detail?: string }>) {
+  return (
+    <strong className="font-pixel text-base">
+      {name}
+      {detail && ' '}
+      {detail && <span className="sr-only">{detail}</span>}
+    </strong>
+  );
+}
+
 /**
  * The label over an object that opens a window. It is a real button that is always in the tab order, which is how someone without a mouse reaches the object from anywhere.
  *
@@ -45,7 +56,8 @@ export function ObjectLabel({ bridge, id, locked = false, refusal = null, action
   }, [bridge, follow, shown, present]);
 
   if (!present) {return null;}
-  const { name, action: usual, restricted } = declarationOf(id).label;
+  const { label, answersRefusal } = declarationOf(id);
+  const { name, action: usual, restricted, detail } = label;
   // Why using it would do nothing, which takes the place of what it does.
   const reason = locked ? restricted : refusal;
   const blocked = locked || refusal !== null;
@@ -55,7 +67,7 @@ export function ObjectLabel({ bridge, id, locked = false, refusal = null, action
       type="button"
       aria-disabled={blocked || undefined}
       onClick={() => {
-        if (!blocked) {triggerObject(bridge, id);}
+        if (!blocked || answersRefusal) {triggerObject(bridge, id);}
       }}
       onFocus={() => {
         follow();
@@ -65,7 +77,7 @@ export function ObjectLabel({ bridge, id, locked = false, refusal = null, action
       style={{ left: 0, top: 0 }}
       className={`object-label ${visibility(shown, aiming)}`}
     >
-      <strong className="font-pixel text-base">{name}</strong>
+      <LabelName name={name} detail={detail} />
       <span>{reason ?? action ?? usual}</span>
       {!blocked && <kbd>{es.objects[mode === 'pointer' ? 'pointer' : 'key']}</kbd>}
     </button>

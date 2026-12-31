@@ -1,4 +1,4 @@
-import { CHAIR_LEAVE_INTERVAL_MS, CHAIR_RIDE_INTERVAL_MS, COFFEE_INTERVAL_MS, DUCK_RELEASE_INTERVAL_MS, THROW_INTERVAL_MS, type ServerMessages } from '@retroquack/shared';
+import { CHAIR_LEAVE_INTERVAL_MS, CHAIR_RIDE_INTERVAL_MS, COFFEE_INTERVAL_MS, DUCK_RELEASE_INTERVAL_MS, LEGACY_CHAIR, THROW_INTERVAL_MS, type ServerMessages } from '@retroquack/shared';
 import type { HandlersFor } from '../messageHandlers.ts';
 import type { RoomContext } from './context.ts';
 
@@ -11,7 +11,7 @@ const PRESS_INTERVAL_MS = 5000;
 type ChaosMessages = 'setFocus' | 'pressRedButton' | 'releaseDuck' | 'drinkCoffee' | 'ride' | 'throw';
 
 /** The handlers of those messages. A refusal is silent, because the shared state already shows what holds. */
-export function chaosHandlers({ announce, chair, chaos, coffee, ducks, role, throttles, throwables }: RoomContext): HandlersFor<ChaosMessages> {
+export function chaosHandlers({ announce, chairs, chaos, coffee, ducks, role, throttles, throwables }: RoomContext): HandlersFor<ChaosMessages> {
   const focusTurn = throttles.limit('focus', FOCUS_INTERVAL_MS);
   const pressTurn = throttles.limit('redButton', PRESS_INTERVAL_MS);
   const releaseTurn = throttles.limit('releaseDuck', DUCK_RELEASE_INTERVAL_MS);
@@ -28,12 +28,12 @@ export function chaosHandlers({ announce, chair, chaos, coffee, ducks, role, thr
       throwTurn.spend(client.sessionId);
       announce('thrown', thrown);
     },
-    ride: (client, { on }) => {
+    ride: (client, { on, chair = LEGACY_CHAIR }) => {
       if (!on) {
-        if (leaveTurn.take(client.sessionId)) {chair.dismount(client.sessionId);}
+        if (leaveTurn.take(client.sessionId)) {chairs.dismount(client.sessionId);}
         return;
       }
-      if (!rideTurn.ready(client.sessionId) || !chair.getOn(client.sessionId)) {return;}
+      if (!rideTurn.ready(client.sessionId) || !chairs.getOn(client.sessionId, chair)) {return;}
       rideTurn.spend(client.sessionId);
       client.send('rideStarted', {} satisfies ServerMessages['rideStarted']);
     },

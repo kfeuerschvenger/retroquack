@@ -1,5 +1,5 @@
 import { CloseCode, Room, type AuthContext, type Client } from '@colyseus/core';
-import { CHAIR_HOME, ChairState, ChaosState, entrySchema, Floor, FLOOR_BOUNDS, MAX_PEOPLE, OBSTACLES, OfficeRoomState, PATCH_INTERVAL_MS, Person, PLAYER_START, RECONNECTION_SECONDS, RetroState, type Point } from '@retroquack/shared';
+import { ChaosState, entrySchema, Floor, FLOOR_BOUNDS, MAX_PEOPLE, OBSTACLES, OfficeRoomState, PATCH_INTERVAL_MS, Person, PLAYER_START, RECONNECTION_SECONDS, RetroState, type Point, type StateView } from '@retroquack/shared';
 import { Archive } from './Archive.ts';
 import { authenticate, SHARED_ADDRESS } from './authenticate.ts';
 import { ChaosDesk } from './ChaosDesk.ts';
@@ -7,6 +7,7 @@ import { CoffeeBar } from './CoffeeBar.ts';
 import { DuckPond } from './DuckPond.ts';
 import { FacilitatorRole } from './FacilitatorRole.ts';
 import { FeedbackDesk } from './FeedbackDesk.ts';
+import { FloorMarks } from './FloorMarks.ts';
 import { actionHandlers } from './handlers/actions.ts';
 import { archiveHandlers } from './handlers/archive.ts';
 import { chaosHandlers } from './handlers/chaos.ts';
@@ -21,10 +22,11 @@ import { voteHandlers } from './handlers/votes.ts';
 import { registerMessages, type RegisteredMessages } from './messageHandlers.ts';
 import { MoveGuard } from './MoveGuard.ts';
 import { NoteBoard } from './NoteBoard.ts';
+import { laterStateView } from './laterState.ts';
+import { OfficeChairs } from './OfficeChairs.ts';
 import type { OfficeDeps } from './OfficeDeps.ts';
 import { RetroDesk } from './RetroDesk.ts';
 import { RetroDirector } from './RetroDirector.ts';
-import { RollingChair } from './RollingChair.ts';
 import { Throttles } from './Throttles.ts';
 import { Throwables } from './Throwables.ts';
 import { VoteBooth } from './VoteBooth.ts';
@@ -61,7 +63,9 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   private readonly role: FacilitatorRole;
   private readonly chaos: ChaosDesk;
   private readonly coffee: CoffeeBar;
-  private readonly chair: RollingChair;
+  private readonly chairs: OfficeChairs;
+  /** One view for every page that knows the later state, made when the first one enters, since a view can only be given what the room already encodes. */
+  private laterState?: StateView;
   private readonly throwables: Throwables;
 
   constructor(deps: OfficeDeps) {
@@ -72,7 +76,11 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     const context = { retroId: () => state.retro.id, phase: () => this.director.phase };
     const addressOf = (session: string) => this.guests.get(session)?.address;
     const storage = () => deps.storage;
-    this.director = new RetroDirector(state, storage, () => deps.now(), () => this.role.publishMarks(), (change) => retro.phaseChanged(change));
+    this.director = new RetroDirector(state, storage, () => deps.now(), () => this.role.publishMarks(), (change) => {
+      // The marks belong to the meeting that ends here. Discarding a retro that never met leaves them.
+      if (change.reason === 'closed') {this.throwables.clear();}
+      retro.phaseChanged(change);
+    });
     this.votes = new VoteBooth(storage, context, {
       show: (view) => {
         state.retro.vote = view ? JSON.stringify(view) : '';
@@ -95,8 +103,9 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     this.chaos = new ChaosDesk(state, () => this.director.phase, () => deps.now());
     this.ducks = new DuckPond({ state, floor: this.floor, chaos: this.chaos, now: () => deps.now(), emit: (event) => this.broadcast('duck', event) });
     this.coffee = new CoffeeBar({ state, chaos: this.chaos, now: () => deps.now() });
-    this.chair = new RollingChair({ state, chaos: this.chaos, now: () => deps.now(), positionOf: (session) => this.guests.get(session)?.guard.position, bump: (id) => this.broadcast('bump', { id }) });
-    this.throwables = new Throwables({ state, chaos: this.chaos, now: () => deps.now(), positionOf: (session) => this.guests.get(session)?.guard.position });
+    this.chairs = new OfficeChairs({ state, chaos: this.chaos, now: () => deps.now(), positionOf: (session) => this.guests.get(session)?.guard.position, bump: (id) => this.broadcast('bump', { id }) });
+    const marks = new FloorMarks(state, (mark) => this.laterState?.add(mark));
+    this.throwables = new Throwables({ state, chaos: this.chaos, marks, now: () => deps.now(), positionOf: (session) => this.guests.get(session)?.guard.position, landed: (at) => this.ducks.disturb(at) });
     this.role = new FacilitatorRole(state, deps, this.director, this.votes, { peers: () => this.clients, addressOf, vacated: () => this.chaos.endFocus() });
     const retro = new RetroDesk(deps, this.role, this.director, this.notes, this.votes);
     const features: RoomContext = {
@@ -107,7 +116,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
       chaos: this.chaos,
       ducks: this.ducks,
       coffee: this.coffee,
-      chair: this.chair,
+      chairs: this.chairs,
       throwables: this.throwables,
       director: this.director,
       retro,
@@ -136,14 +145,17 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     this.state.facilitator = '';
     this.state.chaos = new ChaosState({ focus: false, event: '', eventEndsAt: 0, restEndsAt: 0 });
     this.state.retro = new RetroState({ id: '', title: '', subtitle: '', titleDoc: '', subtitleDoc: '', sprint: 0, nextSprint: 1, phase: '', timerEndsAt: 0, readyCount: 0, moreCount: 0, expanded: '', vote: '' });
-    this.state.chair = new ChairState({ rider: '', ...CHAIR_HOME });
     // A retro left open by a previous run resumes in the phase and with the timer that it had.
     this.director.load();
     this.setTimestep((elapsed) => this.tick(elapsed / 1000), TICK_MS);
   }
 
   override onJoin(client: Client, options: unknown, auth?: { address?: string }): void {
-    const { character } = entrySchema.parse(options);
+    const { character, knowsLaterState } = entrySchema.parse(options);
+    if (knowsLaterState) {
+      this.laterState ??= laterStateView(this.state);
+      client.view = this.laterState;
+    }
     const start = this.spawnPoint();
     const person = new Person({ name: '', look: '', ...start, online: true });
     dress(person, character);
@@ -158,7 +170,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     const person = this.state.people.get(client.sessionId);
     if (person) {person.online = false;}
     // Nobody steers the chair of a lost connection, so it is free for the others at once.
-    this.chair.leave(client.sessionId);
+    this.chairs.leave(client.sessionId);
     this.director.recount();
     this.allowReconnection(client, RECONNECTION_SECONDS);
   }
@@ -178,7 +190,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
   override onLeave(client: Client): void {
     // This runs once the reconnection window is over too, so a lost connection keeps the role for as long as it keeps its place.
     this.coffee.wearOff(client.sessionId);
-    this.chair.leave(client.sessionId);
+    this.chairs.leave(client.sessionId);
     this.state.people.delete(client.sessionId);
     this.guests.delete(client.sessionId);
     this.throttles.leave(client.sessionId);
@@ -186,13 +198,15 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     this.deps.images?.tickets.revoke(client.sessionId);
     this.director.forget(client.sessionId);
     this.director.recount();
+    if (this.state.people.size === 0) {this.throwables.clear();}
   }
 
   private tick(seconds: number): void {
     this.chaos.tick();
     this.ducks.tick(seconds);
     this.coffee.tick();
-    this.chair.tick();
+    this.chairs.tick();
+    this.throwables.tick();
   }
 
   private spawnPoint(): Point {

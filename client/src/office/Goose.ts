@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 import { es } from '../ui/es.ts';
 import { setDepthIfChanged } from './depth.ts';
 import { effectsOf } from './Effects.ts';
-import { shadowTexture } from './textures.ts';
+import { Shadow } from './shadows.ts';
 import { Track } from './Track.ts';
 import { GooseTrail, type Emit } from './trails.ts';
 
@@ -15,6 +15,7 @@ const POSE = { strideA: 0, strideB: 1, strideC: 2, strideD: 3, quiet: 4, loud: 5
 const STEPS = { chase: [POSE.strideA, POSE.strideB, POSE.strideC, POSE.strideD], honk: [POSE.quiet, POSE.loud] };
 const RATES = { chase: 12, honk: 5 };
 const SHADOW_WIDTH = 30;
+const STANDING_HEIGHT = 34;
 const MIDDLE_HEIGHT = 18;
 /** Where its honk is written over it, over everything else, and how long it stays. */
 const HONK_LIFT = 46;
@@ -24,7 +25,7 @@ const HONK_MS = 1200;
 /** Draws the goose. It charges while it moves, and stands honking while it does not. */
 export class Goose {
   private readonly sprite: Phaser.GameObjects.Sprite;
-  private readonly shadow: Phaser.GameObjects.Image;
+  private readonly shadow: Shadow;
   private readonly track: Track;
   private readonly honk: Phaser.GameObjects.Text;
   private direction: Direction = 'up';
@@ -44,7 +45,7 @@ export class Goose {
         scene.anims.create({ key, frames: STEPS[name].map((step) => ({ key: 'goose', frame: row * COLUMNS + step })), frameRate: RATES[name], repeat: -1 });
       }
     }
-    this.shadow = scene.add.image(at.x, at.y, shadowTexture(scene, SHADOW_WIDTH)).setDepth(1);
+    this.shadow = new Shadow(scene, at, SHADOW_WIDTH, STANDING_HEIGHT);
     this.sprite = scene.add.sprite(at.x, at.y, 'goose', 0).setOrigin(0.5, FEET_ROW / FRAME).setDepth(at.y);
     this.honk = scene.add
       .text(at.x, at.y - HONK_LIFT, es.goose.honk, { fontFamily: '"Pixelify Sans Variable", monospace', fontSize: '12px', color: '#271920', backgroundColor: '#fdf8ee', padding: { x: 5, y: 2 }, resolution: 4 })
@@ -76,7 +77,7 @@ export class Goose {
     this.sprite.play(`goose:${moving ? 'chase' : 'honk'}:${this.direction}`, true);
     this.sprite.setPosition(next.x, next.y - float);
     setDepthIfChanged(this.sprite, next.y);
-    this.shadow.setPosition(next.x, next.y - 1);
+    this.shadow.moveTo(next.x, next.y, float > 0);
   }
 
   destroy(): void {

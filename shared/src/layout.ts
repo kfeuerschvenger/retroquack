@@ -25,8 +25,23 @@ export interface Place {
   obstacle?: Obstacle;
 }
 
-/** Where the rolling chair starts, and where it goes back to when it was left in a bad place. */
-export const CHAIR_HOME: Point = { x: 130, y: 190 };
+/**
+ * The rolling chairs, by the upper, the middle and the lower desk. The server, the protocol, the registry of objects and the scene all build theirs from this list, so another chair is one line here, one ramp in `UPHOLSTERY` of `tools/pixelart/office.py` and its colour in `es.chair.colours` of the client. `row` is its row in the chair sheet, and `home` is where it starts and where it goes back to when it was left in the way.
+ */
+export const CHAIRS = [
+  { id: 'purpleChair', row: 0, home: { x: 130, y: 190 } },
+  { id: 'redChair', row: 1, home: { x: 146, y: 386 } },
+  { id: 'greenChair', row: 2, home: { x: 150, y: 556 } },
+] as const;
+
+export type Chair = (typeof CHAIRS)[number];
+export type ChairId = Chair['id'];
+export const CHAIR_IDS: readonly ChairId[] = CHAIRS.map(({ id }) => id);
+
+export const isChairId = (value: string): value is ChairId => (CHAIR_IDS as readonly string[]).includes(value);
+
+/** A chair moves, so it takes no floor and its place is only where it starts. */
+const CHAIR_PLACES = Object.fromEntries(CHAIRS.map(({ id, home }) => [id, { at: home, spot: home }])) as Record<ChairId, Place>;
 
 /**
  * Every object that people use: where it is, where to stand to use it, and what it takes of the floor. It is the one place that the layout, the path finding and the interface read, so an object that is added here is on the floor, walkable around and reachable.
@@ -46,10 +61,9 @@ export const PLACES = {
   redButton: { at: { x: 282, y: 387 }, spot: { x: 282, y: 405 }, obstacle: { x: 267, y: 371, width: 30, height: 16 } },
   /** The duck crate stands on the open floor at the lower right, below the meeting table and clear of the vote zones. */
   duckCrate: { at: { x: 860, y: 500 }, spot: { x: 860, y: 518 }, obstacle: { x: 842, y: 484, width: 36, height: 16 } },
-  /** The coffee machine is the counter against the wall, at the right of the water cooler. The counter is furniture with its own obstacle. */
-  coffee: { at: { x: 800, y: 138 }, spot: { x: 800, y: 156 } },
-  /** The rolling chair by the upper left desk. It moves, so it takes no floor and these are only where it starts. */
-  chair: { at: CHAIR_HOME, spot: CHAIR_HOME },
+  /** The coffee machine is the counter against the wall, at the right of the water cooler. The counter is furniture with its own obstacle. A character stands in front of the machine, which is on the left of the counter. */
+  coffee: { at: { x: 800, y: 138 }, spot: { x: 782, y: 156 } },
+  ...CHAIR_PLACES,
 } as const satisfies Record<string, Place>;
 
 export type PlaceId = keyof typeof PLACES;
@@ -60,7 +74,7 @@ const MARK = { crack: 0, pictureTrace: 1, socket: 2, scuff: 3, longScuff: 4 } as
 
 export const WALL_PROPS: readonly Prop[] = [
   { sprite: 'window', x: 130, y: 74 },
-  { sprite: 'clock', x: 530, y: 42 },
+  { sprite: 'clock-face', x: 530, y: 42 },
   { sprite: 'poster', x: 640, y: 66 },
   { sprite: 'window', x: 800, y: 74 },
   { sprite: MARKS, frame: MARK.crack, x: 680, y: 34 },
@@ -79,9 +93,9 @@ const DESK = { tidy: 0, ringed: 1, old: 2 } as const;
 const PLANTS = 'plants';
 const PLANT = { leafy: 0, cactus: 1, longLeaves: 2, dry: 3 } as const;
 const COMPUTERS = 'computers';
-const COMPUTER = { monitor: 0, laptop: 1 } as const;
+export const COMPUTER = { monitor: 0, laptop: 1 } as const;
 const MUGS = 'mugs';
-const MUG = { red: 0, duck: 1, green: 2, purple: 3 } as const;
+export const MUG = { red: 0, duck: 1, green: 2, purple: 3 } as const;
 /** The mug that people carry after they used the coffee machine. */
 export const CARRIED_MUG = { sprite: MUGS, frame: MUG.red } as const;
 const PAPERS = 'papers';
@@ -94,7 +108,7 @@ export const PROPS: readonly Prop[] = [
   { sprite: MUGS, frame: MUG.red, x: 168, y: 114, lift: 41 },
   { sprite: PAPERS, frame: PAPER.messy, x: 94, y: 116, lift: 41 },
   { sprite: 'bookshelf', x: 292, y: 126, shadow: 66 },
-  { sprite: 'cooler', x: 690, y: 126, shadow: 28 },
+  { sprite: 'cooler-bubbles', frame: 0, x: 690, y: 126, shadow: 28 },
   { sprite: PLANTS, frame: PLANT.cactus, x: 926, y: 134, shadow: 34 },
   { sprite: 'sofa', x: 450, y: 372, shadow: 112 },
   { sprite: 'low-table', x: 450, y: 424, shadow: 74 },

@@ -16,8 +16,13 @@ const QUACK_SECONDS = 0.9;
 const SPIN_SECONDS = 1;
 /** Time frozen in surprise after a poke, before it runs away. */
 const STARTLED_SECONDS = 0.7;
+/** How long nothing has to happen around a duck before it may doze off, and the chance that a pause after that ends in a nap. */
+export const QUIET_BEFORE_NAP_SECONDS = 40;
+const NAP_CHANCE = 0.3;
+/** The pause of a duck that just woke, before it does anything else. */
+const WAKING_SECONDS = 1;
 
-/** Decides what one duck does, so that every browser shows the same duck. It strolls, dashes, quacks and spins, and it runs away when poked. */
+/** Decides what one duck does, so that every browser shows the same duck. It strolls, dashes, quacks and spins, and it runs away when poked. A duck that is told where it may nap also dozes off when nothing has happened for a while, and sleeps until something does. */
 export class DuckBrain {
   position: Point;
   private readonly floor: Pick<Floor, 'findPath'>;
@@ -27,21 +32,41 @@ export class DuckBrain {
   private rest = 0.5;
   private speed = STROLL_SPEED;
   private startled = false;
+  private readonly napsAt: ((at: Point) => boolean) | undefined;
+  private quiet = 0;
+  private sleeping = false;
 
-  constructor(floor: Pick<Floor, 'findPath'>, at: Point, emit: (event: DuckAct) => void, random: () => number = Math.random) {
+  constructor(floor: Pick<Floor, 'findPath'>, at: Point, emit: (event: DuckAct) => void, random: () => number = Math.random, napsAt?: (at: Point) => boolean) {
     this.floor = floor;
     this.position = at;
     this.emit = emit;
     this.random = random;
+    this.napsAt = napsAt;
+  }
+
+  get asleep(): boolean {
+    return this.sleeping;
+  }
+
+  /** Something happens around it: it wakes, and the quiet that it needs starts over. It answers whether that woke it. */
+  stir(): boolean {
+    const woke = this.sleeping;
+    this.sleeping = false;
+    this.quiet = 0;
+    if (woke) {this.rest = WAKING_SECONDS;}
+    return woke;
   }
 
   update(seconds: number): void {
+    if (this.sleeping) {return;}
+    this.quiet += seconds;
     if (this.path.length > 0) {this.walk(this.speed * seconds);}
     else if ((this.rest -= seconds) <= 0) {this.decide();}
   }
 
   /** Scares the duck. A duck that is already scared does not react again, so a burst of clicks gives one quack. */
   poke(): void {
+    this.stir();
     if (this.startled) {return;}
     this.startled = true;
     this.path = [];
@@ -51,6 +76,7 @@ export class DuckBrain {
 
   /** Stops where it is. It decides again after a short pause. */
   halt(): void {
+    this.stir();
     this.path = [];
     this.startled = false;
     this.rest = PAUSE_AFTER_WALK.base;
@@ -58,13 +84,21 @@ export class DuckBrain {
 
   /** Quacks and dashes away from whatever is at a point. */
   flee(from: Point): void {
+    this.stir();
     this.startled = false;
     const away = Math.atan2(this.position.y - from.y, this.position.x - from.x);
     this.go(DASH_SPEED, DASH_REACH.nearest, DASH_REACH.furthest, away);
     this.emit({ action: 'quack' });
   }
 
+  private dozesOff(): boolean {
+    const tired = !this.startled && this.quiet >= QUIET_BEFORE_NAP_SECONDS;
+    this.sleeping = tired && this.napsAt?.(this.position) === true && this.random() < NAP_CHANCE;
+    return this.sleeping;
+  }
+
   private decide(): void {
+    if (this.dozesOff()) {return;}
     const mood = this.random();
     if (this.startled || mood < MOOD_LIMITS.dash) {this.go(DASH_SPEED, DASH_REACH.nearest, DASH_REACH.furthest);}
     else if (mood < MOOD_LIMITS.stroll) {this.go(STROLL_SPEED, STROLL_REACH.nearest, STROLL_REACH.furthest);}

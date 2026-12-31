@@ -2,9 +2,12 @@ import { DIRECTIONS, facing, type Direction, type DuckEvent, type Point } from '
 import type Phaser from 'phaser';
 import { es } from '../ui/es.ts';
 import { setDepthIfChanged } from './depth.ts';
+import type { Doze } from './ambientFrames.ts';
+import { DozingLook } from './DozingLook.ts';
 import { arrivalPose, dropHeight, landsBetween, LEAVE_MS, leaveAlpha, type Arrival } from './duckRain.ts';
 import { effectsOf } from './Effects.ts';
-import { createGlow, shadowTexture } from './textures.ts';
+import { Shadow } from './shadows.ts';
+import { createGlow } from './textures.ts';
 import { Track } from './Track.ts';
 import { DuckTrail, type Emit } from './trails.ts';
 
@@ -24,8 +27,9 @@ const STEPS = {
   walk: [POSE.stepA, POSE.stepB, POSE.stepC, POSE.stepD],
   quack: [POSE.beak, POSE.beakWide, POSE.beak, POSE.stand],
 };
-/** The width of the shadow under the duck. */
+/** The width of the shadow under the duck, and how tall a duck stands. */
 const SHADOW_WIDTH = 20;
+const STANDING_HEIGHT = 22;
 /** How much faster or slower than the natural pace the walk may play. */
 const MIN_WALK_SCALE = 0.6;
 const MAX_WALK_SCALE = 3;
@@ -48,7 +52,7 @@ export class Duck {
   private readonly scene: Phaser.Scene;
   private readonly sprite: Phaser.GameObjects.Sprite;
   private readonly glow: Phaser.GameObjects.Image;
-  private readonly shadow: Phaser.GameObjects.Image;
+  private readonly shadow: Shadow;
   private readonly track: Track;
   private direction: Direction = 'down';
   private position: Point;
@@ -68,6 +72,8 @@ export class Duck {
   private readonly trail = new DuckTrail();
   private readonly raise: Emit = (burst, x, y) => effectsOf(this.scene).explode(burst, x, y);
   private drawnAt = Number.NEGATIVE_INFINITY;
+  /** Set while it sleeps. */
+  private dozing: DozingLook | null = null;
 
   constructor(scene: Phaser.Scene, at: Point, onPoke: () => void) {
     this.scene = scene;
@@ -87,7 +93,7 @@ export class Duck {
       }
     }
     if (!scene.textures.exists('duck-glow')) {createGlow(scene, 'duck-glow', 'duck', FRAME, FRAME);}
-    this.shadow = scene.add.image(at.x, at.y, shadowTexture(scene, SHADOW_WIDTH)).setDepth(1);
+    this.shadow = new Shadow(scene, at, SHADOW_WIDTH, STANDING_HEIGHT);
     this.glow = scene.add.image(at.x, at.y, 'duck-glow', 0).setAlpha(0);
     this.sprite = scene.add.sprite(at.x, at.y, 'duck', 0).setOrigin(0.5, FEET).setInteractive({ useHandCursor: true });
     this.sprite.on('pointerover', () => (this.hovered = true));
@@ -114,12 +120,32 @@ export class Duck {
     this.sprite.disableInteractive(true);
   }
 
+  /** Sleeps where the state says that it lies, or wakes when there is no such place. */
+  nap(at: Point | null): void {
+    if ((at === null) === (this.dozing === null)) {return;}
+    if (at) {
+      this.busy = 0;
+      this.hop = 0;
+      this.dozing = new DozingLook(this.scene, this.sprite, this.glow, at);
+    } else {
+      this.dozing?.wake();
+      this.dozing = null;
+    }
+  }
+
+  /** Breathes and dreams, while it sleeps. */
+  doze(doze: Doze): void {
+    this.dozing?.show(doze);
+  }
+
   moveTo(target: Point, time: number): void {
     this.track.push(target, time);
   }
 
   act({ action }: DuckEvent): void {
     if (action === 'quack') {
+      // The message is heard before the state that says that it woke arrives.
+      this.nap(null);
       this.trail.quacked();
       this.quack();
     } else {this.spin();}
@@ -142,11 +168,25 @@ export class Duck {
     return this.leftAt !== null && time - this.leftAt >= LEAVE_MS;
   }
 
+  /** Where it stands on the floor, as it is drawn. */
+  get floor(): Point {
+    return this.position;
+  }
+
   /** The point of the body that a light is centred on. */
   get middle(): Point {
     this.centre.x = this.sprite.x;
     this.centre.y = this.sprite.y - MIDDLE_HEIGHT;
     return this.centre;
+  }
+
+  /** Walks or stands, as fast as it moves. */
+  private gait(dx: number, dy: number, speed: number): void {
+    const { sprite } = this;
+    const walking = speed > 1;
+    if (walking) {this.direction = facing(dx, dy, this.direction);}
+    sprite.anims.timeScale = walking ? Math.max(MIN_WALK_SCALE, Math.min(MAX_WALK_SCALE, speed / STROLL_SPEED)) : 1;
+    sprite.play(`duck:${walking ? 'walk' : 'idle'}:${this.direction}`, true);
   }
 
   /** `float` is how far over the floor it is drawn, while the shadow stays on it. */
@@ -161,28 +201,25 @@ export class Duck {
     if (landsBetween(this.arrival, this.drawnAt, time)) {this.raise('landing', next.x, next.y);}
     this.drawnAt = time;
     this.busy -= seconds;
-    if (this.busy <= 0) {
-      const walking = speed > 1;
-      if (walking) {this.direction = facing(dx, dy, this.direction);}
-      sprite.anims.timeScale = walking ? Math.max(MIN_WALK_SCALE, Math.min(MAX_WALK_SCALE, speed / STROLL_SPEED)) : 1;
-      sprite.play(`duck:${walking ? 'walk' : 'idle'}:${this.direction}`, true);
-    }
+    if (this.busy <= 0 && !this.dozing) {this.gait(dx, dy, speed);}
     this.hop = Math.max(0, this.hop - seconds);
     const { x, y } = this.position;
     const height = Math.round(Math.abs(Math.sin((this.hop / HOP_SECONDS) * Math.PI * 2)) * HOP_HEIGHT);
     const lift = this.enter(time);
     sprite.setPosition(x, y - height - float - lift);
     setDepthIfChanged(sprite, lift > 0 ? FALL_DEPTH : y);
-    this.shadow.setPosition(x, y - 1);
+    this.shadow.moveTo(x, y, this.hop > 0 || float > 0 || lift > 0);
     this.glow
       .setFrame(sprite.frame.name)
       .setPosition(sprite.x, sprite.y - FRAME * (FEET - 0.5))
       .setAlpha(this.hovered ? 1 : 0);
     setDepthIfChanged(this.glow, y - 0.5);
+    this.dozing?.follow(sprite);
   }
 
   /** Takes it off the floor. */
   destroy(): void {
+    this.dozing?.destroy();
     this.sprite.destroy();
     this.glow.destroy();
     this.shadow.destroy();
@@ -224,8 +261,8 @@ export class Duck {
     this.busy = ACT_SECONDS;
     for (const [index, direction] of SPIN.entries()) {
       this.scene.time.delayedCall(index * SPIN_STEP_MS, () => {
-        // The duck may have left the floor since.
-        if (!this.sprite.active) {return;}
+        // The duck may have left the floor since, or dozed off.
+        if (!this.sprite.active || this.dozing) {return;}
         this.direction = direction;
         this.sprite.play(`duck:idle:${direction}`);
       });

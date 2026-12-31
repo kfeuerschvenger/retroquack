@@ -1,13 +1,13 @@
-import { BUMP_DISTANCE, BUMP_PAIR_MS, CHAIR_HOME, CHAIR_IDLE_HOME_MS, CHAIR_REACH, CHAIR_RIDE_MS, PLACES, VOTE_OPTIONS_MAX, voteZones, type OfficeRoomState, type Point } from '@retroquack/shared';
+import { BUMP_DISTANCE, BUMP_PAIR_MS, CHAIR_IDLE_HOME_MS, CHAIR_REACH, CHAIR_RIDE_MS, isChairId, PLACES, VOTE_OPTIONS_MAX, voteZones, type ChairState, type OfficeRoomState, type Point } from '@retroquack/shared';
 import type { ChaosDesk } from './ChaosDesk.ts';
 
 /** How near the spot of an object a parked chair is in its way. */
 const SPOT_CLEARANCE = 40;
 
-/** Where people stand to use the other objects. */
-const SPOTS: readonly Point[] = Object.entries(PLACES).flatMap(([id, { spot }]) => (id === 'chair' ? [] : [spot]));
+/** Where people stand to use the other objects. The chairs are not among them, since one chair is never in the way of itself. */
+const SPOTS: readonly Point[] = Object.entries(PLACES).flatMap(([id, { spot }]) => (isChairId(id) ? [] : [spot]));
 
-const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+export const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** The floor of the vote zones with the gaps between them, at their widest, which is with the most options. */
 const VOTE_FLOOR = voteZones(VOTE_OPTIONS_MAX).reduce((all, zone) => ({ ...all, width: zone.x + zone.width - all.x }));
@@ -23,34 +23,46 @@ export interface RollingChairDeps {
   now: () => number;
   /** The last position that the server accepted from a person. */
   positionOf: (session: string) => Point | undefined;
-  /** Tells the room that the chair ran into somebody. */
+  /** Tells the room that a chair ran into somebody. */
   bump: (session: string) => void;
 }
 
+/** What one chair needs of its own. */
+export interface RollingChairSetup {
+  /** Its part of the room state, which says who rides it and where it is. */
+  seat: ChairState;
+  home: Point;
+  /** The home that it can roll to, its own unless another chair takes it. */
+  freeHome: () => Point | undefined;
+}
+
 /**
- * The one rolling chair. Who rides it and where it is are in the room state, and the rest is kept here: when the ride ends, whom the rider bumped lately and since when the chair is free. The room-wide limit is that there is one rider.
+ * One rolling chair. Who rides it and where it is are in the room state, and the rest is kept here: when the ride ends, whom the rider bumped lately and since when the chair is free. It has one rider at most. That a person rides one chair at a time is up to whoever owns the chairs.
  */
 export class RollingChair {
   private readonly deps: RollingChairDeps;
+  private readonly seat: ChairState;
+  private readonly freeHome: () => Point | undefined;
   private rideEndsAt = 0;
   private freeSince = 0;
   /** Where the rider was at the last tick, so that only a chair that moves bumps. */
-  private last: Point = CHAIR_HOME;
+  private last: Point;
   /** Until when each pair of rider and person cannot bump again, by both session ids. */
   private readonly waits = new Map<string, number>();
 
-  constructor(deps: RollingChairDeps) {
+  constructor(deps: RollingChairDeps, { seat, home, freeHome }: RollingChairSetup) {
     this.deps = deps;
-    deps.chaos.onQuiet(() => this.getOff());
+    this.seat = seat;
+    this.freeHome = freeHome;
+    this.last = home;
   }
 
   /** Puts a person on the chair, when it is free and within their reach. It answers whether they got on. */
   getOn(session: string): boolean {
-    const { chair, people } = this.deps.state;
     const at = this.deps.positionOf(session);
-    const taken = chair.rider !== '' || !this.deps.chaos.allowed('chair');
-    if (taken || !at || !people.has(session) || distance(at, chair) > CHAIR_REACH) {return false;}
-    chair.rider = session;
+    const taken = this.seat.rider !== '' || !this.deps.chaos.allowed('chair');
+    if (taken || !at || !this.deps.state.people.has(session) || distance(at, this.seat) > CHAIR_REACH) {return false;}
+    this.seat.rider = session;
     this.rideEndsAt = this.deps.now() + CHAIR_RIDE_MS;
     this.last = at;
     this.follow(at);
@@ -59,7 +71,7 @@ export class RollingChair {
 
   /** The request of a person to get off, which only the rider can make. */
   dismount(session: string): void {
-    if (this.deps.state.chair.rider === session) {this.getOff();}
+    if (this.seat.rider === session) {this.getOff();}
   }
 
   /** Gets the rider off when they leave the office, and forgets their bumps. */
@@ -70,9 +82,18 @@ export class RollingChair {
     }
   }
 
+  /** The chair stays where it was left. */
+  getOff(): void {
+    if (this.seat.rider === '') {return;}
+    const at = this.deps.positionOf(this.seat.rider);
+    if (at) {this.follow(at);}
+    this.seat.rider = '';
+    this.freeSince = this.deps.now();
+  }
+
   /** Moves a ridden chair with its rider and bumps whom it runs into, or ends a ride whose time is up. A free chair only goes home when it was left in the way. */
   tick(): void {
-    const { rider } = this.deps.state.chair;
+    const { rider } = this.seat;
     if (rider === '') {
       this.goHome();
       return;
@@ -88,7 +109,7 @@ export class RollingChair {
     this.last = at;
   }
 
-  /** One distance to each other person, which is cheap for the only rider there is. */
+  /** One distance to each other person, which is cheap for the few riders that there can be. Another rider is a person like any other. */
   private bumpAround(rider: string, at: Point): void {
     const now = this.deps.now();
     for (const [session, person] of this.deps.state.people) {
@@ -102,24 +123,13 @@ export class RollingChair {
   }
 
   private follow({ x, y }: Point): void {
-    const { chair } = this.deps.state;
-    chair.x = Math.round(x);
-    chair.y = Math.round(y);
+    this.seat.x = Math.round(x);
+    this.seat.y = Math.round(y);
   }
 
-  /** The chair stays where it was left. */
-  private getOff(): void {
-    const { chair } = this.deps.state;
-    if (chair.rider === '') {return;}
-    const at = this.deps.positionOf(chair.rider);
-    if (at) {this.follow(at);}
-    chair.rider = '';
-    this.freeSince = this.deps.now();
-  }
-
-  /** A chair that was left in the way rolls home after a while. */
+  /** A chair that was left in the way rolls after a while to its home, or to another one while a chair takes its own. */
   private goHome(): void {
-    const { chair } = this.deps.state;
-    if (this.deps.now() >= this.freeSince + CHAIR_IDLE_HOME_MS && parkedBadly(chair)) {this.follow(CHAIR_HOME);}
+    const home = this.deps.now() >= this.freeSince + CHAIR_IDLE_HOME_MS && parkedBadly(this.seat) ? this.freeHome() : undefined;
+    if (home) {this.follow(home);}
   }
 }

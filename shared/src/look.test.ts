@@ -71,6 +71,12 @@ describe('paintedLayers', () => {
     expect(files.at(-1)).toBe('hat-wizard.png');
   });
 
+  it('marks what turns with the head, and nothing under a hood that covers the shoulders', () => {
+    const turning = (hat: string) => paintedLayers({ ...DEFAULT_LOOK, wear: { ...DEFAULT_LOOK.wear, hat: { piece: hat } } }).filter((layer) => layer.head).length;
+    expect(turning('wizard')).toBeGreaterThan(1);
+    expect(turning('hood')).toBe(0);
+  });
+
   it('gives the head the colour of the skin', () => {
     const head = paintedLayers({ ...DEFAULT_LOOK, skin: 'green' }).find((layer) => layer.file.startsWith('head-human'))!;
     expect(head.ramps[0].to).toBe(CATALOGUE.palettes.body.green);

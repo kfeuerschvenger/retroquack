@@ -1,5 +1,5 @@
 import type { ThrowKind } from '@retroquack/shared';
-import { OBJECT_IDS, type ActionId, type ObjectId, type WindowId } from '../objects/registry.ts';
+import { OBJECT_IDS, type ObjectId, type WindowId } from '../objects/registry.ts';
 
 /** A rectangle in CSS pixels, relative to the browser window. */
 export interface ScreenRect {
@@ -17,6 +17,12 @@ export interface Highlight {
   by: 'key' | 'pointer';
 }
 
+/** An object that this person was walking to and may no longer use, and why, in the words of its label. */
+export interface Refusal {
+  id: ObjectId;
+  reason: string;
+}
+
 /** What the interface needs to know about the office. */
 export interface OfficeState {
   /** Where each object is on screen. It is empty until the office is ready. */
@@ -30,14 +36,20 @@ export interface OfficeState {
   newsUnseen: boolean;
   /** What the next click on the floor throws, or null outside aim mode. */
   aim: ThrowKind | null;
+  /** The object that this person is walking to, to use it. */
+  heading: ObjectId | null;
+  /** The walk that was just refused on the way, which stays for a moment. */
+  refusal: Refusal | null;
 }
 
 /** Messages that happen once, with their payload. */
 interface OfficeEvents {
-  /** Someone asked to open the window of an object, from the office or from the interface. */
+  /** Someone used an object, which this person's character may have to walk to first. */
+  use: ObjectId;
+  /** This person pressed the red button, and whether the press was sent. One that would be refused is not. */
+  pressed: boolean;
+  /** The window of an object opens now, after its walk or straight from the interface. */
   open: WindowId;
-  /** Someone used an object that does not open a window, and its action is to run. */
-  act: ActionId;
   /** The window of an object is back inside it, so the object can close. */
   filed: WindowId;
   /** The keyboard focus entered the button of an object, or left it. */
@@ -54,7 +66,7 @@ type Listener<T> = (payload: T) => void;
 export class OfficeBridge {
   /** While true, the office ignores movement and clicks because a window is open. */
   private locked = false;
-  private state: OfficeState = { objects: {}, zones: [], highlight: null, hasMoved: false, newsUnseen: false, aim: null };
+  private state: OfficeState = { objects: {}, zones: [], highlight: null, hasMoved: false, newsUnseen: false, aim: null, heading: null, refusal: null };
   private readonly stateListeners = new Set<() => void>();
   private readonly layoutListeners = new Set<() => void>();
   private readonly eventListeners = new Map<keyof OfficeEvents, Set<Listener<never>>>();

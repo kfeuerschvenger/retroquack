@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { es } from '../ui/es.ts';
 import { LEAVE_MS } from './duckRain.ts';
 import { DuckFlock } from './DuckFlock.ts';
+import { Shadow } from './shadows.ts';
 
 vi.mock('./textures.ts', () => ({ createGlow: vi.fn(), shadowTexture: () => 'shadow' }));
 vi.mock('phaser', () => ({ default: {} }));
@@ -19,7 +20,10 @@ function picture() {
     active: true,
     frame: { name: 0 },
     depth: 0,
-    anims: { timeScale: 1 },
+    anims: { timeScale: 1, stop: vi.fn() },
+    setTexture: vi.fn(() => made),
+    setFlipX: vi.fn(() => made),
+    setVisible: vi.fn(() => made),
     on: vi.fn((event: string, listener: (...args: unknown[]) => void) => {
       listeners.set(event, listener);
       return made;
@@ -158,6 +162,17 @@ describe('the flock', () => {
     expect(bubbles[0]?.destroy).toHaveBeenCalledOnce();
   });
 
+  it('says where a duck stands only while it is there and can be poked', () => {
+    const { scene } = fakeScene();
+    const flock = new DuckFlock(scene, vi.fn());
+    flock.sync(stateWith(['resident']), 0, SETTLED);
+    expect(flock.pokeableAt('resident')).toEqual(expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }));
+    flock.sync(stateWith(['resident'], false, true), 66, SETTLED);
+    expect(flock.pokeableAt('resident')).toBeNull();
+    flock.sync(stateWith([]), 132, SETTLED);
+    expect(flock.pokeableAt('resident')).toBeNull();
+  });
+
   it('lets clicks through the ducks while they ignore pokes, and takes them again afterwards', () => {
     const { scene, spritesOf } = fakeScene();
     const flock = new DuckFlock(scene, vi.fn());
@@ -283,5 +298,93 @@ describe('what the birds raise', () => {
       for (let time = 0; time < 1500; time += 1000 / 60) {flock.update(time, tick, 0);}
       expect(raised().filter((burst) => burst === 'landing')).toHaveLength(clouds);
     }
+  });
+});
+
+describe('a sleeping duck', () => {
+  const napping = (asleep: boolean) =>
+    ({
+      ducks: new Map([['resident', { x: 100, y: 200, asleep }]]),
+      goose: { present: false, x: 0, y: 0 },
+      chaos: { focus: false },
+    }) as unknown as OfficeRoomState;
+
+  /** A flock with its duck asleep, its sprite and its "z", which is the last picture added. */
+  function asleep() {
+    const made = fakeScene();
+    const flock = new DuckFlock(made.scene, vi.fn());
+    flock.sync(napping(false), 0, SETTLED);
+    flock.sync(napping(true), 66, SETTLED);
+    const [sprite] = made.spritesOf('duck');
+    return { ...made, flock, sprite, z: made.images.at(-1) };
+  }
+
+  it('settles down with a "z" over it, and stops playing the walk and the idle of a duck', () => {
+    const { flock, sprite, z } = asleep();
+    expect(sprite?.setTexture).toHaveBeenCalledWith('duck-sleep', 0);
+    sprite?.play.mockClear();
+    flock.update(100, 0.016, 0);
+    expect(sprite?.play).not.toHaveBeenCalled();
+    expect(z?.setPosition).toHaveBeenLastCalledWith(104, 158);
+  });
+
+  it.each([[100, false], [800, true]])('faces the middle of the office from where it lies, whatever it looked at last (x %i)', (x, turned) => {
+    const { scene, spritesOf } = fakeScene();
+    const lying = { ...napping(true), ducks: new Map([['resident', { x, y: 200, asleep: true }]]) } as unknown as OfficeRoomState;
+    new DuckFlock(scene, vi.fn()).sync(lying, 0, SETTLED);
+    expect(spritesOf('duck')[0]?.setFlipX).toHaveBeenLastCalledWith(turned);
+  });
+
+  it('breathes and shows its "z" as it is told', () => {
+    const { flock, sprite, z } = asleep();
+    flock.doze({ breath: 1, z: 2 });
+    expect(sprite?.setFrame).toHaveBeenLastCalledWith(1);
+    expect(z?.setFrame).toHaveBeenLastCalledWith(2);
+    flock.doze({ breath: 0, z: null });
+    expect(z?.setVisible).toHaveBeenLastCalledWith(false);
+  });
+
+  it('gets up when the state says that it woke', () => {
+    const { flock, sprite, z } = asleep();
+    flock.sync(napping(false), 132, SETTLED);
+    expect(sprite?.setTexture).toHaveBeenLastCalledWith('duck', 0);
+    expect(z?.destroy).toHaveBeenCalledOnce();
+  });
+
+  it('gets up to quack, which is heard before the state arrives', () => {
+    const { flock, sprite, z } = asleep();
+    flock.act({ id: 'resident', action: 'quack' });
+    expect(z?.destroy).toHaveBeenCalledOnce();
+    expect(sprite?.play).toHaveBeenLastCalledWith('duck:quack:down');
+  });
+});
+
+
+describe('a spin that is heard late', () => {
+  it('does not get a sleeping duck back on its feet', () => {
+    const { scene, spritesOf } = fakeScene();
+    const flock = new DuckFlock(scene, vi.fn());
+    const napping = { ...stateWith(['resident']), ducks: new Map([['resident', { x: 100, y: 200, asleep: true }]]) } as unknown as OfficeRoomState;
+    flock.sync(napping, 0, SETTLED);
+    spritesOf('duck')[0]?.play.mockClear();
+    flock.act({ id: 'resident', action: 'spin' });
+    expect(spritesOf('duck')[0]?.play).not.toHaveBeenCalled();
+  });
+});
+
+describe('the shadow of a bird', () => {
+  it('is lifted while the birds float, and put down when they land', () => {
+    const moved = vi.spyOn(Shadow.prototype, 'moveTo');
+    const { scene } = fakeScene();
+    const flock = new DuckFlock(scene as unknown as Phaser.Scene, vi.fn());
+    const state = { ducks: new Map([['resident', { x: 100, y: 200, rain: false }]]), goose: { present: true, x: 300, y: 300 } } as unknown as OfficeRoomState;
+    flock.sync(state, 0, { falling: false, reducedMotion: false });
+    const lifted = (float: number) => {
+      moved.mockClear();
+      flock.update(100, 0.016, float);
+      return moved.mock.calls.map(([, , up]) => up);
+    };
+    expect([lifted(10), lifted(0)]).toEqual([[true, true], [false, false]]);
+    moved.mockRestore();
   });
 });

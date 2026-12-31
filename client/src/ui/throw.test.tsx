@@ -1,4 +1,4 @@
-import { THROW_FLIGHT_MS, THROW_INTERVAL_MS, THROW_REACH, THROW_SPLAT_MS } from '@retroquack/shared';
+import { THROW_INTERVAL_MS, THROW_REACH } from '@retroquack/shared';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,8 +6,6 @@ import { OfficeBridge } from '../bridge/officeBridge.ts';
 import { FakeRoom } from '../net/fakeRoom.ts';
 import { OfficeSession } from '../net/session.ts';
 import { throwRefusal, toggleAim } from '../objects/throwables.ts';
-import { arcPoint, throwPose } from '../office/throwArc.ts';
-import { ThrowView } from '../office/ThrowView.ts';
 import { snapAim, ThrowAim } from '../office/throwAim.ts';
 import { EmoteBar } from './EmoteBar.tsx';
 import { es } from './es.ts';
@@ -16,78 +14,6 @@ afterEach(cleanup);
 
 const FROM = { x: 0, y: 200 };
 const TO = { x: 200, y: 200 };
-
-describe('the arc of a throw', () => {
-  it('leaves the hand, rises and lands on the point', () => {
-    expect(arcPoint(FROM, TO, 0)).toEqual({ x: 0, y: 170 });
-    expect(arcPoint(FROM, TO, 1)).toEqual({ x: 200, y: 200 });
-    expect(arcPoint(FROM, TO, 0.5)).toEqual({ x: 100, y: 135 });
-  });
-
-  it('flies, then splats on who was hit for a while', () => {
-    const throwing = { from: FROM, to: TO, hit: 'luis' };
-    expect(throwPose(throwing, 0, false)).toEqual({ stage: 'flight', x: 0, y: 170 });
-    expect(throwPose(throwing, THROW_FLIGHT_MS, false)).toEqual({ stage: 'splat', scale: 0.5 });
-    expect(throwPose(throwing, THROW_FLIGHT_MS + THROW_SPLAT_MS - 1, false)).toEqual({ stage: 'splat', scale: 1 });
-    expect(throwPose(throwing, THROW_FLIGHT_MS + THROW_SPLAT_MS, false)).toEqual({ stage: 'done' });
-    expect(throwPose({ ...throwing, hit: null }, THROW_FLIGHT_MS, false)).toEqual({ stage: 'done' });
-  });
-
-  it('with reduced motion shows the projectile where it lands and a still splat', () => {
-    const throwing = { from: FROM, to: TO, hit: 'luis' };
-    expect(throwPose(throwing, 0, true)).toEqual({ stage: 'flight', ...TO });
-    expect(throwPose(throwing, THROW_FLIGHT_MS, true)).toEqual({ stage: 'splat', scale: 1 });
-  });
-});
-
-describe('the throws on screen', () => {
-  const view = () => {
-    const images: { destroy: ReturnType<typeof vi.fn>; setTexture: ReturnType<typeof vi.fn> }[] = [];
-    const chained = () => {
-      const made: Record<string, unknown> = {};
-      for (const name of ['setDepth', 'setVisible', 'setPosition', 'setTexture', 'setScale', 'clear', 'lineStyle', 'strokeCircle']) {made[name] = vi.fn(() => made);}
-      made.destroy = vi.fn();
-      return made as never;
-    };
-    const image = () => {
-      const made = chained();
-      images.push(made);
-      return made;
-    };
-    return { throws: new ThrowView({ add: { image, graphics: chained } } as never), images };
-  };
-  const thrown = { thrower: 'ana', kind: 'tomato', from: FROM, to: TO, hit: 'luis' } as const;
-
-  it('turns into the splat on who was hit and goes away', () => {
-    const { throws, images } = view();
-    const chestOf = () => TO;
-    throws.launch(thrown, 0);
-    throws.update(THROW_FLIGHT_MS, false, chestOf);
-    expect(images[0]?.setTexture).toHaveBeenCalledWith('splat-tomato');
-    throws.update(THROW_FLIGHT_MS + THROW_SPLAT_MS, false, chestOf);
-    expect(images[0]?.destroy).toHaveBeenCalledOnce();
-  });
-
-  it('vanishes in focus mode and during private writing, and stays otherwise', () => {
-    const { throws, images } = view();
-    throws.launch(thrown, 0);
-    throws.quiet(false, 'discussion');
-    expect(images[0]?.destroy).not.toHaveBeenCalled();
-    throws.quiet(true, 'discussion');
-    throws.launch(thrown, 0);
-    throws.quiet(false, 'writing');
-    expect(images.map((image) => image.destroy.mock.calls.length)).toEqual([1, 1]);
-  });
-
-  it('vanishes at once when cleared', () => {
-    const { throws, images } = view();
-    throws.launch(thrown, 0);
-    throws.clear();
-    throws.update(THROW_FLIGHT_MS, false, () => TO);
-    expect(images[0]?.destroy).toHaveBeenCalledOnce();
-    expect(images[0]?.setTexture).not.toHaveBeenCalled();
-  });
-});
 
 describe('the aim', () => {
   it('toggles with the button of its kind and moves to the other one', () => {

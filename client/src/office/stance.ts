@@ -6,7 +6,7 @@ export const RUNNING_CUPS = 2;
 export interface Posture {
   /** The cups of coffee that still work. */
   cups: number;
-  /** Whether the person sits on the chair. */
+  /** Whether the person sits on a chair. */
   seated: boolean;
   /** Whether the person is drawn over the floor, as in low gravity. */
   floating: boolean;
@@ -17,7 +17,7 @@ export interface Posture {
 }
 
 /**
- * The animation of a person in the office. The rider of the chair stays seated whatever else happens. Whoever has wings flies while floating, whether they move or not. Whoever floats without them and moves runs at any number of cups, so that they seem to run as hard as they can and get nowhere, since floating adds no speed.
+ * The animation of a person in the office. The rider of a chair stays seated whatever else happens. Whoever has wings flies while floating, whether they move or not. Whoever floats without them and moves runs at any number of cups, so that they seem to run as hard as they can and get nowhere, since floating adds no speed.
  */
 export function stanceOf({ cups, seated, floating, moving, wings }: Posture): OfficeAnimation {
   if (seated) {return 'sit';}

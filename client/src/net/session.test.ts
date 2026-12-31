@@ -279,7 +279,7 @@ describe('entering the office', () => {
     const room = new FakeRoom();
     sdk.join.mockResolvedValue(room);
     const session = await enterOffice('patito', character);
-    expect(sdk.join).toHaveBeenCalledWith('office', { key: 'patito', character }, expect.anything());
+    expect(sdk.join).toHaveBeenCalledWith('office', { key: 'patito', character, knowsLaterState: true }, expect.anything());
     expect(session.id).toBe('me');
   });
 

@@ -1,7 +1,7 @@
 import { CATALOGUE, coffeeSpeed, DEFAULT_LOOK, DIRECTIONS, WALK_SPEED } from '@retroquack/shared';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
-import { FLIGHT_PACE, hasWings, OFFICE_ANIMATIONS, OFFICE_PLAYBACK, officeAnimations, officeFrameArea, officeFrameIndex, officeFrames, officeSheetArea, poseOf } from './officeSheet.ts';
+import { FLIGHT_PACE, hasWings, OFFICE_ANIMATIONS, OFFICE_PLAYBACK, officeAnimations, officeFrameArea, officeFrameIndex, officeFrames, officeGlanceIndex, officeSheetArea, poseOf } from './officeSheet.ts';
 import { addSheet } from './textures.ts';
 
 const numbers = officeFrames(true).map((_, number) => number);
@@ -10,14 +10,14 @@ const grounded = numbers.slice(0, officeFrames(false).length);
 describe('the frames of the sheet of the office', () => {
   it('are the ones that the office plays, each one once', () => {
     const played = OFFICE_ANIMATIONS.flatMap((animation) => DIRECTIONS.flatMap((direction) => OFFICE_PLAYBACK[animation].steps.map((step) => `${animation} ${direction} ${step}`)));
-    const held = officeFrames(true).map(({ animation, direction, step }) => `${animation} ${direction} ${step}`);
+    const held = officeFrames(true).filter(({ body }) => !body).map(({ animation, direction, step }) => `${animation} ${direction} ${step}`);
     expect([...held].sort()).toEqual([...new Set(played)].sort());
   });
 
   it('give the number of a pose and the pose of a number', () => {
     expect(numbers.map((number) => {
-      const { animation, direction, step } = poseOf(number);
-      return officeFrameIndex(animation, direction, step);
+      const { animation, direction, step, body } = poseOf(number);
+      return body ? officeGlanceIndex(body, direction) : officeFrameIndex(animation, direction, step);
     })).toEqual(numbers);
   });
 
@@ -68,8 +68,8 @@ describe('the flap', () => {
 
 describe('the sheet of the office', () => {
   it.each([
-    [false, 88, 11],
-    [true, 104, 13],
+    [false, 92, 12],
+    [true, 108, 14],
   ])('holds its frames in 8 columns, with no frame outside it or over another (wings: %s)', (winged, count, rows) => {
     const sheet = officeSheetArea(winged);
     expect(officeFrames(winged)).toHaveLength(count);
@@ -88,6 +88,19 @@ describe('the sheet of the office', () => {
     const { width, height: tall } = officeSheetArea(true);
     addSheet(scene as unknown as Phaser.Scene, 'look', { width, height: tall } as HTMLCanvasElement);
     const cut = add.mock.calls.map(([number, , x, y, width, height]) => [number, { x, y, width, height }]);
-    expect(cut).toEqual(numbers.map((number) => [number, officeFrameArea(number)]));
+    // The last row is not full, and its empty cells are cut as well.
+    expect(cut.slice(0, numbers.length)).toEqual(numbers.map((number) => [number, officeFrameArea(number)]));
+  });
+});
+
+describe('a glance', () => {
+  const glances = officeFrames(false).filter(({ body }) => body);
+
+  it('turns a head to each side over a body that looks down, and to the front over one that looks to a side', () => {
+    expect(glances.map(({ body, direction }) => `${body} ${direction}`)).toEqual(['left down', 'down left', 'down right', 'right down']);
+  });
+
+  it('refuses one that nobody makes', () => {
+    expect(() => officeGlanceIndex('up', 'left')).toThrow('Unknown glance');
   });
 });

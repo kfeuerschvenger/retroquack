@@ -98,15 +98,15 @@ describe('the layout of the board on a short window', () => {
 });
 
 describe('opening the board', () => {
-  it('opens from its label in the office', async () => {
+  it('is asked for from its label in the office, which may walk there first', async () => {
     const bridge = new OfficeBridge();
     bridge.update({ objects: { board }, highlight: { id: 'board', by: 'pointer' } });
-    const opened = vi.fn();
-    bridge.on('open', opened);
+    const used = vi.fn();
+    bridge.on('use', used);
     render(<ObjectLabel bridge={bridge} id="board" />);
     expect(screen.getByText(es.objects.board.name)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: new RegExp(es.objects.board.action) }));
-    expect(opened).toHaveBeenCalledWith('board');
+    expect(used).toHaveBeenCalledWith('board');
   });
 
   it('opens from the button that is always on screen', async () => {

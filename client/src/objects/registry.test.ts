@@ -1,19 +1,19 @@
-import { PLACES } from '@retroquack/shared';
+import { CHAIR_IDS, CHAIRS, isChairId, PLACES } from '@retroquack/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { OfficeBridge } from '../bridge/officeBridge.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { WINDOWS } from '../ui/windows.ts';
-import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, runAction, triggerObject, usableBy, usableNow, WINDOW_IDS, type ObjectContext } from './registry.ts';
+import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, runAction, spokenName, triggerObject, usableBy, usableNow, WINDOW_IDS, type ObjectContext } from './registry.ts';
 
 describe('the registry of objects', () => {
   it('declares every place of the layout, in the order in which they are offered', () => {
     expect(OBJECT_IDS).toEqual(Object.keys(PLACES));
-    expect(OBJECT_IDS).toEqual(['board', 'cabinet', 'wardrobe', 'news', 'feedback', 'gong', 'redButton', 'duckCrate', 'coffee', 'chair']);
+    expect(OBJECT_IDS).toEqual(['board', 'cabinet', 'wardrobe', 'news', 'feedback', 'gong', 'redButton', 'duckCrate', 'coffee', 'purpleChair', 'redChair', 'greenChair']);
   });
 
   it('has a window for each object that opens one, and only for those', () => {
     expect(Object.keys(WINDOWS).sort()).toEqual([...WINDOW_IDS].sort());
-    expect(WINDOW_IDS).toEqual(OBJECT_IDS.filter((id) => id !== 'gong' && id !== 'redButton' && id !== 'duckCrate' && id !== 'coffee' && id !== 'chair'));
+    expect(WINDOW_IDS).toEqual(OBJECT_IDS.filter((id) => id !== 'gong' && id !== 'redButton' && id !== 'duckCrate' && id !== 'coffee' && !isChairId(id)));
   });
 
   it('names the pictures that the scene loads, one open picture for each window', () => {
@@ -36,37 +36,44 @@ describe('the registry of objects', () => {
       ['redButton', 'untilUsed'],
       ['duckCrate', 'untilUsed'],
       ['coffee', 'untilUsed'],
-      ['chair', 'untilUsed'],
+      ...CHAIR_IDS.map((id) => [id, 'untilUsed']),
     ]);
   });
 });
 
-describe('using an object', () => {
-  it('opens the window of an object that has one', () => {
-    const bridge = new OfficeBridge();
-    const opened = vi.fn();
-    const acted = vi.fn();
-    bridge.on('open', opened);
-    bridge.on('act', acted);
-    triggerObject(bridge, 'feedback');
-    expect(opened).toHaveBeenCalledWith('feedback');
-    expect(acted).not.toHaveBeenCalled();
+describe('the chairs in the registry', () => {
+  it('are declared from the layout, alike but for their colour and their row of the sheet', () => {
+    const declared = CHAIR_IDS.map(declarationOf);
+    expect(declared.map(({ label }) => label.name)).toEqual(['Silla con ruedas', 'Silla con ruedas', 'Silla con ruedas']);
+    expect(CHAIRS.map(({ id }) => spokenName(id))).toEqual(['Silla con ruedas morada', 'Silla con ruedas roja', 'Silla con ruedas verde']);
+    expect(declared.map(({ sprites }) => sprites.frame)).toEqual([0, 5, 10]);
+    expect(declared.map(({ kind, contact }) => [kind, contact])).toEqual(CHAIR_IDS.map(() => ['chair', true]));
   });
 
-  it('runs the action of an object that has none, without opening anything', () => {
+  it('are a sheet that the office loads as a sheet, and not as a single picture', () => {
+    expect(OBJECT_SPRITES).not.toContain('chairs');
+  });
+});
+
+describe('using an object', () => {
+  it('asks the office for every object alike, whether it opens a window or not', () => {
+    const bridge = new OfficeBridge();
+    const used = vi.fn();
+    const opened = vi.fn();
+    bridge.on('use', used);
+    bridge.on('open', opened);
+    triggerObject(bridge, 'feedback');
+    triggerObject(bridge, 'redButton');
+    expect(used.mock.calls).toEqual([['feedback'], ['redButton']]);
+    expect(opened).not.toHaveBeenCalled();
+  });
+
+  it('runs the action of an object that has one, and nothing for a window object', () => {
     // A red button that plays a sound is one declaration, and the office needs nothing else to use it.
     const press = vi.fn();
     const objects = { board: { use: { kind: 'window' } }, redButton: { use: { kind: 'action', run: press } } } as const;
-    const bridge = new OfficeBridge();
-    const opened = vi.fn();
-    const acted = vi.fn();
-    bridge.on('open', opened);
-    bridge.on('act', acted);
-    triggerObject(bridge, 'redButton' as never, objects);
-    expect(opened).not.toHaveBeenCalled();
-    expect(acted).toHaveBeenCalledWith('redButton');
-    const context = { session: {} as OfficeSession, bridge } satisfies ObjectContext;
-    runAction('redButton' as never, context, objects);
+    const context = { session: {} as OfficeSession, bridge: new OfficeBridge() } satisfies ObjectContext;
+    runAction('redButton', context, objects);
     expect(press).toHaveBeenCalledWith(context);
     runAction('board', context, objects);
     expect(press).toHaveBeenCalledOnce();
@@ -103,9 +110,9 @@ describe('the gong', () => {
 });
 
 describe('the red button', () => {
-  const sessionOf = (restEndsAt: number) => {
+  const sessionOf = (restEndsAt: number, { clockSynced = true, event = '' } = {}) => {
     const pressRedButton = vi.fn();
-    const session = { id: 'me', facilitator: '', pressRedButton, serverNow: () => 1000, state: { chaos: { focus: false, event: '', restEndsAt }, retro: { phase: '' } } } as unknown as OfficeSession;
+    const session = { id: 'me', facilitator: '', pressRedButton, serverNow: () => 1000, clockSynced, state: { chaos: { focus: false, event, restEndsAt }, retro: { phase: '' } } } as unknown as OfficeSession;
     return { session, pressRedButton };
   };
 
@@ -114,6 +121,33 @@ describe('the red button', () => {
     runAction('redButton', { session, bridge: new OfficeBridge() });
     expect(pressRedButton).toHaveBeenCalledOnce();
     expect(usableBy('redButton', false)).toBe(true);
+  });
+
+  it('answers a press that would be refused on this page, and sends nothing', () => {
+    const bridge = new OfficeBridge();
+    const pressed = vi.fn();
+    bridge.on('pressed', pressed);
+    for (const restEndsAt of [0, 5000]) {
+      const { session, pressRedButton } = sessionOf(restEndsAt);
+      runAction('redButton', { session, bridge });
+      expect(pressRedButton).toHaveBeenCalledTimes(restEndsAt === 0 ? 1 : 0);
+    }
+    expect(pressed.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it.each([
+    ['the rest is about to end', 2000, {}],
+    ['the clock of the server is not known yet', 60_000, { clockSynced: false }],
+  ])('sends a press that the server may accept, because %s', (_case, restEndsAt, about) => {
+    const { session, pressRedButton } = sessionOf(restEndsAt, about);
+    runAction('redButton', { session, bridge: new OfficeBridge() });
+    expect(pressRedButton).toHaveBeenCalledOnce();
+  });
+
+  it('does not send a press while an event runs, however little the page knows the time', () => {
+    const { session, pressRedButton } = sessionOf(0, { clockSynced: false, event: 'disco' });
+    runAction('redButton', { session, bridge: new OfficeBridge() });
+    expect(pressRedButton).not.toHaveBeenCalled();
   });
 
   it('does not count a refused press as a use, so that its arrow stays', () => {

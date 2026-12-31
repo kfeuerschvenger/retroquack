@@ -1,6 +1,7 @@
 export * from './archive.ts';
 export * from './catalogue.ts';
 export * from './chaos.ts';
+export * from './chairs.ts';
 export * from './changelog.ts';
 export * from './directions.ts';
 export * from './feedback.ts';
@@ -13,6 +14,7 @@ export * from './path.ts';
 export * from './protocol.ts';
 export * from './retro.ts';
 export * from './richText.ts';
+export * from './sight.ts';
 export * from './state.ts';
 export * from './throwables.ts';
 export * from './vote.ts';

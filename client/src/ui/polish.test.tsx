@@ -6,7 +6,7 @@ import { setMotionSetting } from '../net/motionSetting.ts';
 import type { RetroView } from '../net/useRetro.ts';
 import { countdownRect } from './countdownRect.ts';
 import { es } from './es.ts';
-import { MotionToggle } from './MotionToggle.tsx';
+import { MotionOptions } from './MotionOptions.tsx';
 import { OfficeWindow } from './OfficeWindow.tsx';
 import { RetroBar } from './RetroBar.tsx';
 import { RetroControls } from './RetroControls.tsx';
@@ -32,20 +32,22 @@ const controlProps = () => ({
   onStartTimer: vi.fn(async () => ({ action: 'timer', ok: true }) as const), onAddTime: vi.fn(), onStopTimer: vi.fn(), onStartVote: vi.fn(),
 });
 
-describe('the control of the animations', () => {
-  const button = (option: keyof typeof es.motion.options) => screen.getByRole('button', { name: es.motion.current(es.motion.options[option]) });
+describe('the choice of the animations', () => {
+  const option = (name: keyof typeof es.motion.options) => screen.getByRole<HTMLInputElement>('radio', { name: es.motion.options[name] });
 
-  it('cycles through the settings in order, names the one that holds and remembers it', async () => {
-    const view = render(<MotionToggle />);
-    for (const [from, to] of [['system', 'full'], ['full', 'reduced'], ['reduced', 'system']] as const) {
-      await userEvent.click(button(from));
-      expect(localStorage.getItem('retroquack.motion')).toBe(to);
-      expect(button(to).textContent).toBe(es.motion.current(es.motion.options[to]));
+  it('shows the three options as one group, chooses the one that is picked and remembers it', async () => {
+    const view = render(<MotionOptions />);
+    expect(screen.getByRole('group', { name: es.motion.label })).toBeTruthy();
+    expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('name'))).toEqual(['motion', 'motion', 'motion']);
+    for (const name of ['full', 'reduced', 'system'] as const) {
+      await userEvent.click(option(name));
+      expect(localStorage.getItem('retroquack.motion')).toBe(name);
+      expect(option(name).checked).toBe(true);
     }
-    await userEvent.click(button('system'));
+    await userEvent.click(option('reduced'));
     view.unmount();
-    render(<MotionToggle />);
-    expect(button('full')).toBeTruthy();
+    render(<MotionOptions />);
+    expect(option('reduced').checked).toBe(true);
   });
 });
 

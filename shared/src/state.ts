@@ -1,5 +1,8 @@
 import { schema, t, type SchemaType } from '@colyseus/schema';
 
+/** What one connection receives of the fields behind `view()`. */
+export { StateView } from '@colyseus/schema';
+
 /** Someone in the office. The look is JSON text, because it changes rarely and always as a whole. */
 export const Person = schema(
   {
@@ -16,16 +19,21 @@ export const Person = schema(
 );
 export type Person = SchemaType<typeof Person>;
 
-export const DuckState = schema({ x: t.uint16(), y: t.uint16(), rain: t.boolean() }, 'DuckState');
+/** A duck on the floor. `asleep` is true while the resident duck naps, and no other duck has it. It is behind `view()`, so a page that does not know it never receives it. */
+export const DuckState = schema({ x: t.uint16(), y: t.uint16(), rain: t.boolean(), asleep: t.boolean().view() }, 'DuckState');
 export type DuckState = SchemaType<typeof DuckState>;
 
 /** The goose that chases the released ducks out. Its position means something only while it is present. */
 export const GooseState = schema({ present: t.boolean(), x: t.uint16(), y: t.uint16() }, 'GooseState');
 export type GooseState = SchemaType<typeof GooseState>;
 
-/** The rolling chair: the session id of who rides it, or an empty text while it is free, and where it is. */
+/** A rolling chair: the session id of who rides it, or an empty text while it is free, and where it is. */
 export const ChairState = schema({ rider: t.string(), x: t.uint16(), y: t.uint16() }, 'ChairState');
 export type ChairState = SchemaType<typeof ChairState>;
+
+/** What a throw left on the floor. It says nothing of who threw it. The browsers pick how it looks from its `id`, so all of them show the same. */
+export const MarkState = schema({ id: t.uint32(), kind: t.string(), x: t.uint16(), y: t.uint16() }, 'MarkState');
+export type MarkState = SchemaType<typeof MarkState>;
 
 /**
  * The retro that is open. Without one, `id` is an empty text. The title and subtitle come twice: as plain text, for labels and for anything that cannot show formatting, and as the stored document in JSON text, which is what the board draws. A subtitle document is empty text when there is no subtitle.
@@ -64,6 +72,10 @@ export type ChaosState = SchemaType<typeof ChaosState>;
 
 /**
  * Everything that all the browsers share. `ducks` holds every duck by its id. `facilitator` is the session id of the person who holds the role, or an empty text while it is vacant. It names a connection, never an identity, and it is cleared when that connection ends.
+ *
+ * `chairs` holds every rolling chair by its id. `chair` is the same object as one of them, for pages that know a single chair. `floorMarks` holds the marks of the throws by their id, the oldest first.
+ *
+ * A page decodes the state by the position of each field, and a field that it does not know garbles what it reads after it, people included. So a field is only added at the end of its structure and behind `view()`, which keeps it from every connection that did not ask for it.
  */
-export const OfficeRoomState = schema({ people: t.map(Person), ducks: t.map(DuckState), goose: t.ref(GooseState), facilitator: t.string(), retro: t.ref(RetroState), chaos: t.ref(ChaosState), chair: t.ref(ChairState) }, 'OfficeRoomState');
+export const OfficeRoomState = schema({ people: t.map(Person), ducks: t.map(DuckState), goose: t.ref(GooseState), facilitator: t.string(), retro: t.ref(RetroState), chaos: t.ref(ChaosState), chair: t.ref(ChairState), chairs: t.map(ChairState).view(), floorMarks: t.map(MarkState).view() }, 'OfficeRoomState');
 export type OfficeRoomState = SchemaType<typeof OfficeRoomState>;
