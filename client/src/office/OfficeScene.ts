@@ -1,5 +1,5 @@
 import {
-  CHAIRS, chairRiddenBy, DAYLIGHT, EMOTES, facing, isChairId, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, PLACES, PROPS, voteZones, WALL_HEIGHT, WORLD, frameSeconds, reportRoute, walkKeys, walkPath, travelSpeed,
+  CHAIRS, chairRiddenBy, DAYLIGHT, EMOTES, facing, isChairId, Floor, FLOOR_BOUNDS, MOVE_INTERVAL_MS, OBSTACLES, PLACES, voteZones, WALL_HEIGHT, WORLD, frameSeconds, reportRoute, walkKeys, walkPath, travelSpeed,
   type ChairId, type Point, type VoteZone,
 } from '@retroquack/shared';
 import Phaser from 'phaser';
@@ -8,6 +8,7 @@ import type { Highlight, OfficeBridge, ScreenRect } from '../bridge/officeBridge
 import { voteOf } from '../net/retroTexts.ts';
 import type { OfficeSession } from '../net/session.ts';
 import { declarationOf, OBJECT_IDS, OBJECT_SPRITES, triggerObject, usableNow, type ObjectId, type WindowId } from '../objects/registry.ts';
+import { AmbientLife } from './AmbientLife.ts';
 import { AttentionTurns } from './attentionTurns.ts';
 import { Avatar } from './Avatar.ts';
 import { addBackdrop } from './backdrop.ts';
@@ -20,6 +21,7 @@ import { EventShow, type LampWearer, type ShowFrame } from './EventShow.ts';
 import { beaconElapsed, eventView, floatHeight } from './eventView.ts';
 import { Furniture } from './Furniture.ts';
 import { ObjectResponses } from './ObjectResponses.ts';
+import { addProps, type PlacedProp } from './props.ts';
 import { isWithin, nearestYielding, REACH } from './reach.ts';
 import { warmShaders } from './shaderWarmup.ts';
 import { OFFICE_SHEETS } from './sheets.ts';
@@ -32,8 +34,8 @@ import { Track } from './Track.ts';
 const SHADOW_DEPTH = 1;
 const OFFICE_SPRITES = [
   'wall', 'window',
-  'daze', 'rug', 'clock',
-  'poster', 'bin', 'cooler', 'sofa', 'low-table', 'bookshelf', 'meeting-table', 'arrow', 'mirror-ball-1', 'mirror-ball-2', 'beacon-1', 'beacon-2', 'helmet-down', 'helmet-up', 'helmet-left', 'helmet-right',
+  'daze', 'rug', 'clock-face',
+  'poster', 'bin', 'sofa', 'low-table', 'bookshelf', 'meeting-table', 'arrow', 'mirror-ball-1', 'mirror-ball-2', 'beacon-1', 'beacon-2', 'helmet-down', 'helmet-up', 'helmet-left', 'helmet-right',
   // The pictures of the objects that people use are the ones that their declarations name.
   ...OBJECT_SPRITES,
   ...EMOTES.map((emote) => `emote-${emote}`),
@@ -91,6 +93,7 @@ export class OfficeScene extends Phaser.Scene {
   private readonly turns = new AttentionTurns();
   private throws!: ThrowView;
   private responses!: ObjectResponses;
+  private ambient!: AmbientLife;
   private throwAim!: ThrowAim;
   /** How far over the floor a running event makes things float. */
   private floating = 0;
@@ -137,7 +140,7 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.buildRoom();
+    const props = this.buildRoom();
     const { id, state } = this.session;
     const self = state.people.get(id);
     if (!self) {
@@ -160,6 +163,8 @@ export class OfficeScene extends Phaser.Scene {
     this.responses = new ObjectResponses(this, { session: this.session, bridge: this.bridge, object: (object) => this.find(object) });
     this.buildAtmosphere();
     this.show = new EventShow(this);
+    this.ambient = this.buildAmbient(props);
+    this.me.dropIn();
     this.listen();
     this.syncState();
     this.fitCamera();
@@ -184,6 +189,7 @@ export class OfficeScene extends Phaser.Scene {
     }
     this.updateEvent(now, seconds);
     this.responses.update(now);
+    this.ambient.update(now, this.reducedMotion);
     this.drawChairs();
     this.drawThrows(now);
     this.updateFurniture();
@@ -224,12 +230,14 @@ export class OfficeScene extends Phaser.Scene {
     this.flock.addGlows(this.glows);
   }
 
-  private buildRoom(): void {
+  private buildAmbient(props: readonly PlacedProp[]): AmbientLife {
+    const people = () => [this.me, ...[...this.colleagues.values()].map(({ avatar }) => avatar)];
+    return new AmbientLife(this, { session: this.session, props, people, ducks: this.flock });
+  }
+
+  private buildRoom(): PlacedProp[] {
     addBackdrop(this);
-    for (const prop of PROPS) {
-      if (prop.shadow) {this.addShadow(prop, prop.shadow);}
-      this.add.image(prop.x, prop.y, prop.sprite, prop.frame).setOrigin(0.5, 1).setDepth(prop.y + (prop.lift ?? 0));
-    }
+    const props = addProps(this);
     this.furniture = OBJECT_IDS.map((id) => {
       const { sprites, lift, arrow, shadow, kind } = declarationOf(id);
       const { at, spot } = PLACES[id];
@@ -240,10 +248,7 @@ export class OfficeScene extends Phaser.Scene {
     });
     this.zoneLayer = this.add.graphics().setDepth(ZONE_DEPTH);
     this.chairViews = CHAIRS.map(({ id, row }) => ({ id, view: new ChairView(this, this.find(id), row) }));
-  }
-
-  private addShadow(at: Point, width: number): void {
-    this.add.image(at.x, at.y - 1, shadowTexture(this, width)).setDepth(SHADOW_DEPTH);
+    return props;
   }
 
   private buildAtmosphere(): void {
@@ -331,6 +336,7 @@ export class OfficeScene extends Phaser.Scene {
       // With reduced motion the banner of focus mode is the only sign of a strike.
       this.session.on('gong', () => this.find('gong').strike(this.reducedMotion)),
       ...this.responses.listen(),
+      this.ambient.listen(),
     ];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.release, this);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.release, this);
@@ -403,6 +409,7 @@ export class OfficeScene extends Phaser.Scene {
       if (!colleague) {
         colleague = { avatar: new Avatar(this, person, false), track: new Track(person) };
         this.colleagues.set(key, colleague);
+        this.ambient.welcome(colleague.avatar);
       }
       colleague.avatar.describe(person.name, person.look, person.online, key === facilitator);
       colleague.avatar.cups = person.coffee ?? 0;
@@ -417,6 +424,7 @@ export class OfficeScene extends Phaser.Scene {
     this.throws.sync(state);
     this.flock.sync(state, now, { falling: rainIsFalling(state.chaos, this.session), reducedMotion: this.reducedMotion });
     this.responses.sync(state);
+    this.ambient.seen();
     this.drawZones();
   }
 

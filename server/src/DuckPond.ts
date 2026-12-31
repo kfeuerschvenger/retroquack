@@ -1,10 +1,14 @@
-import { CHAOS_EVENT_MS, DUCK_CAP, DUCK_LIFETIME_MS, DUCK_RAIN_COUNT, DUCK_RAIN_SETTLE_MS, DUCK_START, DuckState, FLOOR_BOUNDS, GOOSE_VISIT_MS, GooseState, PLACES, RESIDENT_DUCK_ID, type DuckEvent, type Floor, type OfficeRoomState, type Point } from '@retroquack/shared';
+import { CHAOS_EVENT_MS, DUCK_CAP, DUCK_LIFETIME_MS, DUCK_RAIN_COUNT, DUCK_RAIN_SETTLE_MS, DUCK_START, DuckState, FLOOR_BOUNDS, GOOSE_VISIT_MS, GooseState, inSight, PLACES, RESIDENT_DUCK_ID, type DuckEvent, type Floor, type OfficeRoomState, type Point } from '@retroquack/shared';
 import type { ChaosDesk } from './ChaosDesk.ts';
 import { DuckBrain } from './DuckBrain.ts';
 import { GooseBrain } from './GooseBrain.ts';
 
 /** How close the goose has to get to chase a duck off the floor. */
 const CATCH_REACH = 24;
+
+/** How near somebody has to come to wake a sleeping duck, and how near a throw has to land. */
+export const DUCK_WAKE_REACH = 80;
+export const DUCK_STARTLE_REACH = 70;
 
 /** How many places are tried for a rain duck before it lands where the resident one started. */
 const SPOT_ATTEMPTS = 20;
@@ -27,6 +31,8 @@ interface Visit {
   /** The id of the duck that it is after, or an empty text while it has none. */
   prey: string;
 }
+
+const within = (from: Point, to: Point, reach: number): boolean => Math.hypot(to.x - from.x, to.y - from.y) <= reach;
 
 export interface PondOptions {
   state: OfficeRoomState;
@@ -76,12 +82,19 @@ export class DuckPond {
     if (member && member.kind !== 'rain' && this.options.chaos.allowed('duckPoke')) {member.brain.poke();}
   }
 
+  /** Something landed on the floor. A resident duck near it wakes with a quack. */
+  disturb(at: Point): void {
+    const brain = this.members.get(RESIDENT_DUCK_ID)?.brain;
+    if (brain && within(brain.position, at, DUCK_STARTLE_REACH)) {this.rouse(brain);}
+  }
+
   /** Moves everything by one tick. In focus mode the only duck left sits still. */
   tick(seconds: number): void {
     if (!this.options.chaos.allowed('duckPoke')) {return;}
     this.weather();
     this.expire();
     this.hunt(seconds);
+    this.watch();
     const now = this.options.now();
     for (const [id, { brain, wakesAt }] of this.members) {
       if (now >= wakesAt) {brain.update(seconds);}
@@ -91,6 +104,32 @@ export class DuckPond {
         duck.y = Math.round(brain.position.y);
       }
     }
+    this.publishNap();
+  }
+
+  /** The resident duck stays awake through an event and a visit of the goose, and while somebody is near, who also wakes it. */
+  private watch(): void {
+    const brain = this.members.get(RESIDENT_DUCK_ID)?.brain;
+    if (!brain) {return;}
+    const { chaos, people } = this.options.state;
+    if (chaos.event !== '' || this.visit) {brain.stir();}
+    else if ([...people.values()].some((person) => within(brain.position, person, DUCK_WAKE_REACH))) {this.rouse(brain);}
+  }
+
+  private rouse(brain: DuckBrain): void {
+    if (brain.stir()) {this.send({ id: RESIDENT_DUCK_ID, action: 'quack' });}
+  }
+
+  /** Sends what a duck does, after writing whether the resident one sleeps: a page that heard it quack must not be told afterwards that it still does. */
+  private send(event: DuckEvent): void {
+    this.publishNap();
+    this.options.emit(event);
+  }
+
+  private publishNap(): void {
+    const duck = this.options.state.ducks.get(RESIDENT_DUCK_ID);
+    const asleep = this.members.get(RESIDENT_DUCK_ID)?.brain.asleep ?? false;
+    if (duck && duck.asleep !== asleep) {duck.asleep = asleep;}
   }
 
   /** How many ducks out of the crate are on the floor. */
@@ -99,13 +138,13 @@ export class DuckPond {
   }
 
   private add(id: string, kind: DuckKind, at: Point, leavesAt: number): void {
-    const { floor, emit, now, random, state } = this.options;
+    const { floor, now, random, state } = this.options;
     const rain = kind === 'rain';
     // Rain ducks only walk in straight lines, so that ten more of them never search for a path.
     const ground = rain ? { findPath: (from: Point, to: Point) => (floor.isClear(from, to) ? [to] : []) } : floor;
-    const brain = new DuckBrain(ground, at, (act) => emit({ id, ...act }), random);
+    const brain = new DuckBrain(ground, at, (act) => this.send({ id, ...act }), random, kind === 'resident' ? inSight : undefined);
     this.members.set(id, { brain, kind, leavesAt, wakesAt: rain ? now() + DUCK_RAIN_SETTLE_MS : 0 });
-    state.ducks.set(id, new DuckState({ x: at.x, y: at.y, rain }));
+    state.ducks.set(id, new DuckState({ x: at.x, y: at.y, rain, asleep: false }));
   }
 
   /** Lets the rain ducks fall once the beacon of their event is over, and takes them away when the event ends. */
@@ -209,5 +248,7 @@ export class DuckPond {
     this.sendAway();
     this.dry();
     for (const { brain } of this.members.values()) {brain.halt();}
+    // Nothing ticks in focus mode, so the state is told here.
+    this.publishNap();
   }
 }

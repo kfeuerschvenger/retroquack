@@ -10,7 +10,7 @@ const FLOOR_ROWS = (WORLD.height - WALL_HEIGHT) / TILE;
 const SIZES: Record<string, { width: number; height: number }> = {
   wall: { width: 32, height: 96 },
   rug: { width: 160, height: 96 },
-  clock: { width: 22, height: 22 },
+  'clock-face': { width: 22, height: 22 },
   poster: { width: 30, height: 40 },
   'wall-marks': { width: 24, height: 24 },
   'floor-tiles': { width: TILE, height: TILE },
@@ -67,7 +67,7 @@ describe('the pieces of the backdrop', () => {
 
   it('paint the wall, then the rug, then what hangs on the wall, over the floor', () => {
     const sprites = backdropPieces().map((piece) => piece.sprite).slice(COLUMNS * FLOOR_ROWS);
-    expect(sprites).toEqual([...Array<string>(COLUMNS).fill('wall'), 'rug', 'clock', 'poster', ...marks().map(() => 'wall-marks')]);
+    expect(sprites).toEqual([...Array<string>(COLUMNS).fill('wall'), 'rug', 'clock-face', 'poster', ...marks().map(() => 'wall-marks')]);
   });
 
   it('leave out the windows', () => {
@@ -82,7 +82,7 @@ describe('the backdrop of a scene', () => {
     expect([...made.values()]).toEqual([{ width: WORLD.width + 4, height: WORLD.height + 4 }]);
     expect(painted).toHaveLength(backdropPieces().length);
     expect(painted.find((piece) => piece.sprite === 'rug')).toEqual({ sprite: 'rug', frame: 0, x: RUG.x - 78, y: RUG.y - 46 });
-    expect(painted.find((piece) => piece.sprite === 'clock')).toEqual({ sprite: 'clock', frame: 0, x: 521, y: 22 });
+    expect(painted.find((piece) => piece.sprite === 'clock-face')).toEqual({ sprite: 'clock-face', frame: 0, x: 521, y: 22 });
     const [, mark] = marks();
     expect(painted.filter((piece) => piece.sprite === 'wall-marks')[1]).toEqual({ sprite: 'wall-marks', frame: mark?.frame, x: (mark?.x ?? 0) - 10, y: (mark?.y ?? 0) - 22 });
     expect(painted.filter((piece) => piece.sprite === 'wall').at(-1)).toEqual({ sprite: 'wall', frame: 0, x: WORLD.width - TILE + 2, y: 2 });

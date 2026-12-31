@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from PIL import Image
 
-from canvas import BLACK, INK, METAL, ORANGE, RED, WHITE, YELLOW, Canvas
+from canvas import BLACK, INK, METAL, ORANGE, RED, WHITE, YELLOW, Canvas, strip
 
 FRAME = 32
 # Per frame: body rise in pixels, left foot lift, right foot lift, beak open.
@@ -117,3 +117,72 @@ def incognito() -> Image.Image:
     c.rect(17, 29, 14, 1, METAL[0])
     c.outline(BLACK)
     return c.image()
+
+
+SHUT_EYE = """
+k..k
+.kk.
+"""
+
+
+def sleeping_duck(breath: int) -> Image.Image:
+    """The duck settled on its belly, its head turned back and its bill buried in its wing. A breath lifts it."""
+    c = Canvas(FRAME, FRAME)
+    c.ball(15, 23.5 - breath / 2, 11, 5.5 + breath / 2, BODY)
+    for step in range(3):
+        c.rect(26 + step // 2, 22 - step - breath, 4 - step, 1, YELLOW[3])
+    c.ball(12, 17.5 - breath, 6, 5.5, BODY)
+    c.ball(18, 23.5 - breath, 7, 3.2, [YELLOW[1], YELLOW[2], YELLOW[3]])
+    c.rect(14, 26 - breath, 10, 1, YELLOW[1])
+    # The head looks back at the tail: the shut eye and the bill are on that side, and feathers close over the tip.
+    c.rect(9, 22 - breath, 7, 1, YELLOW[1])
+    c.rect(16, 17 - breath, 5, 2, ORANGE[2])
+    c.rect(16, 19 - breath, 6, 1, ORANGE[1])
+    c.rect(17, 20 - breath, 5, 1, YELLOW[0])
+    c.rect(21, 18 - breath, 2, 3, YELLOW[2])
+    c.pattern(12, 15 - breath, SHUT_EYE.split(), {"k": INK})
+    c.outline()
+    return c.image()
+
+
+SMALL_Z = """
+zzzzz
+...z.
+..z..
+.z...
+zzzzz
+"""
+MIDDLE_Z = """
+zzzzzz
+....z.
+...z..
+..z...
+.z....
+zzzzzz
+"""
+LARGE_Z = """
+zzzzzzz
+.....z.
+....z..
+...z...
+..z....
+.z.....
+zzzzzzz
+"""
+# A "z" that grows as it rises: left, top and drawing, in a 16x24 frame.
+ZS = ((2, 17, SMALL_Z), (5, 9, MIDDLE_Z), (7, 1, LARGE_Z))
+
+
+def sleep_z(step: int) -> Image.Image:
+    """One "z" in the cream of the interface, with a dark outline so that it reads on the floor, wall and board."""
+    c = Canvas(16, 24)
+    left, top, drawing = ZS[step]
+    c.pattern(left, top, drawing.split(), {"z": WHITE})
+    c.outline()
+    return c.image()
+
+
+SHEETS = {
+    "duck-sleep": lambda: strip([sleeping_duck(breath) for breath in (0, 1)]),
+    "sleep-z": lambda: strip([sleep_z(step) for step in range(len(ZS))]),
+}

@@ -127,3 +127,23 @@ def puff_sheet() -> Image.Image:
 def feather_sheet() -> Image.Image:
     """One row for each colour, and one column for each way it tips."""
     return stacked([[feather(colour, pose).image() for pose in FEATHER_POSES] for colour in FEATHERS])
+
+
+# The column of each row of a wisp, from the top, in an 8x14 frame. The wave climbs one place on each frame.
+MUG_WAVE = (3, 4, 4, 3, 2, 2, 3, 4, 4, 3, 2, 2)
+MUG_STEAM_FRAMES = 4
+
+
+def mug_steam(step: int) -> Image.Image:
+    """A thin wisp over the mug, broken at its top. The game draws it faint."""
+    c = Canvas(8, 14)
+    for row in range(2, 13):
+        if row < 6 and (row + step) % 3 == 0:
+            continue
+        c.px(MUG_WAVE[(row + step * 3) % len(MUG_WAVE)], row, WHITE)
+    return c.image()
+
+
+def mug_steam_sheet() -> Image.Image:
+    """The frames of the wisp side by side."""
+    return strip([mug_steam(step) for step in range(MUG_STEAM_FRAMES)])

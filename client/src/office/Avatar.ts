@@ -4,12 +4,14 @@ import { SEAT_LIFT, showsDaze, staggerOffset } from './chairLook.ts';
 import type { LampWearer } from './EventShow.ts';
 import { shakeOffset, showsCup } from './coffeeLook.ts';
 import { setDepthIfChanged } from './depth.ts';
+import { arrivalPose, DROP_MS, dropHeight, landsBetween, type Arrival } from './duckRain.ts';
 import { effectsOf } from './Effects.ts';
 import { HitLook } from './hitLook.ts';
+import { breathAt, gestureAt, glanceOf, rhythmOf, type Gesture } from './idle.ts';
 import { looksOf, type LookTextures } from './looks.ts';
-import { FLAP_POSES, FLIGHT_PACE, officeFrameIndex, poseOf, type OfficeAnimation } from './officeSheet.ts';
+import { FLAP_POSES, FLIGHT_PACE, officeFrameIndex, officeGlanceIndex, poseOf, type OfficeAnimation } from './officeSheet.ts';
 import { isRetryable } from './paint.ts';
-import { stanceOf } from './stance.ts';
+import { RUNNING_CUPS, stanceOf } from './stance.ts';
 import { shadowTexture } from './textures.ts';
 import { PersonTrail, type Emit, type PersonMotion } from './trails.ts';
 
@@ -28,6 +30,13 @@ const BUBBLE_GAP = 12;
 const NAME_HEIGHT = 60;
 const BUBBLE_SECONDS = 2.6;
 const FLAP: OfficeAnimation = 'flap';
+const IDLE: OfficeAnimation = 'idle';
+/** From this many cups on a person trembles, and stands as still as the tremble lets them. */
+const TREMBLING_CUPS = RUNNING_CUPS + 1;
+/** Over the furniture while a person falls in. */
+const FALL_DEPTH = 940;
+/** A person whose look takes longer than this to be drawn has been seen to be there, and does not fall in. */
+const LATEST_DROP_MS = 4000;
 /** The pose in which wings are held still with reduced motion: the one that reads best as open. */
 const OPEN_WINGS = FLAP_POSES.spread;
 /** How long to wait before a failed download starts again. */
@@ -84,6 +93,23 @@ export class Avatar {
   private winged = false;
   private waving = false;
   private gone = false;
+  private moving = false;
+  /** Whether this person is connected. One who is away is drawn grey and holds still, which is what says so. */
+  private online = true;
+  /** Whether a bump, a throw or coffee has hold of the body. */
+  private shaken = false;
+  private readonly rhythm = rhythmOf(Math.random);
+  private breath: 0 | 1 = 0;
+  private gesture: Gesture = 'none';
+  /** The pixel that a stretch adds. */
+  private stretch = 0;
+  /** When this person was said to come in, while they have not fallen in yet. */
+  private enteredAt: number | null = null;
+  private arrival: Arrival | null = null;
+  private drop = 0;
+  /** How high over their place a person is while they fall in. */
+  private airborne = 0;
+  private joltedAt = 0;
   private readonly scene: Phaser.Scene;
   private readonly trail = new PersonTrail();
   /** What the trail is told. It is filled again on each frame. */
@@ -137,6 +163,7 @@ export class Avatar {
   describe(name: string, look: string, online: boolean, facilitator: boolean): void {
     const label = facilitator ? `${FACILITATOR_MARK} ${name}` : name;
     if (this.tag.text !== label) {this.tag.setText(label);}
+    this.online = online;
     this.sprite.setAlpha(online ? 1 : OFFLINE_CHARACTER_ALPHA);
     this.tag.setAlpha(online ? 1 : OFFLINE_NAME_ALPHA);
     this.cup.setAlpha(online ? 1 : OFFLINE_CHARACTER_ALPHA);
@@ -188,8 +215,73 @@ export class Avatar {
     this.flash(this.blows.flashing(time, reducedMotion));
     // One shake at a time, the stronger first, so that two never cancel each other out into a stutter.
     const jitter = staggerOffset(this.bumpedAt, time, reducedMotion) || this.blows.shake(time, reducedMotion) || shakeOffset(this.cups, time, reducedMotion);
-    if (jitter === this.jitter) {return;}
+    this.shaken = jitter !== 0 || this.white || this.daze.visible;
+    const height = this.fall(time, reducedMotion);
+    if (jitter === this.jitter && height === this.airborne) {return;}
     this.jitter = jitter;
+    this.airborne = height;
+    this.draw();
+  }
+
+  /** Comes in from above, once there is a character to see. */
+  dropIn(): void {
+    this.enteredAt = performance.now();
+    this.startFall();
+  }
+
+  private startFall(): void {
+    const entered = this.enteredAt;
+    if (entered === null || this.texture === null) {return;}
+    this.enteredAt = null;
+    const now = performance.now();
+    if (now - entered > LATEST_DROP_MS || document.hidden) {return;}
+    this.arrival = { since: now, style: 'fall' };
+    this.joltedAt = now;
+    this.drop = dropHeight(this.y, this.scene.cameras.main.worldView.y);
+  }
+
+  /** How high over their place a person is at a moment. It raises their dust where they land. */
+  private fall(time: number, reducedMotion: boolean): number {
+    const { arrival, joltedAt } = this;
+    this.joltedAt = time;
+    if (!arrival) {return 0;}
+    if (reducedMotion || time - arrival.since >= DROP_MS) {this.arrival = null;}
+    if (reducedMotion) {return 0;}
+    if (landsBetween(arrival, joltedAt, time)) {this.raise('landing', this.x, this.y);}
+    return arrivalPose(arrival, time, this.drop).lift;
+  }
+
+  /** Breathes, looks aside and stretches as the time says, when they stand with nothing else going on. */
+  idle(time: number, reducedMotion: boolean): void {
+    this.breath = reducedMotion ? 0 : breathAt(time, this.rhythm);
+    this.gesture = reducedMotion ? 'none' : gestureAt(time, this.rhythm);
+    if (!this.moving && !this.waving && this.stance(false) === IDLE) {this.stand();}
+  }
+
+  /** Whether nothing else has hold of the body. */
+  private get calm(): boolean {
+    const aloft = this.lift !== 0 || this.airborne !== 0;
+    return this.online && !aloft && this.cups < TREMBLING_CUPS && !this.shaken;
+  }
+
+  private stand(): void {
+    if (!this.texture) {return;}
+    const { calm } = this;
+    const frame = calm ? this.calmFrame() : officeFrameIndex(IDLE, this.direction, 0);
+    if (this.sprite.anims.isPlaying) {this.sprite.anims.stop();}
+    if (Number(this.sprite.frame.name) !== frame) {this.sprite.setFrame(frame);}
+    this.rise(calm && this.gesture === 'stretch' ? 1 : 0);
+  }
+
+  /** The frame of somebody at rest, who breathes or looks aside. */
+  private calmFrame(): number {
+    const facing = glanceOf(this.direction, this.gesture);
+    return facing === this.direction ? officeFrameIndex(IDLE, facing, this.breath) : officeGlanceIndex(this.direction, facing);
+  }
+
+  private rise(stretch: number): void {
+    if (stretch === this.stretch) {return;}
+    this.stretch = stretch;
     this.draw();
   }
 
@@ -213,24 +305,30 @@ export class Avatar {
     const { lamp } = this;
     lamp.dressed = this.texture !== null;
     lamp.frame = lamp.dressed ? Number(this.sprite.frame.name) : officeFrameIndex('idle', this.direction, 0);
-    // The helmet is on the head, so it shakes with the body.
+    // The helmet is on the head, so it shakes, stretches and falls with the body.
     lamp.x = this.x + this.jitter;
-    lamp.y = this.feet;
-    lamp.depth = this.y;
+    lamp.y = this.drawnFeet;
+    // A person who falls in is over the furniture, and so is what they wear.
+    lamp.depth = this.sprite.depth;
     lamp.alpha = this.sprite.alpha;
     return lamp;
   }
 
   private draw(): void {
     const { x, y } = this.ground;
-    const { feet } = this;
-    this.sprite.setPosition(x + this.jitter, feet);
-    setDepthIfChanged(this.sprite, y);
-    this.cup.setPosition(x + CUP_OFFSET.x, feet - CUP_OFFSET.y);
+    const { feet, drawnFeet } = this;
+    this.sprite.setPosition(x + this.jitter, drawnFeet);
+    setDepthIfChanged(this.sprite, this.airborne > 0 ? FALL_DEPTH : y);
+    this.cup.setPosition(x + CUP_OFFSET.x, drawnFeet - CUP_OFFSET.y);
     this.daze.setPosition(x, feet - NAME_HEIGHT - BUBBLE_GAP);
     this.shadow.setPosition(x, y - 1);
     this.tag.setPosition(x, feet - NAME_HEIGHT);
     this.bubble.setPosition(x, feet - NAME_HEIGHT - BUBBLE_GAP);
+  }
+
+  /** Where the character is drawn. Its name and its bubble stay where the feet are. */
+  private get drawnFeet(): number {
+    return this.feet - this.stretch - this.airborne;
   }
 
   /** Whether the person is in the air on their own wings. */
@@ -240,6 +338,7 @@ export class Avatar {
 
   /** Shows the character moving or still. A wave goes on until it ends, the person moves or takes off. */
   animate(moving: boolean, seconds: number, reducedMotion: boolean): void {
+    this.moving = moving;
     if (moving || this.flying) {this.waving = false;}
     if (this.bubbleLeft > 0 && (this.bubbleLeft -= seconds) <= 0) {this.bubble.setVisible(false);}
     if (!this.waving) {this.pose(moving, reducedMotion);}
@@ -304,6 +403,12 @@ export class Avatar {
 
   private play(action: OfficeAnimation, keepGoing = true): void {
     if (!this.texture) {return;}
+    // The standing pose is a frame that the clock of the office picks, and not an animation.
+    if (action === IDLE) {
+      this.stand();
+      return;
+    }
+    this.rise(0);
     const key = `${this.texture}:${action}:${this.direction}`;
     this.sprite.play(action === FLAP ? { key, startFrame: this.flapPhase() } : key, keepGoing);
   }
@@ -344,6 +449,7 @@ export class Avatar {
     this.waving = false;
     this.sprite.setTexture(key, 0).setVisible(true);
     this.play(this.stance(false), false);
+    this.startFall();
     if (previous !== null) {this.looks.release(previous);}
   }
 }

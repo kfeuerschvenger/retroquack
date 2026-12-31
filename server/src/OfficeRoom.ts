@@ -105,7 +105,7 @@ export class OfficeRoom extends Room<{ state: OfficeRoomState }> {
     this.coffee = new CoffeeBar({ state, chaos: this.chaos, now: () => deps.now() });
     this.chairs = new OfficeChairs({ state, chaos: this.chaos, now: () => deps.now(), positionOf: (session) => this.guests.get(session)?.guard.position, bump: (id) => this.broadcast('bump', { id }) });
     const marks = new FloorMarks(state, (mark) => this.laterState?.add(mark));
-    this.throwables = new Throwables({ state, chaos: this.chaos, marks, now: () => deps.now(), positionOf: (session) => this.guests.get(session)?.guard.position });
+    this.throwables = new Throwables({ state, chaos: this.chaos, marks, now: () => deps.now(), positionOf: (session) => this.guests.get(session)?.guard.position, landed: (at) => this.ducks.disturb(at) });
     this.role = new FacilitatorRole(state, deps, this.director, this.votes, { peers: () => this.clients, addressOf, vacated: () => this.chaos.endFocus() });
     const retro = new RetroDesk(deps, this.role, this.director, this.notes, this.votes);
     const features: RoomContext = {

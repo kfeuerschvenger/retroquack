@@ -9,6 +9,8 @@ export interface ThrowablesDeps {
   now: () => number;
   /** The last position that the server accepted from a person. */
   positionOf: (session: string) => Point | undefined;
+  /** Told where each throw comes down. */
+  landed: (at: Point) => void;
 }
 
 const rounded = ({ x, y }: Point): Point => ({ x: Math.round(x), y: Math.round(y) });
@@ -16,6 +18,7 @@ const rounded = ({ x, y }: Point): Point => ({ x: Math.round(x), y: Math.round(y
 /** A throw in the air: when it lands, and the mark that it then leaves, if any. */
 interface Flight {
   landsAt: number;
+  at: Point;
   mark: Landing | null;
 }
 
@@ -42,7 +45,7 @@ export class Throwables {
     const from = rounded(at);
     const to = rounded(target);
     const mark = this.deps.marks.reserve(kind, restPoint(kind, from, to));
-    this.inFlight.push({ landsAt: this.deps.now() + THROW_FLIGHT_MS, mark });
+    this.inFlight.push({ landsAt: this.deps.now() + THROW_FLIGHT_MS, at: to, mark });
     return { thrower: session, kind, from, to, hit: this.hitAt(session, to), mark: mark?.id ?? null };
   }
 
@@ -50,8 +53,10 @@ export class Throwables {
   tick(): void {
     const now = this.deps.now();
     while (this.inFlight.length > 0 && this.inFlight[0].landsAt <= now) {
-      const { mark } = this.inFlight.shift() as Flight;
-      if (mark && this.deps.chaos.allowed('throwable')) {this.deps.marks.add(mark);}
+      const { at: place, mark } = this.inFlight.shift() as Flight;
+      if (!this.deps.chaos.allowed('throwable')) {continue;}
+      this.deps.landed(place);
+      if (mark) {this.deps.marks.add(mark);}
     }
   }
 

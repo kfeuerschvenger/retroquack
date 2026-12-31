@@ -7,9 +7,11 @@ The bottom row of every standing piece is the line where it touches the floor, w
 
 from __future__ import annotations
 
+import math
+
 from PIL import Image
 
-from canvas import BLUE, GREEN, INK, METAL, ORANGE, PINK, PURPLE, RED, TEAL, WHITE, WOOD, YELLOW, Canvas, strip
+from canvas import BLUE, GREEN, INK, METAL, ORANGE, PINK, PURPLE, RED, TEAL, WHITE, WOOD, YELLOW, Canvas, grid, strip
 from desk_things import SPRITES as DESK_THINGS
 from furniture import SPRITES as VARIED_FURNITURE
 from plants import SPRITES as PLANTS
@@ -226,17 +228,68 @@ def cabinet(opened: bool) -> Image.Image:
     return c.image()
 
 
-def clock() -> Image.Image:
-    """A wall clock, 22x22."""
-    c = Canvas(22, 22)
+CLOCK_SIZE = 22
+# The pixel that the hands turn on. The dial is drawn around 10.5, and its ticks stand on column and row 10.
+PIVOT = 10
+# Length in pixels past the pivot, and colour, of the hour, the minute and the second hand.
+HANDS = ((3, INK), (5, INK), (6, RED[2]))
+
+
+def clock_dial() -> Canvas:
+    """The wall clock without its hands, and without its outline yet."""
+    c = Canvas(CLOCK_SIZE, CLOCK_SIZE)
     c.ball(10.5, 10.5, 9.4, 9.4, [RED[1], RED[2], RED[3]])
     c.ball(10.5, 10.5, 7.2, 7.2, [WHITE])
     for x, y in ((10, 4), (10, 16), (4, 10), (16, 10)):
         c.px(x, y, METAL[1])
+    return c
+
+
+def clock_face() -> Image.Image:
+    """The wall clock that the game draws its hands on."""
+    c = clock_dial()
+    c.outline()
+    return c.image()
+
+
+def clock() -> Image.Image:
+    """The wall clock stopped at three, which a page of 0.17.0 loads, 22x22."""
+    c = clock_dial()
     c.rect(10, 6, 1, 5, INK)
     c.rect(11, 10, 4, 1, INK)
     c.outline()
     return c.image()
+
+
+def line(x0: int, y0: int, x1: int, y1: int) -> list[tuple[int, int]]:
+    """The whole pixels of a straight line, by Bresenham."""
+    dx, dy = abs(x1 - x0), -abs(y1 - y0)
+    step_x, step_y = 1 if x0 < x1 else -1, 1 if y0 < y1 else -1
+    error, cells = dx + dy, [(x0, y0)]
+    while (x0, y0) != (x1, y1):
+        twice = 2 * error
+        if twice >= dy:
+            error, x0 = error + dy, x0 + step_x
+        if twice <= dx:
+            error, y0 = error + dx, y0 + step_y
+        cells.append((x0, y0))
+    return cells
+
+
+def hand(kind: int, position: int) -> Image.Image:
+    """One hand alone at one of the 60 positions of the dial, clockwise from twelve."""
+    length, colour = HANDS[kind]
+    angle = math.tau * position / 60
+    end = (PIVOT + round(length * math.sin(angle)), PIVOT - round(length * math.cos(angle)))
+    c = Canvas(CLOCK_SIZE, CLOCK_SIZE)
+    for x, y in line(PIVOT, PIVOT, *end):
+        c.px(x, y, colour)
+    return c.image()
+
+
+def clock_hands() -> Image.Image:
+    """A row for each hand, with its 60 positions."""
+    return grid([[hand(kind, position) for position in range(60)] for kind in range(len(HANDS))])
 
 
 def poster() -> Image.Image:
@@ -277,16 +330,32 @@ def bin_() -> Image.Image:
     return c.image()
 
 
-def cooler() -> Image.Image:
-    """A water cooler, 28x68."""
+# The big bubble of each frame of the cooler, as its left and top. The first frame has none.
+GLUGS = (None, (13, 17), (11, 12), (14, 7))
+# The specks in the water of the first frame. They rise by 4 on each frame and come round after 4 frames.
+SPECKS = ((11, 12), (15, 16), (12, 18))
+BUBBLE = """
+.ww.
+w..b
+w..b
+.bb.
+"""
+
+
+def cooler(step: int = 0) -> Image.Image:
+    """A water cooler, 28x68, at one moment of a glug. A page of 0.17.0 loads the first frame on its own."""
     c = Canvas(28, 68)
     c.ball(13.5, 9, 9, 8, BLUE[2:])
     c.rect(5, 9, 18, 14, BLUE[3])
     c.rect(5, 9, 3, 14, BLUE[4])
     c.rect(20, 9, 3, 14, BLUE[2])
     c.rect(10, 22, 8, 4, BLUE[2])
-    for x, y in ((11, 12), (15, 16), (12, 18)):
-        c.px(x, y, WHITE)
+    for x, y in SPECKS:
+        c.px(x, 5 + (y - 5 - 4 * step) % 16, WHITE)
+    bubble = GLUGS[step]
+    if bubble:
+        left, top = bubble
+        c.pattern(left, top, BUBBLE.split(), {"w": WHITE, "b": BLUE[4]})
     c.panel(3, 25, 22, 41, [METAL[3], METAL[4], WHITE])
     c.rect(21, 26, 3, 39, METAL[3])
     c.rect(7, 31, 13, 11, METAL[1])
@@ -759,10 +828,15 @@ SPRITES = {
     "splat-paper": splat_paper,
     "cabinet-closed": lambda: cabinet(False),
     "cabinet-open": lambda: cabinet(True),
+    # The game draws "clock-face" and "cooler-bubbles" in place of these two, which a page of 0.17.0 loads. They go
+    # with the release after 0.17.1, as the rest of what LEGACY_CHAIR of shared/src/chairs.ts says.
     "clock": clock,
+    "cooler": cooler,
+    "clock-face": clock_face,
+    "clock-hands": clock_hands,
+    "cooler-bubbles": lambda: strip([cooler(step) for step in range(len(GLUGS))]),
     "poster": poster,
     "bin": bin_,
-    "cooler": cooler,
     "low-table": low_table,
     "bookshelf": bookshelf,
     "coffee-counter": coffee_counter,

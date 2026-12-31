@@ -19,7 +19,8 @@ export const Person = schema(
 );
 export type Person = SchemaType<typeof Person>;
 
-export const DuckState = schema({ x: t.uint16(), y: t.uint16(), rain: t.boolean() }, 'DuckState');
+/** A duck on the floor. `asleep` is true while the resident duck naps, and no other duck has it. It is behind `view()`, so a page that does not know it never receives it. */
+export const DuckState = schema({ x: t.uint16(), y: t.uint16(), rain: t.boolean(), asleep: t.boolean().view() }, 'DuckState');
 export type DuckState = SchemaType<typeof DuckState>;
 
 /** The goose that chases the released ducks out. Its position means something only while it is present. */
@@ -74,7 +75,7 @@ export type ChaosState = SchemaType<typeof ChaosState>;
  *
  * `chairs` holds every rolling chair by its id. `chair` is the same object as one of them, for pages that know a single chair. `floorMarks` holds the marks of the throws by their id, the oldest first.
  *
- * A page decodes the state by the position of each field, and a field that it does not know garbles what it reads after it, people included. So a field is only added at the end and behind `view()`, which keeps it from every connection that did not ask for it.
+ * A page decodes the state by the position of each field, and a field that it does not know garbles what it reads after it, people included. So a field is only added at the end of its structure and behind `view()`, which keeps it from every connection that did not ask for it.
  */
 export const OfficeRoomState = schema({ people: t.map(Person), ducks: t.map(DuckState), goose: t.ref(GooseState), facilitator: t.string(), retro: t.ref(RetroState), chaos: t.ref(ChaosState), chair: t.ref(ChairState), chairs: t.map(ChairState).view(), floorMarks: t.map(MarkState).view() }, 'OfficeRoomState');
 export type OfficeRoomState = SchemaType<typeof OfficeRoomState>;

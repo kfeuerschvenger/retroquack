@@ -4,6 +4,8 @@ import { CHAOS_EVENT_MS, DUCK_RAIN_SETTLE_MS } from '@retroquack/shared';
 const FALL_MS = 500;
 const BOUNCE_MS = 250;
 const BOUNCE_HEIGHT = 10;
+/** The time from the start of a fall until what fell is at rest. */
+export const DROP_MS = FALL_MS + BOUNCE_MS;
 /** The time between one duck of a rain and the next. With the fall and the bounce, the last of ten lands before they start to wander. */
 const STAGGER_MS = 80;
 /** How long a duck takes to fade in with reduced motion, and to fade out when it leaves. */
