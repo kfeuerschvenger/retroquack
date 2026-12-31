@@ -49,7 +49,8 @@ function office() {
   const props = PROPS.map((prop) => ({ prop, image: picture(prop.sprite, prop.frame) as unknown as Phaser.GameObjects.Image }));
   const person = { idle: vi.fn(), dropIn: vi.fn() };
   const ducks = { doze: vi.fn() };
-  const deps: AmbientDeps = { session, props, people: () => [person], ducks };
+  const sky = { tick: vi.fn() };
+  const deps: AmbientDeps = { session, props, people: () => [person], ducks, sky };
   const life = new AmbientLife(scene, deps);
   life.listen();
   const connect = (online: boolean) => {
@@ -63,7 +64,7 @@ function office() {
     clock.time = time;
     life.update(time, reduced);
   };
-  return { life, images, clock, person, ducks, connect, of, plants, at };
+  return { life, images, clock, person, ducks, sky, connect, of, plants, at };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -72,6 +73,13 @@ describe('the ambient life of the office', () => {
   it('draws a screen for each computer, three hands for the clock and the steam of a mug', () => {
     const { of } = office();
     expect([of('screens-monitor'), of('screens-laptop'), of('clock-hands'), of('mug-steam')].map((list) => list.length)).toEqual([2, 1, 3, 1]);
+  });
+
+  it('moves the sky on its ticks, by the time of the server and the setting of the animations', () => {
+    const { at, sky } = office();
+    at(1000);
+    at(1016, true);
+    expect(sky.tick.mock.calls).toEqual([[1000, false], [1016, true]]);
   });
 
   it('works on the ticks of its clock and not on every frame', () => {

@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import { ChairView } from './ChairView.ts';
 import { Furniture } from './Furniture.ts';
+import { Shadow } from './shadows.ts';
 
 vi.mock('phaser', () => ({ default: { Math: { Linear: (from: number, to: number, share: number) => from + (to - from) * share } } }));
 vi.mock('./textures.ts', () => ({ createGlow: vi.fn(), shadowTexture: () => 'shadow' }));
@@ -115,6 +116,17 @@ describe('an object during a response', () => {
     expect(imageOf('chairs').setPosition).toHaveBeenLastCalledWith(140, 207);
     expect(imageOf('chairs', 9).setPosition).toHaveBeenLastCalledWith(140, 207);
     expect(view.sink).toBe(3);
+  });
+});
+
+describe('the shadow of a chair', () => {
+  it('is upright while somebody sits on it, also where it was parked, and leans again once it is left', () => {
+    const moved = vi.spyOn(Shadow.prototype, 'moveTo');
+    const { scene } = fakeScene();
+    const view = new ChairView(scene, chairOn(scene), 1);
+    for (const rider of [null, 'down', null] as const) {view.draw(PARKED, rider, 0);}
+    expect(moved.mock.calls.map(([, , lifted]) => lifted)).toEqual([true, false]);
+    moved.mockRestore();
   });
 });
 

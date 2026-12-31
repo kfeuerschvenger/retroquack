@@ -92,19 +92,16 @@ describe('the arrival camera', () => {
 });
 
 describe('a change of the setting of the animations', () => {
-  it('hides the dust and makes the camera keep up at once, and undoes both', () => {
-    const emitter = { setVisible: vi.fn() };
+  it('makes the camera keep up at once, and undoes it', () => {
     const camera = { setLerp: vi.fn() };
-    applyMotion(true, [emitter], camera);
-    expect(emitter.setVisible).toHaveBeenLastCalledWith(false);
+    applyMotion(true, camera);
     expect(camera.setLerp).toHaveBeenLastCalledWith(1, 1);
-    applyMotion(false, [emitter], camera);
-    expect(emitter.setVisible).toHaveBeenLastCalledWith(true);
+    applyMotion(false, camera);
     expect(camera.setLerp.mock.lastCall?.[0]).toBeLessThan(1);
   });
 
   it('can arrive before the office is built', () => {
-    expect(() => applyMotion(true, [])).not.toThrow();
+    expect(() => applyMotion(true)).not.toThrow();
   });
 });
 

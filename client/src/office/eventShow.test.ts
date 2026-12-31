@@ -51,11 +51,12 @@ function fakeScene() {
     },
     renderer: { on: vi.fn() },
   };
-  const show = new EventShow(scene as unknown as Phaser.Scene);
+  const daylight = { during: vi.fn() };
+  const show = new EventShow(scene as unknown as Phaser.Scene, daylight);
   const imagesOf = (key: string) => images.filter((made) => made.key === key).map((made) => made.image);
   const visible = (key: string) => imagesOf(key)[0]?.setVisible.mock.lastCall?.[0] as boolean;
   const [rays] = drawings as [Fake];
-  return { show, floors, rays, dark, imagesOf, visible };
+  return { show, daylight, floors, rays, dark, imagesOf, visible };
 }
 
 const ANA: LampWearer = { x: 100, y: 200, frame: officeFrameIndex('idle', 'right', 0), depth: 200, alpha: 1, dressed: true };
@@ -64,6 +65,12 @@ const disco = (elapsedMs: number) => ({ event: 'disco' as const, elapsedMs });
 const blackout = (elapsedMs: number) => ({ event: 'blackout' as const, elapsedMs });
 
 describe('the show of an event', () => {
+  it('tells the daylight which event runs, and that none does once it ends, also while the beacon still announces', () => {
+    const { show, daylight } = fakeScene();
+    for (const change of [{ beacon: 100 }, { view: blackout(0) }, {}, { view: disco(0) }, {}]) {show.draw(frame(change));}
+    expect(daylight.during.mock.calls.map(([event]) => event)).toEqual([null, 'blackout', null, 'disco', null]);
+  });
+
   it('lights the tiles of a disco, moves them on with each change of colour, and hides them at the end', () => {
     const { show, floors, visible } = fakeScene();
     show.draw(frame({ view: disco(0) }));
@@ -165,6 +172,6 @@ describe('the show of an event', () => {
     // Only the pattern of the disco floor, which is made first, gets a texture.
     const createCanvas = (key: string) => (key === 'disco-floor' ? { context: { fillRect: vi.fn() }, refresh: vi.fn() } : null);
     const scene = { add: { graphics: fake, image: fake, tileSprite: fake, rectangle: fake, renderTexture: fake }, textures: { createCanvas } };
-    expect(() => new EventShow(scene as unknown as Phaser.Scene)).toThrow('beam-up');
+    expect(() => new EventShow(scene as unknown as Phaser.Scene, { during: vi.fn() })).toThrow('beam-up');
   });
 });

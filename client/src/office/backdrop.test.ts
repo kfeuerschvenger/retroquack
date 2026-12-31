@@ -14,6 +14,7 @@ const SIZES: Record<string, { width: number; height: number }> = {
   poster: { width: 30, height: 40 },
   'wall-marks': { width: 24, height: 24 },
   'floor-tiles': { width: TILE, height: TILE },
+  'skirting-shadow': { width: 32, height: 3 },
 };
 
 /** A scene whose pictures are only their names and sizes, and which remembers where each one was painted and added. The `lost` ones did not load. */
@@ -65,9 +66,15 @@ describe('the pieces of the backdrop', () => {
     expect(floor.map((piece) => piece.frame)).toEqual(floor.map((piece) => floorFrame(piece.x / TILE, piece.y / TILE)));
   });
 
-  it('paint the wall, then the rug, then what hangs on the wall, over the floor', () => {
+  it('lay a shadow along the foot of the whole wall, on the floor and not on the wall', () => {
+    const contact = backdropPieces().filter((piece) => piece.sprite === 'skirting-shadow');
+    expect(contact.map((piece) => piece.x)).toEqual(Array.from({ length: WORLD.width / 32 }, (_, column) => column * 32));
+    expect(new Set(contact.map((piece) => `${piece.y},${piece.originY}`))).toEqual(new Set([`${WALL_HEIGHT},0`]));
+  });
+
+  it('paint that shadow over the floor, then the wall, then the rug, then what hangs on the wall', () => {
     const sprites = backdropPieces().map((piece) => piece.sprite).slice(COLUMNS * FLOOR_ROWS);
-    expect(sprites).toEqual([...Array<string>(COLUMNS).fill('wall'), 'rug', 'clock-face', 'poster', ...marks().map(() => 'wall-marks')]);
+    expect(sprites).toEqual([...Array<string>(WORLD.width / 32).fill('skirting-shadow'), ...Array<string>(COLUMNS).fill('wall'), 'rug', 'clock-face', 'poster', ...marks().map(() => 'wall-marks')]);
   });
 
   it('leave out the windows', () => {
@@ -108,13 +115,9 @@ describe('the backdrop of a scene', () => {
     expect(painted.filter((piece) => piece.sprite === '__MISSING')).toHaveLength(marks().length);
   });
 
-  it('lies at the top left corner of the office, with each window over it on its own', () => {
+  it('lies at the top left corner of the office, without the windows, which the daylight draws', () => {
     const { scene, made, added } = fakeScene();
     addBackdrop(scene);
-    const [backdrop, ...windows] = added;
-    expect(backdrop).toEqual({ key: [...made.keys()][0], x: -2, y: -2, origin: [0, 0] });
-    const hung = WALL_PROPS.filter((prop) => prop.sprite === 'window');
-    expect(hung).toHaveLength(2);
-    expect(windows).toEqual(hung.map(({ x, y }) => ({ key: 'window', x, y, origin: [0.5, 1] })));
+    expect(added).toEqual([{ key: [...made.keys()][0], x: -2, y: -2, origin: [0, 0] }]);
   });
 });

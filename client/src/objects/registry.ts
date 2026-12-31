@@ -44,6 +44,8 @@ export interface ObjectDeclaration {
   lift?: number;
   /** The width of its shadow, when it is not the usual one. */
   shadow?: number;
+  /** How tall it stands, which sets how far its shadow leans, when its picture is taller than that. */
+  castHeight?: number;
   /** Which side of the object the arrow of a pending object sits on. An object at the top of the wall has no room above it. */
   arrow?: 'above' | 'below';
 }

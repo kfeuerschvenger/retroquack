@@ -12,15 +12,16 @@ import { looksOf, type LookTextures } from './looks.ts';
 import { FLAP_POSES, FLIGHT_PACE, officeFrameIndex, officeGlanceIndex, poseOf, type OfficeAnimation } from './officeSheet.ts';
 import { isRetryable } from './paint.ts';
 import { RUNNING_CUPS, stanceOf } from './stance.ts';
-import { shadowTexture } from './textures.ts';
+import { Shadow } from './shadows.ts';
 import { PersonTrail, type Emit, type PersonMotion } from './trails.ts';
 
 /** The height of a character frame, and the row of it where the feet touch the floor. */
 const FRAME_HEIGHT = 64;
 const FEET_ROW = 61;
 const FEET = FEET_ROW / FRAME_HEIGHT;
-/** The width of the shadow under a person. */
+/** The width of the shadow under a person, and how tall a person stands in their frame. */
 const SHADOW_WIDTH = 28;
+const STANDING_HEIGHT = 48;
 /** How much of its opacity a person who is offline keeps, for the character and for the name. */
 const OFFLINE_CHARACTER_ALPHA = 0.4;
 const OFFLINE_NAME_ALPHA = 0.6;
@@ -78,7 +79,7 @@ export class Avatar {
   private lift = 0;
   private readonly lamp: LampWearer = { x: 0, y: 0, frame: 0, depth: 0, alpha: 1, dressed: false };
   private readonly looks: LookTextures;
-  private readonly shadow: Phaser.GameObjects.Image;
+  private readonly shadow: Shadow;
   private readonly tag: Phaser.GameObjects.Text;
   private readonly bubble: Phaser.GameObjects.Image;
   private readonly cup: Phaser.GameObjects.Image;
@@ -119,7 +120,7 @@ export class Avatar {
   constructor(scene: Phaser.Scene, at: Point, isMe: boolean) {
     this.scene = scene;
     this.looks = looksOf(scene);
-    this.shadow = scene.add.image(at.x, at.y - 1, shadowTexture(scene, SHADOW_WIDTH)).setDepth(1);
+    this.shadow = new Shadow(scene, at, SHADOW_WIDTH, STANDING_HEIGHT);
     // The character stays hidden until it is drawn. Its name already shows where it is.
     this.sprite = scene.add.sprite(at.x, at.y, '__DEFAULT').setOrigin(0.5, FEET).setVisible(false);
     this.sprite.on(Phaser.Animations.Events.ANIMATION_COMPLETE, () => (this.waving = false));
@@ -321,7 +322,7 @@ export class Avatar {
     setDepthIfChanged(this.sprite, this.airborne > 0 ? FALL_DEPTH : y);
     this.cup.setPosition(x + CUP_OFFSET.x, drawnFeet - CUP_OFFSET.y);
     this.daze.setPosition(x, feet - NAME_HEIGHT - BUBBLE_GAP);
-    this.shadow.setPosition(x, y - 1);
+    this.shadow.moveTo(x, y, this.seated || this.lift > 0 || this.airborne > 0);
     this.tag.setPosition(x, feet - NAME_HEIGHT);
     this.bubble.setPosition(x, feet - NAME_HEIGHT - BUBBLE_GAP);
   }

@@ -14,33 +14,9 @@ from PIL import Image
 from canvas import BLUE, GREEN, INK, METAL, ORANGE, PINK, PURPLE, RED, TEAL, WHITE, WOOD, YELLOW, Canvas, grid, strip
 from desk_things import SPRITES as DESK_THINGS
 from furniture import SPRITES as VARIED_FURNITURE
+from light import window
 from plants import SPRITES as PLANTS
 from room import SURFACES
-
-
-def window() -> Image.Image:
-    """A wide window with a skyline and a rolled up blind, 96x60."""
-    c = Canvas(96, 60)
-    c.panel(1, 1, 94, 54, [METAL[3], METAL[4], METAL[5]])
-    c.rect(5, 5, 86, 45, BLUE[3])
-    c.rect(5, 26, 86, 24, BLUE[4])
-    for x, y, w in ((12, 17, 14), (16, 15, 7), (58, 21, 18), (63, 19, 8)):
-        c.rect(x, y, w, 2, WHITE)
-    for x, height in ((5, 12), (14, 20), (24, 14), (33, 24), (43, 10), (52, 17), (61, 22), (71, 13), (80, 18)):
-        c.rect(x, 50 - height, 9 if x < 80 else 11, height, BLUE[2] if height % 2 else TEAL[4])
-        for wy in range(50 - height + 3, 48, 4):
-            for wx in range(x + 2, x + 8, 3):
-                c.px(wx, wy, YELLOW[4])
-    for x in (33, 62):
-        c.rect(x, 5, 3, 45, METAL[4])
-        c.rect(x, 5, 1, 45, METAL[5])
-    c.rect(5, 5, 86, 7, METAL[5])
-    for y in (7, 9, 11):
-        c.rect(5, y, 86, 1, METAL[3])
-    c.rect(5, 49, 86, 1, METAL[2])
-    c.panel(0, 54, 96, 5, [METAL[2], METAL[4], METAL[5]])
-    c.outline()
-    return c.image()
 
 
 def board(opened: bool) -> Image.Image:

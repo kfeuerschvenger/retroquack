@@ -22,8 +22,8 @@ from screens import LAPTOP, MONITOR  # noqa: E402
 SPRITES = drawings()
 
 
-# The shadow of a throw and the steam of the coffee are soft.
-SOFT = ("flight-shadows", "coffee-steam")
+# The shadows of a throw and of the skirting board, and the steam of the coffee, are soft.
+SOFT = ("flight-shadows", "coffee-steam", "skirting-shadow")
 
 
 @pytest.mark.parametrize("name", [name for name in SPRITES if name not in SOFT])

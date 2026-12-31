@@ -6,7 +6,8 @@ import type { Doze } from './ambientFrames.ts';
 import { DozingLook } from './DozingLook.ts';
 import { arrivalPose, dropHeight, landsBetween, LEAVE_MS, leaveAlpha, type Arrival } from './duckRain.ts';
 import { effectsOf } from './Effects.ts';
-import { createGlow, shadowTexture } from './textures.ts';
+import { Shadow } from './shadows.ts';
+import { createGlow } from './textures.ts';
 import { Track } from './Track.ts';
 import { DuckTrail, type Emit } from './trails.ts';
 
@@ -26,8 +27,9 @@ const STEPS = {
   walk: [POSE.stepA, POSE.stepB, POSE.stepC, POSE.stepD],
   quack: [POSE.beak, POSE.beakWide, POSE.beak, POSE.stand],
 };
-/** The width of the shadow under the duck. */
+/** The width of the shadow under the duck, and how tall a duck stands. */
 const SHADOW_WIDTH = 20;
+const STANDING_HEIGHT = 22;
 /** How much faster or slower than the natural pace the walk may play. */
 const MIN_WALK_SCALE = 0.6;
 const MAX_WALK_SCALE = 3;
@@ -50,7 +52,7 @@ export class Duck {
   private readonly scene: Phaser.Scene;
   private readonly sprite: Phaser.GameObjects.Sprite;
   private readonly glow: Phaser.GameObjects.Image;
-  private readonly shadow: Phaser.GameObjects.Image;
+  private readonly shadow: Shadow;
   private readonly track: Track;
   private direction: Direction = 'down';
   private position: Point;
@@ -91,7 +93,7 @@ export class Duck {
       }
     }
     if (!scene.textures.exists('duck-glow')) {createGlow(scene, 'duck-glow', 'duck', FRAME, FRAME);}
-    this.shadow = scene.add.image(at.x, at.y, shadowTexture(scene, SHADOW_WIDTH)).setDepth(1);
+    this.shadow = new Shadow(scene, at, SHADOW_WIDTH, STANDING_HEIGHT);
     this.glow = scene.add.image(at.x, at.y, 'duck-glow', 0).setAlpha(0);
     this.sprite = scene.add.sprite(at.x, at.y, 'duck', 0).setOrigin(0.5, FEET).setInteractive({ useHandCursor: true });
     this.sprite.on('pointerover', () => (this.hovered = true));
@@ -206,7 +208,7 @@ export class Duck {
     const lift = this.enter(time);
     sprite.setPosition(x, y - height - float - lift);
     setDepthIfChanged(sprite, lift > 0 ? FALL_DEPTH : y);
-    this.shadow.setPosition(x, y - 1);
+    this.shadow.moveTo(x, y, this.hop > 0 || float > 0 || lift > 0);
     this.glow
       .setFrame(sprite.frame.name)
       .setPosition(sprite.x, sprite.y - FRAME * (FEET - 0.5))

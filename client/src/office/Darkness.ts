@@ -5,7 +5,7 @@ import { poseOf } from './officeSheet.ts';
 import { createTexture } from './textures.ts';
 
 /** The dark covers the office, names and bubbles included. */
-const DEPTH = 960;
+export const DARKNESS_DEPTH = 960;
 /** The dark is drawn at half the size of the world and scaled up, which costs a quarter and keeps the edges of the lights in pixels. */
 const SCALE = 2;
 const DARK_COLOUR = 0x0c0812;
@@ -60,7 +60,7 @@ export class Darkness {
   private readonly brush = { originX: 0, originY: 0, scale: 1, alpha: 1, blendMode: Phaser.BlendModes.NORMAL };
 
   constructor(scene: Phaser.Scene) {
-    this.picture = scene.add.renderTexture(0, 0, WORLD.width / SCALE, WORLD.height / SCALE).setOrigin(0).setScale(SCALE).setDepth(DEPTH).setVisible(false);
+    this.picture = scene.add.renderTexture(0, 0, WORLD.width / SCALE, WORLD.height / SCALE).setOrigin(0).setScale(SCALE).setDepth(DARKNESS_DEPTH).setVisible(false);
     this.beams = Object.fromEntries(
       DIRECTIONS.map((direction) => [direction, lightTexture(scene, `beam-${direction}`, BEAM_LENGTH, (x, y) => beamLight(x, y, direction))]),
     ) as Record<Direction, string>;

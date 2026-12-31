@@ -4,7 +4,8 @@ import type { ObjectId, ScreenRect } from '../bridge/officeBridge.ts';
 import { setDepthIfChanged } from './depth.ts';
 import type { Step } from './responses.ts';
 import { STRIKE_FRAME_MS, strikeSequence } from './strike.ts';
-import { createGlow, shadowTexture } from './textures.ts';
+import { Shadow } from './shadows.ts';
+import { createGlow } from './textures.ts';
 
 /** The width of the shadow under an object, and the depth that keeps an arrow over everything else. */
 const SHADOW_WIDTH = 46;
@@ -29,6 +30,8 @@ interface Options {
   lift?: number;
   /** The width of its shadow, when it is not the usual one. */
   shadow?: number;
+  /** How tall it stands, which sets how far its shadow leans, when its picture is taller than that. */
+  castHeight?: number;
   /** Which objects it asks for attention with, when not by itself. */
   kind?: string;
   /** Which side of the object the arrow of a pending object sits on. An object at the top of the wall has no room above it. */
@@ -55,6 +58,8 @@ export class Furniture {
   private height = 0;
   /** Room over it that its label and arrow leave free, for who sits on it. */
   private headroom = 0;
+  /** Whether somebody sits on it. */
+  private occupied = false;
   /** The frame on show, for an object that is drawn from a sheet. */
   private frame: number | undefined;
   /** How far from its place a response draws it, and whether it shows a picture of the response. */
@@ -62,7 +67,7 @@ export class Furniture {
   private posed = false;
   /** The height of its picture at rest, which its label, glow and arrow go by. */
   private readonly tall: number;
-  private readonly shadow?: Phaser.GameObjects.Image;
+  private readonly shadow?: Shadow;
   private readonly sprites: Options['sprites'];
   private readonly below: boolean;
   private readonly image: Phaser.GameObjects.Image;
@@ -70,7 +75,7 @@ export class Furniture {
   private readonly arrow: Phaser.GameObjects.Image;
   private readonly scene: Phaser.Scene;
 
-  constructor(scene: Phaser.Scene, { id, at, spot, sprites, onUse, lift, arrow, kind, shadow = SHADOW_WIDTH }: Options) {
+  constructor(scene: Phaser.Scene, { id, at, spot, sprites, onUse, lift, arrow, kind, shadow = SHADOW_WIDTH, castHeight }: Options) {
     this.scene = scene;
     this.id = id;
     this.kind = kind;
@@ -79,10 +84,10 @@ export class Furniture {
     this.below = arrow === 'below';
     this.spot = spot;
     this.frame = sprites.frame;
-    if (lift === undefined) {this.shadow = scene.add.image(at.x, at.y - 1, shadowTexture(scene, shadow)).setDepth(1);}
     const depth = at.y + (lift ?? 0);
     this.image = scene.add.image(at.x, at.y, sprites.closed, sprites.frame).setOrigin(0.5, 1).setDepth(depth).setInteractive({ useHandCursor: true });
     this.tall = this.image.height;
+    if (lift === undefined) {this.shadow = new Shadow(scene, at, shadow, castHeight ?? this.tall);}
     this.glow = scene.add.image(at.x, at.y - this.tall / 2, this.glowOf(sprites.closed), sprites.frame ?? 0).setDepth(depth - 0.5).setAlpha(0);
     this.arrow = scene.add.image(at.x, 0, 'arrow').setOrigin(0.5, this.below ? 0 : 1).setFlipY(this.below).setDepth(ARROW_DEPTH);
     this.image.on('pointerover', () => (this.hovered = true));
@@ -101,16 +106,19 @@ export class Furniture {
   }
 
   /** Puts an object that moves at a place, showing a frame of its sheet. Where to stand to use it goes along. It does nothing when nothing changed, so it can run on every frame. */
-  moveTo({ x, y }: Point, frame: number, height: number, headroom: number): void {
+  moveTo({ x, y }: Point, frame: number, height: number, headroom: number, occupied = false): void {
     this.headroom = headroom;
-    if (x === this.at.x && y === this.at.y && height === this.height && frame === this.frame) {return;}
+    const inPlace = x === this.at.x && y === this.at.y && height === this.height;
+    if (inPlace && frame === this.frame && occupied === this.occupied) {return;}
     this.spot = { x: x + this.spot.x - this.at.x, y: y + this.spot.y - this.at.y };
     this.at = { x, y };
     this.height = height;
     this.frame = frame;
+    this.occupied = occupied;
     // Half a pixel behind, so that who sits on it is drawn over it.
     const depth = y - 0.5;
-    this.shadow?.setPosition(x, y - 1);
+    // Who sits on it has the upright shadow, and theirs and its own are one.
+    this.shadow?.moveTo(x, y, occupied || height > 0);
     this.image.setFrame(frame);
     this.glow.setFrame(frame);
     this.place();

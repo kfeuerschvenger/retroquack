@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Avatar } from './Avatar.ts';
 import { gestureAt, type Rhythm } from './idle.ts';
 import { officeFrameIndex, officeGlanceIndex, poseOf } from './officeSheet.ts';
+import { Shadow } from './shadows.ts';
 
 vi.mock('phaser', () => ({ default: { Animations: { Events: { ANIMATION_COMPLETE: 'animationcomplete' } }, TintModes: { FILL: 1 } } }));
 vi.mock('./looks.ts', () => ({ looksOf: () => ({ acquire: async (text: string) => text, release: () => {}, winged: (text: string) => text.startsWith('winged') }) }));
@@ -71,6 +72,25 @@ async function dressed(look = 'a look') {
 }
 
 describe('an avatar', () => {
+  it('lifts its shadow while it floats, falls in or sits, and puts it down again', async () => {
+    const moved = vi.spyOn(Shadow.prototype, 'moveTo');
+    const { avatar } = await dressed();
+    const lifted = () => moved.mock.lastCall?.[2];
+    const seen = [];
+    avatar.float(10);
+    seen.push(lifted());
+    avatar.float(0);
+    seen.push(lifted());
+    avatar.riding = true;
+    seen.push(lifted());
+    avatar.riding = false;
+    avatar.dropIn();
+    avatar.jolt(performance.now() + 100, false);
+    seen.push(lifted());
+    expect(seen).toEqual([true, false, true, true]);
+    moved.mockRestore();
+  });
+
   it('goes down with the seat under them, over the float of low gravity, and only while they sit', () => {
     const sprite = picture();
     const drawn = vi.spyOn(sprite, 'setPosition');
