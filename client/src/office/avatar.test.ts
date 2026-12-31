@@ -68,6 +68,21 @@ async function dressed(look = 'a look') {
 }
 
 describe('an avatar', () => {
+  it('goes down with the seat under them, over the float of low gravity, and only while they sit', () => {
+    const sprite = picture();
+    const drawn = vi.spyOn(sprite, 'setPosition');
+    const scene = { add: { image: picture, text: picture, sprite: () => sprite } };
+    const avatar = new Avatar(scene as unknown as Phaser.Scene, { x: 100, y: 200 }, true);
+    avatar.riding = true;
+    avatar.float(10);
+    const seated = avatar.feet;
+    avatar.sink(3);
+    expect(avatar.feet).toBe(seated + 3);
+    expect(drawn).toHaveBeenLastCalledWith(100, seated + 3);
+    avatar.riding = false;
+    expect(avatar.feet).toBe(190);
+  });
+
   it('writes its depth only when it walks up or down, so that the office is not sorted on every frame', () => {
     const sprite = picture();
     const scene = { add: { image: picture, text: picture, sprite: () => sprite } };

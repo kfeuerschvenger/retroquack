@@ -18,7 +18,7 @@ const WHOLE_WALK = 600;
 
 /** The parts of the scene that walking to an object goes through, which the test reaches without building the office. */
 interface Wiring {
-  me: Point & { direction: string; cups: number; riding: boolean; jolt: () => void; place: (at: Point) => void; animate: () => void; float: () => void; stop: () => void };
+  me: Point & { direction: string; cups: number; riding: boolean; jolt: () => void; place: (at: Point) => void; animate: () => void; float: () => void; stop: () => void; sink?: () => void };
   furniture: object[];
   errand: unknown;
   path: Point[];
@@ -29,6 +29,7 @@ interface Wiring {
   colleagues: Map<string, { avatar: object }>;
   drawChairs: () => void;
   throws: object;
+  responses: { listen: () => never[]; sync: Mock; play: Mock; update: Mock };
   game: object;
   time: object;
   input: object;
@@ -40,6 +41,7 @@ interface Wiring {
   listen: () => void;
   moveMe: (seconds: number) => void;
   update: () => void;
+  zoneKey: string;
   pokeDuck: (id: string) => void;
 }
 
@@ -55,7 +57,7 @@ function office() {
   const bridge = new OfficeBridge();
   const opened = vi.fn();
   bridge.on('open', opened);
-  const state = { chairs: new Map(CHAIRS.map(({ id, home }) => [id, { rider: '', ...home }])), chaos: { focus: false, event: '', eventEndsAt: 0 } };
+  const state = { people: new Map(), retro: { vote: '' }, chairs: new Map(CHAIRS.map(({ id, home }) => [id, { rider: '', ...home }])), chaos: { focus: false, event: '', eventEndsAt: 0 } };
   const pokeDuck = vi.fn();
   const session = {
     id: 'me',
@@ -66,7 +68,10 @@ function office() {
     serverNow: () => 0,
     rideWait: { get: () => 0 },
     getConnection: () => ({ online: true }),
-    onState: () => () => {},
+    onState: (handler: () => void) => {
+      on('state', handler);
+      return () => {};
+    },
     on: (name: string, handler: (payload?: unknown) => void) => {
       on(name, handler);
       return () => {};
@@ -79,9 +84,10 @@ function office() {
   const duck: Point = { x: 0, y: 0 };
   scene.me = me;
   scene.furniture = [furnitureOf('cabinet'), ...CHAIRS.map(({ id }) => furnitureOf(id))];
-  scene.flock = { update: vi.fn(), pokeableAt: () => duck };
+  scene.flock = { update: vi.fn(), sync: vi.fn(), pokeableAt: () => duck };
   scene.chairViews = [];
-  scene.throws = { showAim: vi.fn(), update: vi.fn() };
+  scene.throws = { showAim: vi.fn(), update: vi.fn(), sync: vi.fn() };
+  scene.responses = { listen: () => [], sync: vi.fn(), play: vi.fn(), update: vi.fn() };
   scene.game = { loop: { rawDelta: FRAME_MS } };
   scene.time = { now: 0 };
   scene.input = { keyboard: { addKeys: () => keys, on: (name: string, handler: () => void) => on(name, handler) }, on };
@@ -205,13 +211,39 @@ describe('the drawing of the chairs', () => {
   it('gives each chair its own rider, and leaves a free one where it stands', () => {
     const { scene, state } = office();
     const views = CHAIRS.map(({ id }) => ({ id, view: { draw: vi.fn() } }));
-    const other = { x: 300, y: 300, direction: 'left' };
+    const other = { x: 300, y: 300, direction: 'left', sink: vi.fn() };
+    // The seat of the purple chair has given under its rider.
+    Object.assign(views[0]?.view ?? {}, { sink: 3 });
     scene.chairViews = views;
     scene.colleagues = new Map([['other', { avatar: other }]]);
     Object.assign(state.chairs.get('purpleChair') ?? {}, { rider: 'me' });
     Object.assign(state.chairs.get('greenChair') ?? {}, { rider: 'other' });
+    scene.me.sink = vi.fn();
     scene.drawChairs();
     expect(views.map(({ view }) => view.draw.mock.lastCall)).toEqual([[scene.me, scene.me.direction, 0], [state.chairs.get('redChair'), null, 0], [other, 'left', 0]]);
+    expect(scene.me.sink).toHaveBeenCalledExactlyOnceWith(3);
+  });
+});
+
+describe('the responses in the office', () => {
+  it('move on at every frame', () => {
+    const { scene, frames } = office();
+    frames(2);
+    expect(scene.responses.update).toHaveBeenCalledTimes(2);
+    expect(scene.responses.update).toHaveBeenLastCalledWith(expect.any(Number));
+  });
+
+  it('are told of every change of the shared state', () => {
+    const { scene, state, fire } = office();
+    scene.zoneKey = '';
+    fire('state');
+    expect(scene.responses.sync).toHaveBeenCalledExactlyOnceWith(state);
+  });
+
+  it('bounce an object as its window opens', () => {
+    const { scene, bridge } = office();
+    bridge.emit('open', 'cabinet');
+    expect(scene.responses.play).toHaveBeenCalledExactlyOnceWith('cabinet', 'bounce');
   });
 });
 

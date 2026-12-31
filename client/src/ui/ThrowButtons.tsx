@@ -22,7 +22,8 @@ export function ThrowButtons({ bridge, refusal }: Readonly<{ bridge: OfficeBridg
   useEffect(() => {
     if (!aim) {return undefined;}
     const cancel = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {bridge.update({ aim: null });}
+      // An Escape that closed something on top, such as a panel, is not one for the aim.
+      if (event.key === 'Escape' && !event.defaultPrevented) {bridge.update({ aim: null });}
     };
     globalThis.addEventListener('keydown', cancel);
     return () => globalThis.removeEventListener('keydown', cancel);

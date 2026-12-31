@@ -2,6 +2,7 @@ import type { Point } from '@retroquack/shared';
 import Phaser from 'phaser';
 import type { ObjectId, ScreenRect } from '../bridge/officeBridge.ts';
 import { setDepthIfChanged } from './depth.ts';
+import type { Step } from './responses.ts';
 import { STRIKE_FRAME_MS, strikeSequence } from './strike.ts';
 import { createGlow, shadowTexture } from './textures.ts';
 
@@ -56,6 +57,11 @@ export class Furniture {
   private headroom = 0;
   /** The frame on show, for an object that is drawn from a sheet. */
   private frame: number | undefined;
+  /** How far from its place a response draws it, and whether it shows a picture of the response. */
+  private readonly nudge = { x: 0, y: 0 };
+  private posed = false;
+  /** The height of its picture at rest, which its label, glow and arrow go by. */
+  private readonly tall: number;
   private readonly shadow?: Phaser.GameObjects.Image;
   private readonly sprites: Options['sprites'];
   private readonly below: boolean;
@@ -76,7 +82,8 @@ export class Furniture {
     if (lift === undefined) {this.shadow = scene.add.image(at.x, at.y - 1, shadowTexture(scene, shadow)).setDepth(1);}
     const depth = at.y + (lift ?? 0);
     this.image = scene.add.image(at.x, at.y, sprites.closed, sprites.frame).setOrigin(0.5, 1).setDepth(depth).setInteractive({ useHandCursor: true });
-    this.glow = scene.add.image(at.x, at.y - this.image.height / 2, this.glowOf(sprites.closed), sprites.frame ?? 0).setDepth(depth - 0.5).setAlpha(0);
+    this.tall = this.image.height;
+    this.glow = scene.add.image(at.x, at.y - this.tall / 2, this.glowOf(sprites.closed), sprites.frame ?? 0).setDepth(depth - 0.5).setAlpha(0);
     this.arrow = scene.add.image(at.x, 0, 'arrow').setOrigin(0.5, this.below ? 0 : 1).setFlipY(this.below).setDepth(ARROW_DEPTH);
     this.image.on('pointerover', () => (this.hovered = true));
     this.image.on('pointerout', () => (this.hovered = false));
@@ -104,10 +111,49 @@ export class Furniture {
     // Half a pixel behind, so that who sits on it is drawn over it.
     const depth = y - 0.5;
     this.shadow?.setPosition(x, y - 1);
-    this.image.setFrame(frame).setPosition(x, y - height);
+    this.image.setFrame(frame);
+    this.glow.setFrame(frame);
+    this.place();
     setDepthIfChanged(this.image, depth);
-    this.glow.setFrame(frame).setPosition(x, y - height - this.image.height / 2);
     setDepthIfChanged(this.glow, depth - 0.5);
+  }
+
+  /** How far down a response draws it, which whoever sits on it goes along with. */
+  get sink(): number {
+    return this.nudge.y;
+  }
+
+  /** Draws a step of a response: a frame of a sheet of its own, off its place, or both. Its shadow stays on the floor. */
+  pose({ frame, dx = 0, dy = 0 }: Step, sheet?: string): void {
+    if (sheet) {
+      this.posed = true;
+      this.image.setTexture(sheet, frame);
+      // The glow takes the shape of the frame, or it would outline what has moved away, such as the dome of a button.
+      this.glow.setTexture(this.glowOf(sheet), frame);
+    }
+    this.nudge.x = dx;
+    this.nudge.y = dy;
+    this.place();
+  }
+
+  /** Puts it back as it was before a response. */
+  rest(): void {
+    if (this.posed) {
+      this.posed = false;
+      this.image.setTexture(this.sprites.closed, this.frame);
+      this.glow.setTexture(this.glowOf(this.sprites.closed), this.frame ?? 0);
+    }
+    this.nudge.x = 0;
+    this.nudge.y = 0;
+    this.place();
+  }
+
+  private place(): void {
+    const x = this.at.x + this.nudge.x;
+    const y = this.at.y - this.height + this.nudge.y;
+    this.image.setPosition(x, y);
+    // A frame of a response can be taller than the picture at rest, and both stand on the same line.
+    this.glow.setPosition(x, y - this.image.height / 2);
     this.arrow.setX(x);
   }
 
@@ -145,7 +191,8 @@ export class Furniture {
   /** Updates the glow. The wave goes from 0 to 1 and moves the pulse and the arrow. A pending object pulses under its arrow, and `pending` is whether it still has something to show. */
   update(highlighted: boolean, wave: number, pending: boolean): void {
     const bounce = Math.round(wave * ARROW_BOUNCE);
-    this.arrow.setVisible(pending && !highlighted).setY(this.below ? this.at.y + ARROW_BASE_GAP + bounce : this.at.y - this.image.height - this.headroom - 8 - bounce);
+    const rest = this.below ? this.at.y + ARROW_BASE_GAP + bounce : this.at.y - this.tall - this.headroom - 8 - bounce;
+    this.arrow.setVisible(pending && !highlighted).setY(rest + this.nudge.y);
     this.glow.setAlpha(Phaser.Math.Linear(this.glow.alpha, glowTarget(highlighted, wave, pending), GLOW_EASING));
   }
 
@@ -156,9 +203,9 @@ export class Furniture {
     const round = (value: number) => Math.round(value * 10) / 10;
     return {
       x: round((this.at.x - this.image.width / 2 - worldView.x) * scale),
-      y: round((this.at.y - this.image.height - this.headroom - worldView.y) * scale),
+      y: round((this.at.y - this.tall - this.headroom - worldView.y) * scale),
       width: round(this.image.width * scale),
-      height: round(this.image.height * scale),
+      height: round(this.tall * scale),
     };
   }
 }

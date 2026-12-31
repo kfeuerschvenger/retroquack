@@ -30,6 +30,8 @@ export interface ObjectDeclaration {
   kind?: 'chair';
   /** Only the facilitator may use it. For everybody else it neither glows nor asks for attention. */
   facilitatorOnly?: boolean;
+  /** Its label can be pressed while it says that using it is refused, because using it then still answers. */
+  answersRefusal?: boolean;
   use: ObjectUse;
   /** Whether using it would do something now. An object that would not neither glows nor asks for attention. Without this it always would. */
   ready?: (session: OfficeSession) => boolean;
@@ -51,9 +53,16 @@ function strikeGong({ session }: ObjectContext): void {
   if (session.facilitator === session.id) {session.setFocus(!readFocus(session.state));}
 }
 
-/** The server picks the event, and refuses the press when the label already says why. */
-function pressRedButton({ session }: ObjectContext): void {
-  session.pressRedButton();
+/** A rest this close to its end may already be over for the server, whose clock this page only estimates. */
+const REST_DOUBT_MS = 1000;
+
+/** The server picks the event. A press that it will surely refuse is not sent, and the office says so where it was made. In doubt it is sent, and the server decides. */
+function pressRedButton({ session, bridge }: ObjectContext): void {
+  // Until the clock is synchronised, no rest can be told to be running.
+  const soon = session.clockSynced ? session.serverNow() + REST_DOUBT_MS : Number.POSITIVE_INFINITY;
+  const sent = redButtonRefusal(buttonState(session.state), soon) === null;
+  if (sent) {session.pressRedButton();}
+  bridge.emit('pressed', sent);
 }
 
 const crateRefusal = (session: OfficeSession): string | null => releaseRefusal(crateState(session.state, session.duckWait.get()), session.serverNow());
@@ -90,6 +99,7 @@ export const OFFICE_OBJECTS = {
     sprites: { closed: 'red-button' },
     label: es.objects.redButton,
     use: { kind: 'action', run: pressRedButton },
+    answersRefusal: true,
     ready: (session: OfficeSession) => redButtonRefusal(buttonState(session.state), session.serverNow()) === null,
     attention: 'untilUsed',
   },

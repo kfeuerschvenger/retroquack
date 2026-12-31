@@ -56,7 +56,8 @@ export function ObjectLabel({ bridge, id, locked = false, refusal = null, action
   }, [bridge, follow, shown, present]);
 
   if (!present) {return null;}
-  const { name, action: usual, restricted, detail } = declarationOf(id).label;
+  const { label, answersRefusal } = declarationOf(id);
+  const { name, action: usual, restricted, detail } = label;
   // Why using it would do nothing, which takes the place of what it does.
   const reason = locked ? restricted : refusal;
   const blocked = locked || refusal !== null;
@@ -66,7 +67,7 @@ export function ObjectLabel({ bridge, id, locked = false, refusal = null, action
       type="button"
       aria-disabled={blocked || undefined}
       onClick={() => {
-        if (!blocked) {triggerObject(bridge, id);}
+        if (!blocked || answersRefusal) {triggerObject(bridge, id);}
       }}
       onFocus={() => {
         follow();

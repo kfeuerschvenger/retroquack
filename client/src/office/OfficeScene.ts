@@ -19,6 +19,7 @@ import { rainIsFalling } from './duckRain.ts';
 import { EventShow, type LampWearer, type ShowFrame } from './EventShow.ts';
 import { beaconElapsed, eventView, floatHeight } from './eventView.ts';
 import { Furniture } from './Furniture.ts';
+import { ObjectResponses } from './ObjectResponses.ts';
 import { isWithin, nearestYielding, REACH } from './reach.ts';
 import { warmShaders } from './shaderWarmup.ts';
 import { OFFICE_SHEETS } from './sheets.ts';
@@ -89,6 +90,7 @@ export class OfficeScene extends Phaser.Scene {
   private chairViews: { id: ChairId; view: ChairView }[] = [];
   private readonly turns = new AttentionTurns();
   private throws!: ThrowView;
+  private responses!: ObjectResponses;
   private throwAim!: ThrowAim;
   /** How far over the floor a running event makes things float. */
   private floating = 0;
@@ -155,6 +157,7 @@ export class OfficeScene extends Phaser.Scene {
     this.errand = this.buildErrand();
     this.flock = new DuckFlock(this, (duck) => this.throwAim.clickTarget(() => this.pokeDuck(duck)));
     this.throws = new ThrowView(this, (session) => this.avatarOf(session));
+    this.responses = new ObjectResponses(this, { session: this.session, bridge: this.bridge, object: (object) => this.find(object) });
     this.buildAtmosphere();
     this.show = new EventShow(this);
     this.listen();
@@ -180,6 +183,7 @@ export class OfficeScene extends Phaser.Scene {
       avatar.animate(Math.hypot(dx, dy) > 0.01, seconds, this.reducedMotion);
     }
     this.updateEvent(now, seconds);
+    this.responses.update(now);
     this.drawChairs();
     this.drawThrows(now);
     this.updateFurniture();
@@ -326,6 +330,7 @@ export class OfficeScene extends Phaser.Scene {
       this.session.on('thrown', (thrown) => this.throws.launch(thrown, performance.now())),
       // With reduced motion the banner of focus mode is the only sign of a strike.
       this.session.on('gong', () => this.find('gong').strike(this.reducedMotion)),
+      ...this.responses.listen(),
     ];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.release, this);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.release, this);
@@ -350,6 +355,7 @@ export class OfficeScene extends Phaser.Scene {
       if (!chair) {continue;}
       const rider = this.avatarOf(chair.rider);
       view.draw(rider ?? chair, rider?.direction ?? null, rider ? this.floating : 0);
+      rider?.sink(view.sink);
     }
   }
 
@@ -410,6 +416,7 @@ export class OfficeScene extends Phaser.Scene {
     }
     this.throws.sync(state);
     this.flock.sync(state, now, { falling: rainIsFalling(state.chaos, this.session), reducedMotion: this.reducedMotion });
+    this.responses.sync(state);
     this.drawZones();
   }
 
@@ -470,6 +477,7 @@ export class OfficeScene extends Phaser.Scene {
     this.errand.cancel();
     const item = this.find(id);
     item.open();
+    this.responses.play(id, 'bounce');
     if (isWithin(this.me, item.spot, REACH)) {this.turnTo(item.facingPoint(this.me));}
   }
 

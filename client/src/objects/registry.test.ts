@@ -110,9 +110,9 @@ describe('the gong', () => {
 });
 
 describe('the red button', () => {
-  const sessionOf = (restEndsAt: number) => {
+  const sessionOf = (restEndsAt: number, { clockSynced = true, event = '' } = {}) => {
     const pressRedButton = vi.fn();
-    const session = { id: 'me', facilitator: '', pressRedButton, serverNow: () => 1000, state: { chaos: { focus: false, event: '', restEndsAt }, retro: { phase: '' } } } as unknown as OfficeSession;
+    const session = { id: 'me', facilitator: '', pressRedButton, serverNow: () => 1000, clockSynced, state: { chaos: { focus: false, event, restEndsAt }, retro: { phase: '' } } } as unknown as OfficeSession;
     return { session, pressRedButton };
   };
 
@@ -121,6 +121,33 @@ describe('the red button', () => {
     runAction('redButton', { session, bridge: new OfficeBridge() });
     expect(pressRedButton).toHaveBeenCalledOnce();
     expect(usableBy('redButton', false)).toBe(true);
+  });
+
+  it('answers a press that would be refused on this page, and sends nothing', () => {
+    const bridge = new OfficeBridge();
+    const pressed = vi.fn();
+    bridge.on('pressed', pressed);
+    for (const restEndsAt of [0, 5000]) {
+      const { session, pressRedButton } = sessionOf(restEndsAt);
+      runAction('redButton', { session, bridge });
+      expect(pressRedButton).toHaveBeenCalledTimes(restEndsAt === 0 ? 1 : 0);
+    }
+    expect(pressed.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it.each([
+    ['the rest is about to end', 2000, {}],
+    ['the clock of the server is not known yet', 60_000, { clockSynced: false }],
+  ])('sends a press that the server may accept, because %s', (_case, restEndsAt, about) => {
+    const { session, pressRedButton } = sessionOf(restEndsAt, about);
+    runAction('redButton', { session, bridge: new OfficeBridge() });
+    expect(pressRedButton).toHaveBeenCalledOnce();
+  });
+
+  it('does not send a press while an event runs, however little the page knows the time', () => {
+    const { session, pressRedButton } = sessionOf(0, { clockSynced: false, event: 'disco' });
+    runAction('redButton', { session, bridge: new OfficeBridge() });
+    expect(pressRedButton).not.toHaveBeenCalled();
   });
 
   it('does not count a refused press as a use, so that its arrow stays', () => {

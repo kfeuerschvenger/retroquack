@@ -1,6 +1,9 @@
 import { WORLD, type Point } from '@retroquack/shared';
 
 /** The smallest whole zoom that leaves no empty border around the office. A whole number keeps every sprite pixel the same size on screen. */
+/** How far a shake of the view reaches, in world pixels. The backdrop goes that much past the office, so that a shake at its edge shows no strip of nothing. */
+export const SHAKE_PIXELS = 2;
+
 export function cameraZoom(width: number, height: number): number {
   return Math.max(1, Math.ceil(Math.max(width / WORLD.width, height / WORLD.height)));
 }

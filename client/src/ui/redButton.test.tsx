@@ -53,12 +53,12 @@ describe('the label of the red button', () => {
     expect(used).toHaveBeenCalledWith('redButton');
   });
 
-  it('counts down its rest and does nothing while it rests', async () => {
+  it('counts down its rest and can still be pressed, so that the button answers', async () => {
     const { button, used } = label(91_000);
     expect(button.textContent).toContain(es.chaos.refused.resting('01:30'));
     expect(button.getAttribute('aria-disabled')).toBe('true');
     await userEvent.click(button);
-    expect(used).not.toHaveBeenCalled();
+    expect(used).toHaveBeenCalledWith('redButton');
   });
 });
 

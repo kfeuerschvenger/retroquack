@@ -142,6 +142,9 @@ describe('when the office does not load', () => {
 });
 
 describe('the notice of a new version', () => {
+  /** Opens the panel of information, which is where the version of the server is. */
+  const showInfo = () => userEvent.click(screen.getByRole('button', { name: es.prefs.info }));
+
   const answerWith = (version: string) => vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ version }) })));
 
   it('shows the version of the server, and a notice with a reload and a dismiss when it is newer than the page', async () => {
@@ -151,7 +154,9 @@ describe('the notice of a new version', () => {
     render(<App />);
     const user = await enterWith('Ana', 'patito');
     expect(await screen.findByText(es.newVersion.message)).toBeTruthy();
+    await showInfo();
     expect(screen.getByText(es.appVersion('999.0.0'))).toBeTruthy();
+    await showInfo();
     await user.click(screen.getByRole('button', { name: es.newVersion.reload }));
     expect(reload).toHaveBeenCalledOnce();
     await user.click(screen.getByRole('button', { name: es.newVersion.dismiss }));
@@ -162,6 +167,7 @@ describe('the notice of a new version', () => {
     answerWith(OWN_VERSION);
     const { unmount } = render(<App />);
     await enterWith('Ana', 'patito');
+    await showInfo();
     expect(await screen.findByText(es.appVersion(OWN_VERSION))).toBeTruthy();
     expect(screen.queryByText(es.newVersion.message)).toBeNull();
     unmount();
@@ -171,6 +177,7 @@ describe('the notice of a new version', () => {
     await enterWith('Ana', 'patito');
     await office();
     expect(screen.queryByText(es.newVersion.message)).toBeNull();
+    await showInfo();
     expect(screen.queryByText(/^v\d/)).toBeNull();
   });
 });

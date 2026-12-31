@@ -24,13 +24,14 @@ def drawings() -> dict[str, Image.Image]:
     from duck import duck_sheet, incognito
     from effects import feather_sheet, puff_sheet
     from goose import goose_sheet
+    from objects import SHEETS as OBJECT_SHEETS
     from office import SPRITES
     from throws import SHEETS as THROW_SHEETS
 
     sprites = {name: draw() for name, draw in SPRITES.items()}
     birds = {"duck": duck_sheet(), "goose": goose_sheet(), "incognito-duck": incognito()}
-    throws = {name: draw() for name, draw in THROW_SHEETS.items()}
-    return {**sprites, **birds, **throws, "puffs": puff_sheet(), "feathers": feather_sheet()}
+    sheets = {name: draw() for name, draw in {**THROW_SHEETS, **OBJECT_SHEETS}.items()}
+    return {**sprites, **birds, **sheets, "puffs": puff_sheet(), "feathers": feather_sheet()}
 
 
 def contact_sheet(sprites: dict[str, Image.Image]) -> Image.Image:

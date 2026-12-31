@@ -21,7 +21,11 @@ from room import crack, dark_board, knot, nailed_plank, picture_trace, scratch, 
 SPRITES = drawings()
 
 
-@pytest.mark.parametrize("name", [name for name in SPRITES if name != "flight-shadows"])
+# The shadow of a throw and the steam of the coffee are soft.
+SOFT = ("flight-shadows", "coffee-steam")
+
+
+@pytest.mark.parametrize("name", [name for name in SPRITES if name not in SOFT])
 def test_uses_only_palette_colours_and_full_opacity(name):
     for _, (red, green, blue, alpha) in SPRITES[name].getcolors(1 << 20):
         assert alpha in (0, 255)
@@ -332,3 +336,50 @@ def test_the_single_pictures_of_a_chair_are_the_purple_row_of_the_sheet():
     # A page of 0.17.0 loads them.
     names = [*(f"chair-{facing}" for facing in ("down", "up", "left", "right")), "chair-back"]
     assert [SPRITES[name].tobytes() for name in names] == [picture.tobytes() for picture in chair_rows()[0]]
+
+
+@pytest.mark.parametrize(
+    "name, size, count",
+    [
+        ("red-button-press", (43, 46), 3),
+        ("impact-ring", (80, 32), 3),
+        ("coffee-counter-shake", (98, 80), 4),
+        ("coffee-steam", (48, 48), 10),
+        ("duck-crate-pop", (40, 50), 5),
+    ],
+)
+def test_each_sheet_of_the_responses_has_the_frames_that_the_client_asks_for(name, size, count):
+    assert SPRITES[name].size == (size[0] * count, size[1])
+    pictures = frames(name, size[0])
+    assert all(picture.getbbox() for picture in pictures)
+    # The crate ends as it began, and every other frame is its own.
+    assert len({picture.tobytes() for picture in pictures}) == count - (name == "duck-crate-pop")
+
+
+@pytest.mark.parametrize(
+    "sheet, still", [("red-button-press", "red-button"), ("coffee-counter-shake", "coffee-counter")]
+)
+def test_a_response_starts_from_the_picture_at_rest(sheet, still):
+    rest = SPRITES[still]
+    first = frames(sheet, rest.width)[0]
+    # A sheet may grow upwards, and its picture keeps its place at the bottom.
+    assert first.crop((0, first.height - rest.height, *first.size)).tobytes() == rest.tobytes()
+
+
+def test_the_crate_starts_and_ends_a_release_as_it_rests():
+    pictures = frames("duck-crate-pop", 40)
+    rest = SPRITES["duck-crate"]
+    for picture in (pictures[0], pictures[-1]):
+        assert picture.crop((0, 10, 40, 50)).tobytes() == rest.tobytes()
+
+
+def test_only_the_dome_of_the_button_moves_and_it_goes_down():
+    tops = [picture.getbbox()[1] for picture in frames("red-button-press", 43)]
+    assert tops == sorted(tops)
+    assert len(set(tops)) == 3
+    below = {picture.crop((0, 19, 43, 46)).tobytes() for picture in frames("red-button-press", 43)}
+    assert len(below) == 1
+
+
+def test_the_steam_is_soft():
+    assert 0 < SPRITES["coffee-steam"].getchannel("A").getextrema()[1] < 255

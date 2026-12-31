@@ -18,4 +18,9 @@ export const OFFICE_SHEETS = {
   'juice-drops': { frameWidth: 8, frameHeight: 8 },
   'paper-bits': { frameWidth: 10, frameHeight: 8 },
   'flight-shadows': { frameWidth: 10, frameHeight: 6 },
+  'red-button-press': { frameWidth: 43, frameHeight: 46 },
+  'impact-ring': { frameWidth: 80, frameHeight: 32 },
+  'coffee-counter-shake': { frameWidth: 98, frameHeight: 80 },
+  'coffee-steam': { frameWidth: 48, frameHeight: 48 },
+  'duck-crate-pop': { frameWidth: 40, frameHeight: 50 },
 } as const;

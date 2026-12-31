@@ -52,6 +52,8 @@ export class Avatar {
   cups = 0;
   /** Whether this person sits on a chair. */
   private seated = false;
+  /** How far down the seat under this person has given. */
+  private sag = 0;
   /** When a chair last ran into this person. */
   private bumpedAt = Number.NEGATIVE_INFINITY;
   private readonly daze: Phaser.GameObjects.Image;
@@ -123,7 +125,7 @@ export class Avatar {
 
   /** The height on screen of the feet, over the floor while floating or seated. */
   get feet(): number {
-    return this.y - this.lift - (this.seated ? SEAT_LIFT : 0);
+    return this.y - this.lift - (this.seated ? SEAT_LIFT - this.sag : 0);
   }
 
   /** The middle of the body as it is drawn, where a throw strikes. */
@@ -156,7 +158,15 @@ export class Avatar {
   set riding(seated: boolean) {
     if (seated === this.seated) {return;}
     this.seated = seated;
+    this.sag = 0;
     this.waving = false;
+    this.draw();
+  }
+
+  /** Goes down with the seat that they sit on. */
+  sink(sag: number): void {
+    if (sag === this.sag) {return;}
+    this.sag = sag;
     this.draw();
   }
 

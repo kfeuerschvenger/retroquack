@@ -46,6 +46,8 @@ export interface OfficeState {
 interface OfficeEvents {
   /** Someone used an object, which this person's character may have to walk to first. */
   use: ObjectId;
+  /** This person pressed the red button, and whether the press was sent. One that would be refused is not. */
+  pressed: boolean;
   /** The window of an object opens now, after its walk or straight from the interface. */
   open: WindowId;
   /** The window of an object is back inside it, so the object can close. */
